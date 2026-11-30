@@ -102,6 +102,44 @@ def test_garanti_paracard_has_no_debt_only_its_purchases_and_withdrawals():
     assert s.verified and [t.kind for t in s.transactions] == [K.PURCHASE] * 3 + [K.CASH_ADVANCE]
 
 
+def test_a_garanti_bonus_statement_paid_past_its_debt_closes_in_the_holders_favour():
+    # The payments went past the debt carried over and the period's purchases: the summary prints "Dönem Alacağınız"
+    # where the debt stands, and the total row a minus. The balance is a credit, with nothing to pay.
+    data = garanti.bonus_statement(
+        garanti.BONUS_CREDIT_PAGES, previous=garanti.BONUS_CREDIT_PREVIOUS, terms=garanti.BONUS_CREDIT_TERMS
+    )
+    assert "DONEM ALACAGINIZ 1.634,80 TL" in fold(page_text(open_pdf(data).pages[0]))
+    r = read(data)
+    s = only(r)
+    assert (r.parser, s.previous, s.total, s.verified) == (
+        "garanti.bonus_card",
+        Decimal("120.40"),
+        Decimal("-1634.80"),
+        True,
+    )
+    assert (s.due_date, s.minimum_payment, s.next_cut) == (date(2026, 11, 14), Decimal(0), date(2026, 12, 4))
+    assert kinds(s) == [
+        ("ÖDEMENİZ İÇİN TEŞEKKÜR EDERİZ", Decimal("-120.40"), K.CARD_PAYMENT),
+        ("ÖDEMENİZ İÇİN TEŞEKKÜR EDERİZ", Decimal(-2500), K.CARD_PAYMENT),
+        ("MIGROS ORNEK SUBE ISTANBUL", Decimal("845.30"), K.PURCHASE),
+        ("ORNEK KIRTASIYE ISTANBUL", Decimal("19.90"), K.PURCHASE),
+    ]
+
+
+def test_a_paracard_refund_among_its_other_transactions_comes_back_and_the_statement_verifies():
+    # The refund follows the purchases' total under "DİĞER İŞLEMLERİNİZ", with a plus before the number and a total
+    # of its own: money back to the card's account, taken off what the card spent.
+    s = only(read(garanti.paracard_statement(other=garanti.PARACARD_REFUND)))
+    refund = s.transactions[-1]
+    assert (refund.description, refund.amount, refund.kind, refund.bank_category) == (
+        "ORNEK ECZANE BESIKTAS",
+        Decimal("-212.75"),
+        K.REFUND,
+        "",  # the section's heading is no category
+    )
+    assert (s.total, s.verified) == (Decimal("1521.75"), True)
+
+
 def test_a_card_statement_whose_total_the_rows_miss_does_not_verify():
     s = only(read(garanti.bonus_statement(previous=Decimal(3250), total=Decimal("3900.00"))))
     assert not s.verified and s.difference == Decimal("-15.11")

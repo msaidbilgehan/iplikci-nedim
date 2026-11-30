@@ -15,7 +15,13 @@ from ..text import parse_tr_amount, parse_tr_words_date, squash
 BONUS_ID, PARACARD_ID = "garanti.bonus_card", "garanti.paracard"
 
 # Section headings Garanti prints above groups of purchases that are not categories.
-_NON_CATEGORY_SECTIONS = ("BONUS PROGRAM", "DIGER HARCAMALARINIZ", "YURT DISI HARCAMALARINIZ", "HARCAMALARINIZ")
+_NON_CATEGORY_SECTIONS = (
+    "BONUS PROGRAM",
+    "DIGER HARCAMALARINIZ",
+    "DIGER ISLEMLERINIZ",
+    "YURT DISI HARCAMALARINIZ",
+    "HARCAMALARINIZ",
+)
 _FOREIGN = re.compile(r"([\d.]+,\d{2})\s*(USD|EUR|GBP)")
 # A Bonus statement's due date, spelled with the month's name, in its heading ("… Bilgileriniz Son Ödeme Tarihi:
 # 15 Ağustos 2026") and again in the summary. The sentence under the summary names the next statement's ("… ve son
@@ -29,26 +35,54 @@ _MINIMUM = re.compile(r"\bMIN\. ODEME TUTARI ([\d.]+,\d{2}) TL")
 # The next statement's cut, in the sentence that follows the rows ("EKSTRE ÖZETİ Bir sonraki hesap kesiminiz 4 Kasım
 # 2026 Çarşamba ve son ödemeniz …"): on a later page when the rows fill the first.
 _NEXT_CUT = re.compile(r"SONRAKI\s+HESAP\s+KESIMINIZ\s+(\d{1,2})\s+(\w+)\s+(\d{4})")
+# The Bonus statement's balance in its summary: "Dönem Borcunuz 1.234,56 TL", or "Dönem Alacağınız 1.234,56 TL" when
+# the payments went past the debt and the period closes in the holder's favour (its total row then prints a minus).
+_DEBT = re.compile(r"DONEM BORCUNUZ ([\d.]+,\d{2})")
+_CREDIT = re.compile(r"DONEM ALACAGINIZ ([\d.]+,\d{2})")
+# The Paracard's other transactions (a refund) follow its purchases in a section of their own, whose total line comes
+# after the bonus column: "TOPLAM DİĞER İŞLEMLERİNİZ 0,00 +212,75".
+_OTHER_TOTAL = re.compile(r"TOPLAM DIGER ISLEMLERINIZ (?:[\d.]+,\d{2} )?([+-]?[\d.]+,\d{2}[+-]?)")
+
+
+def _amount(text: str) -> Decimal | None:
+    """An amount as Garanti's card statements print it: money back to the holder (a payment, a refund) carries a
+    plus, after the number on the Bonus statement ("2.500,00+", which parse_tr_amount reads as a credit) and before it
+    among the Paracard's other transactions ("+212,75")."""
+    value = parse_tr_amount(text)
+    if value is None:
+        return None
+    return -abs(value) if text.startswith("+") else value
+
+
+def _balance(folded: str) -> Decimal | None:
+    """The Bonus statement's balance: its debt, or the credit it closes with as a negative balance."""
+    if (debt := _DEBT.search(folded)) is not None:
+        return _amount(debt[1])
+    if (credit := _CREDIT.search(folded)) is not None and (owed := _amount(credit[1])) is not None:
+        return -owed
+    return None
 
 
 def read_statement(doc: SourceDocument) -> ParseResult:
     pdf = doc.pdf
     first = page_text(pdf.pages[0])
     f = fold(first)
+    every = fold("\n".join(page_text(page) for page in pdf.pages))
     paracard = "PARACARD" in squash(first)
+    total: Decimal | None = None
     if paracard:
         card = re.search(r"KART NO ?: ?(\d{4}) ?(\d{2})\*\* \*\*\*\* (\d{4})", f)
         cut = re.search(r"HESAP KESIM TARIHINIZ (\d{1,2}) (\w+) (\d{4})", f)
         purchases = re.search(r"TOPLAM ALISVERIS TUTARINIZ ([\d.]+,\d{2})", f)
         cash = re.search(r"TOPLAM NAKIT CEKIM TUTARINIZ ([\d.]+,\d{2})", f)
-        total = None
-        if purchases:
-            total = round_half_up(parse_tr_amount(purchases[1]) + (parse_tr_amount(cash[1]) if cash else Decimal(0)))
+        other = _OTHER_TOTAL.search(every)
+        parts = [_amount(m[1]) for m in (purchases, cash, other) if m is not None]
+        if purchases and None not in parts:
+            total = round_half_up(sum((p for p in parts if p is not None), Decimal(0)))
     else:
         card = re.search(r"KART NUMARASI (\d{4}) ?(\d{2})\*\* \*\*\*\* (\d{4})", f)
         cut = re.search(r"HESAP KESIM TARIHI (\d{1,2}) (\w+) (\d{4})", f)
-        total = re.search(r"DONEM BORCUNUZ ([\d.]+,\d{2})", f)
-        total = parse_tr_amount(total[1]) if total else None
+        total = _balance(f)
     if not (card and cut):
         raise ValueError("kart numarası / hesap kesim tarihi bulunamadı")
     last4 = card[3]
@@ -84,7 +118,6 @@ def read_statement(doc: SourceDocument) -> ParseResult:
         credit_limit=None if paracard else agreed(parse_tr_amount(m) for m in _LIMIT.findall(f)),
     )
     if not paracard:
-        every = fold("\n".join(page_text(page) for page in pdf.pages))
         stmt.next_cut = next_cut(cut_date, (parse_tr_words_date(*m) for m in _NEXT_CUT.findall(every)))
 
     section = ""
@@ -104,6 +137,8 @@ def read_statement(doc: SourceDocument) -> ParseResult:
         for line in lines[h + 1 :]:
             w = line.words
             amount, used = take_amount(line, tutar_right)
+            if amount is not None and used[0].text.startswith("+"):
+                amount = -abs(amount)  # a plus before the number: money back (_amount)
             date = None
             if len(w) >= 3 and w[0].text.isdigit():
                 date = parse_tr_words_date(w[0].text, w[1].text, w[2].text)

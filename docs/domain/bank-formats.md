@@ -80,9 +80,14 @@ hareketi taşımaz. V1'de çöpe gitmez; "işlenmedi" durumunda saklanır (K11).
 
 ## Garanti BBVA
 
-**Bonus kredi kartı PDF'i** (`BONUS` + `DONEMBORCUNUZ`)
+**Bonus kredi kartı PDF'i** (`BONUS` + `DONEMBORCUNUZ` ya da `DONEMALACAGINIZ`)
 
 - `DEVİR` satırı önceki bakiyedir.
+- Ödemeler ve iadeler tutarın arkasında artı taşır (`2.500,00+`): kartın borcundan düşen paradır.
+- Ödemeler devreden borcu ve dönemin harcamalarını aşınca dönem kartın alacağıyla kapanır: özet "Dönem Borcunuz"
+  yerine "Dönem Alacağınız 1.634,80 TL" yazar, satırların altındaki toplam eksi işaretlidir ("-1.634,80"), asgari
+  ödeme 0,00'dır. Bakiye eksi alınır. (Okuyucunun 5. sürümüne dek bu başlık tanınmıyordu; böyle bir ekstreyi hiçbir
+  okuyucu almıyor, ayı bekletiyordu.)
 - Tarihsiz dönem kalemleri (DÖNEM FAİZİ, KKDF + BSMV) kesim tarihini alır.
 - Alışverişlerin üstündeki başlık, genel bir başlık değilse bankanın kategorisidir.
 - "NAKİT AVANS BİLGİLERİ" ve "NAKİT ÇEKİM" altındaki satırlar ATM'den nakit çekimdir; yalnızca makinenin yerini
@@ -112,6 +117,11 @@ hareketi taşımaz. V1'de çöpe gitmez; "işlenmedi" durumunda saklanır (K11).
 
 **Paracard banka kartı PDF'i:** bakiye yoktur; toplam, alışverişler ile nakit çekimlerin toplamıdır. Ödeme bilgisi
 de yoktur.
+
+- Bir iade, alışverişlerin toplamından sonra kendi bölümünde gelir: "DİĞER İŞLEMLERİNİZ" başlığının altında, tutarın
+  önünde artıyla ("+212,75"), sonunda kendi toplamıyla ("TOPLAM DİĞER İŞLEMLERİNİZ 0,00 +212,75": önce Bonus
+  sütunu, sonra tutar). Satır iadedir, başlık kategori değildir; cetvelin toplamına bu bölümün toplamı da girer.
+  (Okuyucunun 2. sürümüne dek iade harcama sayılıyor, cetvel doğrulanmıyor ve biçim alarmı veriyordu.)
 
 **Hesap XLS'i**
 

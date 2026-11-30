@@ -9,7 +9,7 @@ from ._card import PARACARD_ID, read_statement
 
 class Paracard:
     id = PARACARD_ID
-    version = 1
+    version = 2
     bank = "Garanti BBVA"
     name = "Garanti BBVA Paracard hesap cetveli"
     document_type = DocumentKind.CARD_STATEMENT

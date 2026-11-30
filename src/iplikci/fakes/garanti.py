@@ -158,6 +158,8 @@ BONUS_PAGES: tuple[tuple[CardRow, ...], ...] = (
     ),
 )
 
+# A Paracard's other transaction: a purchase of the month refunded (the money came back to the card's account).
+PARACARD_REFUND: tuple[CardRow, ...] = (CardRow(date(2026, 9, 25), "ORNEK ECZANE BESIKTAS", Decimal("-212.75")),)
 # A Paracard month: purchases, and an ATM withdrawal under the cash heading.
 PARACARD_PAGES: tuple[tuple[CardRow, ...], ...] = (
     (
@@ -174,6 +176,19 @@ PARACARD_PAGES: tuple[tuple[CardRow, ...], ...] = (
 # A Bonus statement's terms: the due date ten days after the cut, a minimum of 40 % of the debt, the card's limit and
 # the next cut, a day before the same day a month on, as Garanti's calendar moves it.
 BONUS_TERMS = CardTerms(date(2026, 10, 15), Decimal("1553.96"), Decimal(45000), date(2026, 11, 4))
+# A Bonus month paid past its debt: the payments go beyond what was carried over and the period's purchases, and the
+# statement closes in the holder's favour ("Dönem Alacağınız"), with nothing to pay.
+BONUS_CREDIT_PREVIOUS = Decimal("120.40")
+BONUS_CREDIT_PAGES: tuple[tuple[CardRow, ...], ...] = (
+    (
+        CardRow(date(2026, 10, 9), "ÖDEMENİZ İÇİN TEŞEKKÜR EDERİZ", Decimal("-120.40")),
+        CardRow(date(2026, 10, 20), "ÖDEMENİZ İÇİN TEŞEKKÜR EDERİZ", Decimal(-2500)),
+        CardRow(None, "MARKET VE GIDA"),
+        CardRow(date(2026, 10, 12), "MIGROS ORNEK SUBE ISTANBUL", Decimal("845.30")),
+        CardRow(date(2026, 10, 20), "ORNEK KIRTASIYE ISTANBUL", Decimal("19.90")),
+    ),
+)
+BONUS_CREDIT_TERMS = CardTerms(date(2026, 11, 14), Decimal(0), Decimal(45000), date(2026, 12, 4))
 # The customer's limit and the cash advance limit, printed above and below the card's own.
 _CUSTOMER_LIMIT, _CASH_LIMIT = Decimal(50000), Decimal(18000)
 _WEEKDAYS = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
@@ -214,7 +229,13 @@ def _bonus_head(cut: date, total: Decimal, last4: str, terms: CardTerms) -> list
         (330, 116, "KAT:3 D:5"),
         (40, 128, f"Hesap Kesim Tarihi {_spelled(cut)}"),
         (330, 128, "34000 ÖRNEKKÖY İSTANBUL"),
-        (40, 152, f"Dönem Borcunuz {format_amount(total)} TL"),
+        (
+            40,
+            152,
+            f"Dönem Borcunuz {format_amount(total)} TL"
+            if total >= 0
+            else f"Dönem Alacağınız {format_amount(-total)} TL",
+        ),
     ]
     if terms.due is not None:
         runs += [
@@ -247,10 +268,14 @@ def _bonus_closing(total: Decimal, terms: CardTerms) -> list[str]:
 
 
 def paracard_statement(
-    pages: Sequence[Sequence[CardRow]] = PARACARD_PAGES, cut: date = date(2026, 10, 5), last4: str = "4321"
+    pages: Sequence[Sequence[CardRow]] = PARACARD_PAGES,
+    cut: date = date(2026, 10, 5),
+    last4: str = "4321",
+    other: Sequence[CardRow] = (),
 ) -> bytes:
     """A Garanti BBVA Paracard statement ("Paracard Hesap Cetveli"): a debit card has no debt, only the sums of
-    its purchases and of its cash withdrawals."""
+    its purchases and of its cash withdrawals. other: its other transactions, a refund say, which follow the purchases'
+    total in a section of their own with their own total, a credit printed with a plus before the number."""
     purchases = cash = Decimal(0)
     for page in pages:
         heading = ""
@@ -270,7 +295,12 @@ def paracard_statement(
         (330, 104, f"Toplam Alışveriş Tutarınız {format_amount(purchases)}"),
         (330, 116, f"Toplam Nakit Çekim Tutarınız {format_amount(cash)}"),
     ]
-    return text_pdf(*_card_pages(summary, pages, None, CardRow(None, "TOPLAM", purchases + cash)))
+    after: list[CardRow] = []
+    if other:
+        others = sum((r.amount for r in other if r.amount is not None), Decimal(0))
+        after = [CardRow(None, "DİĞER İŞLEMLERİNİZ"), *other, CardRow(None, "TOPLAM DİĞER İŞLEMLERİNİZ", others)]
+    totals = CardRow(None, "TOPLAM", purchases + cash)
+    return text_pdf(*_card_pages(summary, pages, None, totals, after=after, plus_first=True))
 
 
 def _address() -> list[Run]:
@@ -282,9 +312,14 @@ def _spelled(day: date) -> str:
     return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
-def _card_amount(value: Decimal) -> str:
-    """As Garanti prints an amount: a credit with a trailing plus ("3.250,00+")."""
-    return format_amount(abs(value)) + ("+" if value < 0 else "")
+def _card_amount(value: Decimal, total: bool = False, plus_first: bool = False) -> str:
+    """As Garanti prints an amount: the Bonus statement a credit with a trailing plus ("3.250,00+") and its total in
+    credit with a minus ("-1.634,80"); the Paracard a credit with a plus before it ("+212,75")."""
+    if value >= 0:
+        return format_amount(value)
+    if plus_first:
+        return f"+{format_amount(-value)}"
+    return f"-{format_amount(-value)}" if total else f"{format_amount(-value)}+"
 
 
 def _card_pages(
@@ -293,14 +328,17 @@ def _card_pages(
     first: CardRow | None,
     last: CardRow,
     closing: Sequence[str] = (),
+    after: Sequence[CardRow] = (),
+    plus_first: bool = False,
 ) -> list[list[Run]]:
     """The statement's pages: the summary above the first page's table, every page's table under its own header,
-    first opening the first table and last closing the last one, and the closing lines under it."""
+    first opening the first table and last closing the last one, after it the rows of another section (the Paracard's
+    other transactions), and the closing lines under it."""
     out: list[list[Run]] = []
     for i, rows in enumerate(pages):
         top = 200 if i == 0 else 60
-        table = [*([first] if first and i == 0 else []), *rows, *([last] if i == len(pages) - 1 else [])]
-        runs = [*(summary if i == 0 else []), *_card_table(top, table)]
+        table = [*([first] if first and i == 0 else []), *rows, *([last, *after] if i == len(pages) - 1 else [])]
+        runs = [*(summary if i == 0 else []), *_card_table(top, table, plus_first)]
         if i == len(pages) - 1:
             below = top + 3 + (len(table) + 2) * _LINE
             runs += [(_DATE_X, below + n * _LINE, line) for n, line in enumerate(closing)]
@@ -308,7 +346,7 @@ def _card_pages(
     return out
 
 
-def _card_table(top: float, rows: Sequence[CardRow]) -> list[Run]:
+def _card_table(top: float, rows: Sequence[CardRow], plus_first: bool = False) -> list[Run]:
     runs: list[Run] = [
         (_DATE_X, top, "İşlem Tarihi"),
         (_TEXT_X, top, "Dönem İçi İşlemler"),
@@ -324,7 +362,7 @@ def _card_table(top: float, rows: Sequence[CardRow]) -> list[Run]:
         if row.extra:
             runs.append((_EXTRA_X, y, row.extra))
         if row.amount is not None:
-            runs.append(right(_AMOUNT_X1, y, _card_amount(row.amount)))
+            runs.append(right(_AMOUNT_X1, y, _card_amount(row.amount, row.text.startswith("TOPLAM"), plus_first)))
             if row.day is not None and row.amount > 0:
                 runs.append((_POINTS_X, y, format_amount(row.amount * Decimal("0.005"))))  # the Bonus it earned
     return runs
@@ -545,7 +583,21 @@ def specimens() -> list[Specimen]:
     brokerage = "garanti-yatirim-1234567-101"
     return [
         Specimen("garanti-bonus-ekstre.pdf", bonus_statement(), "garanti.bonus_card", "garanti-1234", 11),
+        Specimen(
+            "garanti-bonus-ekstre-alacak.pdf",
+            bonus_statement(BONUS_CREDIT_PAGES, previous=BONUS_CREDIT_PREVIOUS, terms=BONUS_CREDIT_TERMS),
+            "garanti.bonus_card",
+            "garanti-1234",
+            4,
+        ),
         Specimen("garanti-paracard-cetvel.pdf", paracard_statement(), "garanti.paracard", "garanti-4321", 4),
+        Specimen(
+            "garanti-paracard-iade.pdf",
+            paracard_statement(other=PARACARD_REFUND),
+            "garanti.paracard",
+            "garanti-4321",
+            5,
+        ),
         Specimen("garanti-hesap-hareketleri.xls", account_xls(), "garanti.account_xls", "garanti-1234567", 7),
         Specimen("garanti-fast-dekont.pdf", fast, "garanti.receipt", "garanti-1234567", 2),
         Specimen("garanti-yatirim-ekstre.pdf", brokerage_statement(), "garanti.brokerage", brokerage, 2),
