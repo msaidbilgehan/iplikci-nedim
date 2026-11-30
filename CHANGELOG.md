@@ -4,6 +4,19 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.1.5] — 2026-11-30 — Alacakla kapanan Garanti ekstresi ve Paracard iadesi
+
+### Düzeltilenler
+
+- Ödemeleri borcunu aşan bir Garanti Bonus ekstresi okunmuyordu. Böyle bir dönemde banka özete "Dönem Borcunuz"
+  yerine "Dönem Alacağınız" yazar. Program bu başlığı tanımadığı için ekstreyi hiçbir okuyucu almıyor, ay da o
+  ekstreyi bekleyerek kapanmıyordu. Artık ekstre okunur: bakiye kartın alacağıdır (eksi tutar) ve ekstre doğrulanır.
+- Garanti Paracard hesap cetvelinde "Diğer İşlemleriniz" bölümündeki iade harcama sayılıyordu. Cetvel bu yüzden
+  doğrulanmıyor, "belge okunamadı" bildirimi geliyordu. Artık iade karta geri gelen para olarak okunur, bölümün
+  toplamı cetvelin toplamına girer ve cetvel doğrulanır.
+- İki okuyucu yeni sürümle Garanti kart ekstrelerini bir kez yeniden okur; o zamana dek okunamayan ekstreler de
+  okunur.
+
 ## [1.1.4] — 2026-11-30 — Kullanılmayan kartın ekstresi beklenmez
 
 ### Düzeltilenler

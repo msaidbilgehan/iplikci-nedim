@@ -11,6 +11,12 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-11-30 (78) — Alacakla kapanan Garanti ekstresi ve Paracard iadesi (v1.1.5):
+  - [Banka biçimleri](domain/bank-formats.md), Garanti BBVA: ödemeler borcu aşınca Bonus ekstresi "Dönem Alacağınız"
+    yazar, satırların toplamı eksi işaretlidir; Paracard cetvelinde iade "DİĞER İŞLEMLERİNİZ" bölümünde, tutarın
+    önünde artıyla ve kendi toplamıyla gelir. Kullanıcının bankaya e-postayla gönderttiği bir ekstreyi hiçbir
+    okuyucu almıyor, eski bir Paracard cetveli de biçim alarmı veriyordu.
+
 - 2026-11-30 (77) — Kullanılmayan kartın ekstresi ve e-postayla gelmeyen ekstreler (v1.1.4):
   - [Defter kuralları](domain/ledger.md), "Kapsama ve tam aylar": durgun kart (ödenecek bir şey bırakmayan, o günden
     beri hareketsiz kartın düzenlenmeyen ekstresi) ve bankanın e-postayla göndermediği ekstre.

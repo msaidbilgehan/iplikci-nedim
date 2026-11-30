@@ -582,6 +582,15 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   - For such a card, the month-end note, the freshness note, the Pano's sentence on late statements and the to-do
     item say to download the statement from the bank's app and send it through Belge ekle or the Telegram bot, instead
     of "e-postayla gelir". Without arrival data (tests, rule plans) nothing changes.
+- v1.1.5 (2026-11-30): a Garanti statement the user had the bank mail was never read, and Telegram brought a
+  format alarm for an old Paracard statement.
+  - A Bonus statement whose payments went past its debt prints "Dönem Alacağınız" where the debt stands and a minus
+    on its total row. `garanti.bonus_card` (v5) detects either heading and takes the credit as a negative total
+    (`_card._balance`). No reader had taken such a statement, so its month waited for it.
+  - A Paracard's refund comes after the purchases' total under "DİĞER İŞLEMLERİNİZ", with a plus before the number
+    and a total of its own ("TOPLAM DİĞER İŞLEMLERİNİZ 0,00 +…", the Bonus column first). `garanti.paracard` (v2)
+    reads it as money back (`_card._amount`) and adds the section's total to the statement's; it had read as a
+    purchase and the statement did not verify.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
