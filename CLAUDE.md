@@ -591,6 +591,22 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     and a total of its own ("TOPLAM DİĞER İŞLEMLERİNİZ 0,00 +…", the Bonus column first). `garanti.paracard` (v2)
     reads it as money back (`_card._amount`) and adds the section's total to the statement's; it had read as a
     purchase and the statement did not verify.
+- v1.1.6 (2026-11-30): the user saw the Pano's red "Dikkat" (the TL accounts below zero within the month while far
+  more was held in currency) and the months chart drawing the saving below zero, and said savings and foreign currency
+  are money in hand too.
+  - `month_end.Totals.left` is the income less what went out (spending, money sent to people, loan principal); the
+    saving is a part of it, never taken off (it was since v0.9.9). The Pano's story and chart, Ay sonu, the Excel
+    export, MCP `month_end` and İplikçi Nedim's verdict (`app.sayings._kept`) say the same. Money taken out of the
+    savings is no income.
+  - The months chart draws the saving beside the stack (`StackSeries.beside`, `components/charts/layout`): a bar of
+    its own from zero, outside the column's total; the tip and the table give it after the total.
+  - A forecast below zero, an account's or the TL accounts' total, warns only when the money in hand runs short
+    (`Forecast.short`, `Forecast.alarms`): the TL accounts with the foreign currency and investments at today's value
+    (`now.cover`) and the income expected into them. The feed (`feed.news.negatives`), the dashboard's alerts and the
+    sayings follow it; `dashboard.Short` is gone. Until then an emptied salary account whose typical spending the
+    forecast spreads warned of "below zero today". The
+    Pano's "Önümüzdeki 30 gün" opens on "Döviz ve yatırımlarla" (`lib/preferences.DEFAULT_HOLDINGS`) and is red only
+    when that line goes below zero; a TL shortfall it covers is a calm sentence on when to convert.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

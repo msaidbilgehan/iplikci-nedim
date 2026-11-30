@@ -11,6 +11,14 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-11-30 (79) — Birikim ve döviz de eldeki para (v1.1.6):
+  - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Toplamlar": Kalan gelen eksi gidendir, birikim onun
+    içindedir. "Eksiye düşen hesap": TL hesapların toplamı ancak döviz ve yatırımlar da karşılamıyorsa uyarıdır.
+  - [Özellikler](v1/features.md), Pano: aylar grafiğinde birikim sütunun yanında, yukarı doğru; "Önümüzdeki 30 gün"
+    döviz ve yatırımlarla açılır, kırmızı uyarı yalnızca eldeki para yetmezse çıkar.
+  - Kullanıcı Pano'da TL hesaplarının eksiye düşeceği uyarısını ve grafikte eksi yönde çizilen birikimi gördü:
+    birikim ve döviz de eldeki para sayılmalıydı.
+
 - 2026-11-30 (78) — Alacakla kapanan Garanti ekstresi ve Paracard iadesi (v1.1.5):
   - [Banka biçimleri](domain/bank-formats.md), Garanti BBVA: ödemeler borcu aşınca Bonus ekstresi "Dönem Alacağınız"
     yazar, satırların toplamı eksi işaretlidir; Paracard cetvelinde iade "DİĞER İŞLEMLERİNİZ" bölümünde, tutarın

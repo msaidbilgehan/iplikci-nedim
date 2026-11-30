@@ -4,6 +4,26 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.1.6] — 2026-11-30 — Birikim ve döviz de eldeki para
+
+### Değişenler
+
+- Birikiminiz ve dövizleriniz de eldeki para sayılıyor.
+  - Pano'nun "Önümüzdeki 30 gün" bölümü döviz ve yatırımlarınızı bugünkü değerleriyle çizgiye katarak açılır.
+    İsterseniz "Yalnız TL hesaplar"a geçebilirsiniz; seçiminiz hatırlanır.
+  - Kırmızı "Dikkat" yalnızca döviz ve yatırımlarınız da sayılınca paranız eksiye düşüyorsa çıkar. Yalnızca TL
+    hesaplarınız eksiye iniyor ve döviziniz bunu karşılıyorsa, sakin bir cümle hangi güne kadar bir kısmını TL'ye
+    çevirmeniz gerektiğini söyler. Bu durumda Telegram bildirimi, Pano'da uyarı ve İplikçi Nedim'in uyarısı gelmez.
+  - Tek bir hesap için de aynısı geçerli: boşalttığınız bir hesabın tipik harcamaları günlere yayılınca öngörü o
+    hesabın "bugün eksiye düştüğünü" söylüyordu. Eldeki paranız yettiği sürece "Hesap eksiye düşecek" uyarısı gelmez;
+    yetmezse bütün uyarılar eskisi gibi gelir.
+- Ayın "Kalan"ı artık gelen eksi giden. Birikime (döviz, vadeli hesap, BES, altın, yatırım) ayrılan para harcanmadığı
+  için Kalan'ın içinde sayılır. Önceden birikim de düşülüyordu; gelirinin çoğunu dövize ve vadeliye ayıran bir ay
+  neredeyse hiçbir şey kalmamış gibi görünüyordu. Pano, Ay sonu, Excel dışa aktarımı ve İplikçi Nedim'in ay
+  değerlendirmesi aynı Kalan'ı söyler.
+- Pano'nun aylar grafiğinde birikim artık giden gibi sıfırın altına çizilmiyor. Sütunun yanında, kendi mavi çubuğuyla
+  yukarı doğru durur; birikimden para kullanılan ayda aşağı iner. Tablo görünümünde Kalan'dan sonra gelir.
+
 ## [1.1.5] — 2026-11-30 — Alacakla kapanan Garanti ekstresi ve Paracard iadesi
 
 ### Düzeltilenler
