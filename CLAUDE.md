@@ -561,6 +561,27 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   - `app/accounts.close` refuses a day after today or before the account's newest movement (a list may run past the
     day it closed); `reopen` takes the mark away. `PUT`/`DELETE /api/accounts/{account}/closed`; the account page's
     "Hesap kapandı" (`components/accounts/ClosingForm`); MCP `accounts` gives `closedOn`.
+- v1.1.4 (2026-11-30): the user asked on 30 November why October had not closed. It waited for two card statements:
+  one its bank would never print, one its bank does not e-mail.
+  - A quiet card (`analysis.quiet_cards`, `Dataset.quiet`): its newest statement leaves nothing to pay (zero or in
+    credit, in every currency) and no installment to come, and nothing has moved on it since (no row, receipt or
+    notice on it, no payment to it: `analysis.card_payments_after`, which `insights.payments_after` uses). A bank prints
+    no statement for a period without spending or debt.
+  - Once the documents' newest day is more than `LATE_DAYS` (5, now in `analysis`) past a cut, that cut's statement
+    is taken as never printed (`Quiet.skipped`). Its days count as covered: the ledger's coverage (so
+    `complete_months` and invoices), the month-end (`AccountClose.quiet`, `quiet_days`, `month_end.quiet_said`),
+    `document_gaps`, Hesaplar's freshness and Şu an's card period. The next statement is awaited after the skipped
+    ones.
+  - A later statement that does not start from the quiet balance shows the statement between is missing (`eksik`).
+  - A card quiet for longer than `ACTIVE_DAYS` is no longer followed: its quiet days end 180 days after its newest
+    statement. Whether documents still come for an account goes by the days its documents cover
+    (`month_end._Shared.documented`, `document_gaps`), never by the quiet days.
+  - A card its bank does not e-mail (`analysis.unmailed_cards`, `Dataset.unmailed`): no e-mail sent within
+    `LATE_DAYS` of its newest statement's cut brought it. `app/analysis.mailed_days` reads that from
+    `document_sources`.
+  - For such a card, the month-end note, the freshness note, the Pano's sentence on late statements and the to-do
+    item say to download the statement from the bank's app and send it through Belge ekle or the Telegram bot, instead
+    of "e-postayla gelir". Without arrival data (tests, rule plans) nothing changes.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

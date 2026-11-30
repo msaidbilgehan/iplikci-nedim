@@ -4,6 +4,23 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.1.4] — 2026-11-30 — Kullanılmayan kartın ekstresi beklenmez
+
+### Düzeltilenler
+
+- Borcu olmayan ve kullanılmayan bir kartın ekstresi artık beklenmez. Banka, harcama ve borç olmayan bir dönem için
+  ekstre düzenlemez. Program ise o ekstreyi bekliyordu ve ay, hiç gelmeyecek bir belge yüzünden kapanmıyordu.
+  - Kartın son ekstresi ödenecek bir şey bırakmıyorsa ve o günden beri kartta hiçbir hareket görünmüyorsa (harcama,
+    dekont, karta ödeme), o kesimin ekstresi beklenmez. Bunun için belgelerin sıradaki kesimi beş günden çok geçmesi
+    gerekir.
+  - Ay sonu bunu notunda yazar: "19–31 Ekim için ekstre beklenmiyor: …".
+  - Kartı kullandıysanız ekstresini eklemeniz yeter. Sonradan gelen bir ekstre son bakiyeden başlamıyorsa,
+    aradaki ekstre eksik görünür.
+- Bankanın e-postayla göndermediği ekstre için artık "e-postayla gelir" denmez. Program, bir kartın son ekstresinin
+  nasıl geldiğine bakarak bankanın onu kesimden sonra kendiliğinden e-postayla gönderip göndermediğini anlar.
+  Göndermiyorsa ekstreyi bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan göndermenizi
+  söyler. Bunu Ay sonu'nun notu, Pano'nun geciken ekstreler cümlesi, hesabın sayfası ve Yapılacaklar söyler.
+
 ## [1.1.3] — 2026-11-24 — Hesap kapandı
 
 ### Eklenenler

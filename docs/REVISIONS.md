@@ -11,6 +11,16 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-11-30 (77) — Kullanılmayan kartın ekstresi ve e-postayla gelmeyen ekstreler (v1.1.4):
+  - [Defter kuralları](domain/ledger.md), "Kapsama ve tam aylar": durgun kart (ödenecek bir şey bırakmayan, o günden
+    beri hareketsiz kartın düzenlenmeyen ekstresi) ve bankanın e-postayla göndermediği ekstre.
+  - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Ay sonu kapanışı": durgun kartın günleri kapsanmış
+    sayılır; bankanın e-postayla göndermediği ekstrenin notu.
+  - [Özellikler](v1/features.md), F11: aynısı.
+  - Kullanıcı biten bir ayın neden kapanmadığını sordu. Ay iki karta takılmıştı. Birinin son ekstresi sıfırdı ve
+    kart o günden beri kullanılmamıştı, yani banka ekstre düzenlemeyecekti. Program ise ekstreyi bekliyordu. Öteki
+    kartın ekstresini banka e-postayla göndermiyordu, ama program "e-postayla gelir" diyordu.
+
 - 2026-11-24 (76) — Hesap kapandı (v1.1.3):
   - [Özellikler](v1/features.md), F07: "Hesap kapandı" işareti; günün sınırları, neyi değiştirdiği, geri alınması ve
     nereye taşındığı.
