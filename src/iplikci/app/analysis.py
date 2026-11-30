@@ -13,7 +13,7 @@ from typing import Any
 from .. import month_end
 from ..analysis import CONFIRMED, NOT_ON_STATEMENT, PROVISIONAL, Dataset, build
 from ..categorize import Categorizer
-from ..domain.codes import DocumentStatus
+from ..domain.codes import DocumentStatus, SourceKind
 from ..domain.models import ParseResult
 from ..fx.book import RateBook
 from ..insights import FULL, Insights, interpret, month_of, shift
@@ -38,6 +38,16 @@ class StoredDocument:
 
 
 type LedgerInput = list[tuple[StoredDocument, ParseResult | None, list[str] | None]]
+
+
+def mailed_days(db: Database) -> dict[str, date]:
+    """The day the first e-mail bringing each document was sent, by sha256 (the sender's own day): a bank that mails a
+    card's statements sends each a few days after its cut (analysis.unmailed_cards)."""
+    rows = db.rows(
+        "SELECT sha256, min(sent_at) FROM document_sources WHERE kind = ? AND sent_at != '' GROUP BY sha256",
+        (SourceKind.EMAIL,),
+    )
+    return {sha: date.fromisoformat(sent[:10]) for sha, sent in rows}
 
 
 def ledger_input(db: Database) -> tuple[LedgerInput, dict[str, int]]:
@@ -140,11 +150,12 @@ def analyze(
             notes = annotations.every(db)
             names_given = {account: given.alias for account, given in aliases.every(db).items()}
             closed = {account: mark.day for account, mark in closures.every(db).items()}
+            mailed = mailed_days(db)
             # The providers' rates as stored; offline too, as reading them changes nothing.
             book = RateBook(fx_rates.every(db))
     names = list(settings.identity.names)
     categorizer = Categorizer.layered(ws.rules)
-    ds = build(found, categorizer, {"ad_soyad": names} if names else {}, book, closed)
+    ds = build(found, categorizer, {"ad_soyad": names} if names else {}, book, closed, mailed)
     applied = annotate.apply(ds, notes, categorizer)
     ins = interpret(ds)
     today = today or date.today()
@@ -267,11 +278,12 @@ def document_gaps(ds: Dataset, today: date | None = None, horizon: int = 12) -> 
     for account, last in seen.items():
         if (newest - last).days > _CLOSED_DAYS or account in ds.closed:
             continue
+        # A quiet card's bank printed nothing for its skipped cuts: none of them is missing.
+        known = max(last, ds.quiet[account].until) if account in ds.quiet else last
         cov = ds.coverage.get(account, {})
         months = sorted(cov)
         inner = months[1:-1]  # the first and the last month are partial by nature
         holes = tuple(m for m in inner if m >= oldest and cov[m] < FULL)
-        behind = (today - last).days
-        if holes or behind > _BEHIND_DAYS:
-            gaps.append(Gap(ds.accounts[account].label, kind[account], last, behind, holes, account))
+        if holes or (today - known).days > _BEHIND_DAYS:
+            gaps.append(Gap(ds.accounts[account].label, kind[account], last, (today - last).days, holes, account))
     return sorted(gaps, key=lambda g: (-g.behind, g.account))

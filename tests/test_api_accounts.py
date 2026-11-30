@@ -14,7 +14,7 @@ from iplikci.api.app import create_app
 from iplikci.api.context import Context
 from iplikci.app import background, rebuild
 from iplikci.app.workspace import Busy, Workspace
-from iplikci.fakes import Move, garanti, isbank, teb
+from iplikci.fakes import CardRow, CardTerms, Move, garanti, isbank, teb
 from iplikci.storage import aliases, audit, closures
 
 from conftest import add
@@ -547,3 +547,34 @@ def test_the_flow_looks_at_the_newest_complete_month_by_default_and_refuses_a_ba
         "/api/accounts/flows", params={"from": "2026-10-31", "to": "2026-10-01"}, headers=bearer()
     )
     assert (refused.status_code, refused.json()["code"]) == (400, "window_invalid")
+
+
+# --- a quiet card -----------------------------------------------------------------------------------------------------
+
+
+def test_a_quiet_card_holds_no_month_is_not_late_and_leaves_nothing_to_do(ws):
+    # The Bonus card's debt was paid before its cut of 5 October and nothing moved on it since: its bank printed no
+    # statement on 4 November, the cut that one prints, and by the 15th the documents are past it. October closes, no
+    # screen calls the statement late, its period now runs from 5 November, and the to-do list asks for nothing.
+    paid = CardRow(date(2026, 9, 12), "ÖDEMENİZ İÇİN TEŞEKKÜR EDERİZ", Decimal(-3250))
+    terms = CardTerms(None, Decimal(0), Decimal(45000), date(2026, 11, 4))
+    add(ws, "ekstre.pdf", garanti.bonus_statement(pages=((paid,),), terms=terms))
+    salary = Move(date(2026, 10, 1), "MAAŞ ÖDEMESİ ÖRNEK İŞVEREN A.Ş.", Decimal(40000))
+    add(ws, "liste.xls", garanti.account_xls(moves=(salary,), period=(date(2026, 10, 1), date(2026, 11, 15))))
+    background.refresh(ws, date(2026, 11, 20))
+    client = client_for(ws, today=date(2026, 11, 20))
+    october = get(client, "/api/month-end/2026-10")
+    card = {a["account"]["id"]: a for a in october["accounts"]}[CARD]
+    assert (card["status"], card["covered"], card["needed"]) == ("closed", 31, 31)
+    assert card["note"].startswith("6–31 Ekim için ekstre beklenmiyor: 05.10.2026 ekstresinde ödenecek borç yoktu")
+    page = get(client, f"/api/accounts/{CARD}")
+    fresh = page["account"]["freshness"]
+    assert (fresh["late"], fresh["expected"], fresh["last"]) == (False, "2026-12-04", "2026-11-04")
+    said = "04.11.2026 kesiminde ekstre beklenmedi: kartın borcu ve hareketi yoktu"
+    fetch = "banka e-postayla göndermiyor, uygulamasından indirip ekleyin"  # it was uploaded
+    assert fresh["note"] == f"son ekstre 05.10.2026; {said}; sonraki ~04.12.2026; {fetch}"
+    now = page["card"]["statement"]
+    assert (now["current"]["start"], now["current"]["end"]) == ("2026-11-05", "2026-12-04")
+    assert said in now["note"]
+    todos = get(client, "/api/todos")["items"]
+    assert [t["title"] for t in todos if t["kind"] == "missing_documents"] == []

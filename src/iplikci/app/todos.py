@@ -12,6 +12,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any, cast
 
+from .. import month_end
 from ..analysis import NOT_ON_STATEMENT, Dataset
 from ..categorize import UNCATEGORIZED
 from ..domain.codes import SPLITTABLE_KINDS, Actor, DocumentStatus, InvoiceStatus, TodoAction, TodoKind
@@ -181,12 +182,19 @@ def _gaps(ds: Dataset, today: date, names: Mapping[str, str]) -> list[Todo]:
     for gap in document_gaps(ds, today):
         what = "ekstresi" if gap.kind == "ekstre" else "hesap hareketleri"
         months = f"; eksik aylar: {', '.join(month_name(m) for m in gap.months)}" if gap.months else ""
+        quiet = f" {month_end.quiet_said(ds.quiet[gap.id])}." if gap.id in ds.quiet else ""
+        fetch = (
+            " Banka bu kartın ekstresini size e-postayla göndermiyor: bankanın uygulamasından indirip buradan "
+            "yükleyin ya da Telegram botuna gönderin."
+            if gap.id in ds.unmailed
+            else ""
+        )
         found.append(
             Todo(
                 key=f"gap:{gap.account}:{gap.last.isoformat()}:{','.join(gap.months)}",  # the bank's label: it lasts
                 kind=TodoKind.MISSING_DOCUMENTS,
                 title=names.get(gap.id, gap.account),
-                detail=f"Son {what} {_day(gap.last)} tarihli, {gap.behind} gün önce{months}.",
+                detail=f"Son {what} {_day(gap.last)} tarihli, {gap.behind} gün önce{months}.{quiet}{fetch}",
                 count=len(gap.months) or 1,
                 amount=None,
                 target=gap.account,

@@ -404,6 +404,9 @@ ekstre gelmeden sayılır.
   dışarıda kalır.
 - Kullanıcının kapandı dediği hesabın (F07) en yeni kapsanan gününden sonraki günleri beklenmez; o günden sonraki
   aylara katılmaz.
+- Durgun kartın ekstresi düzenlenmemiş sayılan günleri kapsanmış sayılır (v1.1.4, [defter kuralları](ledger.md),
+  "Kapsama ve tam aylar"). Not bu günleri, en yeni ekstrenin tarihini ve kart kullanıldıysa ekstresinin
+  eklenmesini yazar; ay kapandıysa özeti kartı adıyla anar. Sonraki ekstre bu kesimlerin ardından beklenir.
 - Hesabın durumu şöyle belirlenir:
   - En yeni kapsanan gününden önceki kapsanmamış günler `eksik`tir; bu günlerin belgesi indirilmelidir.
   - En yeni kapsanan gününden sonraki günler `bekleniyor`dur.
@@ -424,6 +427,10 @@ ekstre gelmeden sayılır.
 **Beklenen belgeler**
 
 - Kart ve yatırım ekstreleri e-postayla gelir (`mailed`).
+  - v1.1.4: kartın en yeni ekstresini kesiminden sonraki 5 gün içinde gönderilmiş bir e-posta getirmediyse banka o
+    kartın ekstresini e-postayla göndermiyordur (`AccountClose.unmailed`). Not o zaman ekstrenin kesimde çıktığını
+    ve bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderilmesini söyler. Belgelerin
+    nasıl geldiği bilinmiyorsa (testler) ekstre e-postayla beklenir.
 - Hesap listelerini kullanıcı indirir; notları indirmeyi ister.
 - V1: banka e-postayla göndermiyorsa döküm elle istenmez; hesabın hareketleri bankanın e-postalarından çıkarılır (K21).
   - E-cüzdan, hesap açılınca bir kez gönderilir (`Statement.one_off`); ardından aylık döküm gelmez. Yalnızca e-cüzdanı

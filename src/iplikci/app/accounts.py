@@ -132,6 +132,7 @@ class Freshness:
     missing: tuple[str, ...]  # months inside its statements they cover only partly or not
     note: str
     link: Link
+    unmailed: bool = False  # a card whose bank does not e-mail its statements (analysis.unmailed_cards)
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,12 +219,13 @@ def _day(d: date) -> str:
 # --- how far the documents reach -------------------------------------------------------------------------------------
 
 
-def _expected(account: AccountType, newest: Statement) -> tuple[date, int, bool] | None:
+def _expected(account: AccountType, newest: Statement, skipped: int = 0) -> tuple[date, int, bool] | None:
     """When the statement after the newest is due, how many days later it is late (month_end.LATE_DAYS) and whether
-    the day is known: a card's comes on the next cut its newest statement prints (else reckoned a month on), a
-    brokerage account's after the next month ends. A list is downloaded or mailed when it is (K21): nothing is due."""
+    the day is known: a card's comes on the next cut its newest statement prints (else reckoned a month on), a quiet
+    card's on the one after the cuts its bank printed nothing for (skipped), a brokerage account's after the next month
+    ends. A list is downloaded or mailed when it is (K21): nothing is due."""
     if account in CARD_TYPES:
-        cut = newest.cut_after()
+        cut = newest.cut_after(skipped + 1)
         return cut.day, month_end.LATE_DAYS, cut.printed
     if account == AccountType.BROKERAGE:
         return month_end.last_day(shift(month_of(newest.cut_date), 1)), 2 * month_end.LATE_DAYS, True
@@ -257,8 +259,14 @@ def _freshness(
     statements = [s for s in ds.statements if s.account == account]
     newest = max(statements, key=lambda s: s.cut_date) if statements else None
     kind, sha, name = _newest_document(ds, account, docs)
+    quiet = ds.quiet.get(account)
+    skipped = len(quiet.skipped) if quiet is not None else 0
     # An account the user closed awaits no statement: its last one is its last.
-    due = _expected(ds.accounts[account].type, newest) if newest is not None and account not in ds.closed else None
+    due = (
+        _expected(ds.accounts[account].type, newest, skipped)
+        if newest is not None and account not in ds.closed
+        else None
+    )
     late = due is not None and (today - due[0]).days > due[1]
     if newest is None:
         note = "yalnızca dekont ve banka bildirimlerinden biliniyor"
@@ -266,7 +274,12 @@ def _freshness(
         note = f"son döküm {_day(newest.cut_date)}"
     else:
         when = _day(due[0]) if due[2] else f"~{_day(due[0])}"
-        note = f"son ekstre {_day(newest.cut_date)}; sonraki {when}" + (" (gecikti)" if late else "")
+        said = f"; {month_end.quiet_said(quiet)}" if quiet is not None else ""
+        note = f"son ekstre {_day(newest.cut_date)}{said}; sonraki {when}" + (" (gecikti)" if late else "")
+        if account in ds.unmailed:
+            note += "; banka e-postayla göndermiyor, uygulamasından indirip ekleyin"
+    if quiet is not None:
+        last = max(last, quiet.until)  # its days up to the skipped cuts are known: nothing moved on it
     return Freshness(
         account=account,
         kind=kind,
@@ -279,6 +292,7 @@ def _freshness(
         missing=holes.get(account, ()),
         note=note,
         link=Link(Screen.ACCOUNT, account),
+        unmailed=account in ds.unmailed,
     )
 
 

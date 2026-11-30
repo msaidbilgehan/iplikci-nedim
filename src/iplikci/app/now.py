@@ -368,12 +368,17 @@ def _card(ds: Dataset, account: str, statements: list[Statement]) -> Card:
     debt = max(ZERO, newest.total - paid) if credit and newest.total is not None else None
     later = [t for t in ds.transactions if t.account == account and t.date > newest.cut_date]
     made = len({t.split_of or id(t) for t in later})  # payments: a split row's parts are one
-    cut = newest.cut_after()
-    current = Period(newest.cut_date + timedelta(days=1), cut.day, _spent(later), made)
+    # A quiet card's bank printed nothing for its skipped cuts: the period now runs from the last of them.
+    quiet = ds.quiet.get(account)
+    cut = newest.cut_after(len(quiet.skipped) + 1 if quiet is not None else 1)
+    since = quiet.until if quiet is not None else newest.cut_date
+    current = Period(since + timedelta(days=1), cut.day, _spent(later), made)
     provisional = any(t.provisional for t in [*paying, *later])
     note = f"{_day(newest.cut_date)} ekstresi"
     if newest.total is not None:
         note += f" {_amount(newest.total, TRY)}"
+    if quiet is not None:
+        note += f"; {month_end.quiet_said(quiet)}"
     if paid:
         note += f"; sonra {_amount(paid, TRY)} ödendi" + (" (geçici)" if any(t.provisional for t in paying) else "")
     if later:

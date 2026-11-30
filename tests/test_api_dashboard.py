@@ -12,16 +12,17 @@ from iplikci import demo
 from iplikci.analysis import Start
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
-from iplikci.app import background, backup, bridge, now, outlook, todos
+from iplikci.app import background, backup, bridge, intake, now, outlook, todos
 from iplikci.app.mail import IMAP
 from iplikci.app.reading import FORMAT_ALARM
 from iplikci.app.workspace import Busy, Workspace
-from iplikci.domain.codes import Actor, DocumentStatus
+from iplikci.domain.codes import Actor, DocumentStatus, SourceKind
 from iplikci.fakes import HOLDER, Move, garanti, isbank, teb
 from iplikci.forecast import AccountForecast, Forecast
 from iplikci.parsers import registry
 from iplikci.storage import events
 from iplikci.storage import mail as mail_store
+from iplikci.storage.documents import Source
 
 from conftest import add
 
@@ -56,6 +57,12 @@ def board(ws: Workspace, today: date = date(2026, 11, 5)) -> dict[str, dict[str,
 
 def alerts(ws: Workspace, today: date = date(2026, 11, 5)) -> list[dict[str, object]]:
     return board(ws, today)["alerts"]["items"]  # type: ignore[return-value]
+
+
+def get_todos(ws: Workspace, today: date = date(2026, 11, 11)) -> list[dict[str, object]]:
+    response = client_for(ws, today).get("/api/todos", headers=bearer())
+    assert response.status_code == 200, response.text
+    return response.json()["items"]
 
 
 @pytest.fixture(scope="module")
@@ -448,7 +455,9 @@ def test_freshness_flags_a_card_whose_next_statement_is_late(garanti_ws):
         "2026-11-04",  # the next cut the statement prints, not the same day a month on
         False,
     )
-    assert card["note"] == "son ekstre 05.10.2026; sonraki 04.11.2026"
+    # The statement was uploaded: the bank does not e-mail it, so it will not come by itself either.
+    fetch = "banka e-postayla göndermiyor, uygulamasından indirip ekleyin"
+    assert card["note"] == f"son ekstre 05.10.2026; sonraki 04.11.2026; {fetch}"
     assert (current["kind"], current["expected"], current["note"]) == (
         "account_statement",
         None,
@@ -460,9 +469,40 @@ def test_freshness_flags_a_card_whose_next_statement_is_late(garanti_ws):
     assert (card["late"], card["behind"], card["note"]) == (
         True,
         37,
-        "son ekstre 05.10.2026; sonraki 04.11.2026 (gecikti)",
+        f"son ekstre 05.10.2026; sonraki 04.11.2026 (gecikti); {fetch}",
     )
+    label = card["account"]["label"]
+    assert late["say"] == (
+        f"1 hesabın beklenen ekstresi gecikti: {label}. Banka e-postayla göndermiyor: {label}; ekstreyi bankanın "
+        "uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderin."
+    )
+    [gap] = [t for t in get_todos(garanti_ws) if t["kind"] == "missing_documents"]
+    assert gap["detail"] == (
+        "Son ekstresi 05.10.2026 tarihli, 37 gün önce. Banka bu kartın ekstresini size e-postayla göndermiyor: "
+        "bankanın uygulamasından indirip buradan yükleyin ya da Telegram botuna gönderin."
+    )
+
+
+def test_a_late_statement_the_bank_e_mails_is_only_late(ws):
+    # The bank e-mailed the statement the day after its cut: the next one is awaited the same way.
+    mail = Source(
+        SourceKind.EMAIL,
+        "ekstre.pdf",
+        "E-posta 2026-10-06 garantibbva.com.tr",
+        "<1@ornek>",
+        "garantibbva.com.tr",
+        "Kredi kartı ekstreniz",
+        "2026-10-06T09:30:00+03:00",
+    )
+    intake.apply(ws, intake.plan_documents(ws, [intake.Incoming("ekstre.pdf", garanti.bonus_statement(), mail)]))
+    add(ws, "ekim.xls", garanti.account_xls())
+    background.refresh(ws, date(2026, 11, 11))
+    late = board(ws, date(2026, 11, 11))["freshness"]
+    card = late["accounts"][0]
+    assert (card["late"], card["note"]) == (True, "son ekstre 05.10.2026; sonraki 04.11.2026 (gecikti)")
     assert late["say"] == f"1 hesabın beklenen ekstresi gecikti: {card['account']['label']}."
+    [gap] = [t for t in get_todos(ws) if t["kind"] == "missing_documents"]
+    assert gap["detail"] == "Son ekstresi 05.10.2026 tarihli, 37 gün önce."
 
 
 def test_freshness_names_the_account_known_only_from_receipts(demo_board):

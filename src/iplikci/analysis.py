@@ -36,7 +36,7 @@ from .domain.codes import (
     TransactionKind,
     TransferStep,
 )
-from .domain.dates import add_months
+from .domain.dates import Cut, add_months
 from .domain.fingerprint import Fingerprints
 from .domain.labels import EVIDENCE_STATUS, format_amount, format_rate
 from .domain.models import TRY, Account, DeclaredIncome, Invoice, ParseResult, Statement, Transaction
@@ -62,6 +62,9 @@ TRANSFER_DAYS = (-1, 4)
 # An account whose statements stopped this long before the newest statement is closed or no longer
 # followed: no statement is expected for it any more.
 ACTIVE_DAYS = 180
+# A card statement this long past its cut date is late: a bank that mails statements sends each within a few days of
+# its cut, and a quiet card's that has not come was never printed (quiet_cards).
+LATE_DAYS = 5
 
 
 @dataclass
@@ -81,6 +84,29 @@ class ReceiptLine:
     status: EvidenceStatus
     native: Decimal  # amount in the account's currency (txn.amount is turned into TRY for a foreign-currency account)
     match: Transaction | None = None  # the statement's row that confirmed it
+
+
+@dataclass(frozen=True, slots=True)
+class Quiet:
+    """A credit card that went quiet: its newest statement leaves nothing to pay and no installment to come, and nothing
+    has moved on it since (no row, receipt or notice on the card, no payment to it). A bank prints no statement for a
+    period without spending or debt, and the next one starts from the same balance (statement_periods covers such a
+    gap once it comes). So the statements due by the documents' newest day are taken as never printed, and the days up
+    to the last of their cuts count as covered."""
+
+    account: str
+    cut: date  # the newest statement's cut: quiet from the day after
+    skipped: tuple[Cut, ...]  # the cuts of the statements taken as never printed, oldest first: one at least
+
+    @property
+    def until(self) -> date:
+        """The last day without a statement that counts as covered: the last skipped statement's cut."""
+        return self.skipped[-1].day
+
+    @property
+    def days(self) -> tuple[date, date]:
+        """The first and the last day without a statement that count as covered."""
+        return self.cut + timedelta(days=1), self.until
 
 
 @dataclass
@@ -109,6 +135,10 @@ class Dataset:
     # The accounts the user says they closed, with the day (storage.closures, F07): listed with the closed ones, in no
     # total, and no document of theirs awaited any more.
     closed: dict[str, date] = field(default_factory=dict)
+    # The credit cards that went quiet, by account (quiet_cards): their days without a statement count as covered.
+    quiet: dict[str, Quiet] = field(default_factory=dict)
+    # The cards whose statements the bank does not e-mail (unmailed_cards): the user downloads them from the bank.
+    unmailed: set[str] = field(default_factory=set)
 
 
 def whole(ds: Dataset, t: Transaction) -> Transaction:
@@ -342,15 +372,135 @@ def _advance_parts(t: Transaction, digits: str, lent: Sequence[tuple[str, date, 
     ]
 
 
+def _each_day(lo: date, hi: date) -> list[date]:
+    return [lo + timedelta(days=i) for i in range((hi - lo).days + 1)]
+
+
 def covered_days(statements: list[Statement]) -> dict[str, set[date]]:
     """The days an available statement covers, per account."""
     result: dict[str, set[date]] = defaultdict(set)
     for s, start, end in statement_periods(statements):
-        day = start
-        while day <= end:
-            result[s.account].add(day)
-            day += timedelta(days=1)
+        result[s.account].update(_each_day(start, end))
     return {account: days for account, days in result.items() if days}
+
+
+def installment_of(label: str) -> tuple[int, int]:
+    """A card row's installment as the statement prints it: '8/12' -> (8, 12); (0, 0) for anything else."""
+    number, _, count = label.partition("/")
+    return (int(number), int(count)) if number.isdigit() and count.isdigit() else (0, 0)
+
+
+def card_payments_after(
+    transactions: Iterable[Transaction], accounts: Mapping[str, Account], card: str, cut: date
+) -> list[Transaction]:
+    """The payments to a card after a statement's cut date: from bank accounts' lists, and from payment receipts
+    (booked on the card itself) the next statement will show."""
+    acc = accounts[card]
+    digits = acc.number[-4:]
+    found: list[Transaction] = []
+    for t in transactions:
+        if t.kind != TransactionKind.CARD_PAYMENT or t.date <= cut or t.amount <= 0:
+            continue
+        if t.account == card:
+            if t.provisional:
+                found.append(t)
+            continue
+        src = accounts.get(t.account)
+        if src and src.type not in CARD_TYPES and (digits in t.description or src.bank == acc.bank):
+            found.append(t)
+    return found
+
+
+def _owes_nothing(s: Statement) -> bool:
+    """The statement leaves nothing to pay (a balance of zero or in credit) and bills no installment with more to come.
+    A debit card's statement prints a sum, not a balance: it says nothing of a debt."""
+    return (
+        s.total is not None
+        and not s.total_is_sum
+        and s.total < CENT
+        and not any(0 < number < count for number, count in (installment_of(t.installment) for t in s.transactions))
+    )
+
+
+def quiet_cards(
+    statements: Sequence[Statement],
+    transactions: Sequence[Transaction],
+    receipts: Sequence[ReceiptLine],
+    accounts: Mapping[str, Account],
+    closed: Collection[str] = (),
+) -> dict[str, Quiet]:
+    """The credit cards that went quiet (Quiet), by account. How far time has gone is the documents' newest day (a
+    statement's cut or a list's last day, a receipt's row), as for the accounts whose documents stopped (ACTIVE_DAYS):
+    a statement whose cut passed more than LATE_DAYS before it was never printed. A card quiet for longer than
+    ACTIVE_DAYS is no longer followed, as any account whose documents stopped: its quiet days end there. An account the
+    user closed awaits nothing anyway."""
+    reach = [s.cut_date for s in statements] + [line.txn.date for line in receipts]
+    if not reach:
+        return {}
+    as_of = max(reach)
+    newest: dict[str, list[Statement]] = defaultdict(list)  # each card's statements of its newest cut, any currency
+    for s in statements:
+        if s.is_account or s.account not in accounts:
+            continue
+        found = newest[s.account]
+        if not found or s.cut_date > found[0].cut_date:
+            newest[s.account] = [s]
+        elif s.cut_date == found[0].cut_date:
+            found.append(s)
+    out: dict[str, Quiet] = {}
+    for account, last in newest.items():
+        if accounts[account].type != AccountType.CREDIT_CARD or account in closed:
+            continue
+        cut = last[0].cut_date
+        if not all(_owes_nothing(s) for s in last):  # a foreign-currency side owing anything is a debt too
+            continue
+        if any(t.account == account and t.date > cut for t in transactions):
+            continue  # a purchase, a refund or a payment a receipt or a notice tells: the next statement shows it
+        if card_payments_after(transactions, accounts, account, cut):
+            continue
+        due = next((s for s in last if s.currency == TRY), last[0])
+        skipped: list[Cut] = []
+        while (as_of - (next_cut := due.cut_after(len(skipped) + 1)).day).days > LATE_DAYS and (
+            next_cut.day - cut
+        ).days <= ACTIVE_DAYS:
+            skipped.append(next_cut)
+        if skipped:
+            out[account] = Quiet(account, cut, tuple(skipped))
+    return out
+
+
+def unmailed_cards(
+    statements: Mapping[tuple, Statement],
+    accounts: Mapping[str, Account],
+    delivered: Mapping[tuple, set[str]],
+    mailed: Mapping[str, date],
+) -> set[str]:
+    """The cards whose bank does not e-mail their statements: no e-mail sent within LATE_DAYS of its cut brought the
+    newest one (by its key in statements, the documents that delivered it). It came as an upload, an import or through
+    Telegram, or in an e-mail the user asked for weeks later (Garanti's "Geçmiş Dönem Kredi Kartı Ekstresi"): the next
+    one will not come by itself either, and the user is told to download it."""
+    newest: dict[str, tuple] = {}
+    for key, s in statements.items():
+        account = accounts.get(s.account)
+        if s.is_account or account is None or account.type not in CARD_TYPES:
+            continue
+        if s.account not in newest or s.cut_date > statements[newest[s.account]].cut_date:
+            newest[s.account] = key
+    out: set[str] = set()
+    for account, key in newest.items():
+        cut = statements[key].cut_date
+        sent = [mailed[sha] for sha in delivered.get(key, ()) if sha in mailed]
+        if not any(0 <= (day - cut).days <= LATE_DAYS for day in sent):
+            out.add(account)
+    return out
+
+
+def with_quiet(days: Mapping[str, set[date]], quiet: Mapping[str, Quiet]) -> dict[str, set[date]]:
+    """The covered days, each quiet card's days without a statement added."""
+    out = {account: set(covered) for account, covered in days.items()}
+    for q in quiet.values():
+        out.setdefault(q.account, set()).update(_each_day(*q.days))
+    return out
 
 
 def _coverage(days: dict[str, set[date]]) -> dict[str, dict[str, float]]:
@@ -1138,12 +1288,15 @@ def build(
     settings: Mapping[str, Any],
     book: RateBook = EMPTY,
     closed: Mapping[str, date] | None = None,
+    mailed: Mapping[str, date] | None = None,
 ) -> Dataset:
     """results: (document, its reading or None, (status, detail) when there is no reading) tuples; a document has
     a name, an origin and a sha256. book: the providers' rates; without them the documents' own rates value the
     foreign rows. closed: the accounts the user closed with the day (storage.closures): no document of theirs is
-    awaited any more."""
+    awaited any more. mailed: the day the first e-mail bringing a document was sent, by sha256, for every document an
+    e-mail brought: without it no card is known to come otherwise (Dataset.unmailed)."""
     shut = dict(closed or {})
+    delivered: dict[tuple, set[str]] = defaultdict(set)  # each statement's documents: one copy, or several
     accounts: dict[str, Account] = {}
     told: dict[str, Account] = {}  # accounts as only bank notices name them
     listed: set[str] = set()  # the accounts a statement or list named
@@ -1176,6 +1329,7 @@ def build(
             for t in s.transactions:
                 t.document = doc.sha256
             key = (s.account, s.cut_date, s.currency, s.start)
+            delivered[key].add(doc.sha256)
             # The same statement can arrive as different files (re-sent e-mail, archive copy).
             if key not in statements or len(s.transactions) > len(statements[key].transactions):
                 statements[key] = s
@@ -1201,7 +1355,6 @@ def build(
     _fingerprint(counted, receipts, accounts)
     _link_foreign_currency(counted)
     days = covered_days(stmts)
-    coverage = _coverage(days)
 
     card_txns = [t for s in counted if not s.is_account and s.currency == TRY for t in s.transactions]
     account_txns = [t for s in counted if s.is_account for t in s.transactions]
@@ -1227,6 +1380,9 @@ def build(
     for t in txns:
         categorizer.apply(t, accounts.get(t.account))
     txns.sort(key=lambda t: (t.date, t.account, t.description))
+    # A quiet card's days without a statement count as covered, once every row (a payment to the card too) is known.
+    quiet = quiet_cards(stmts, txns, lines, accounts, shut)
+    days = with_quiet(days, quiet)
     # Bills and receipts of non-bank senders only mark the rows that paid them, and may name what such a row bought;
     # they add no row (F14).
     invoices = match_invoices(
@@ -1242,7 +1398,7 @@ def build(
         documents=documents,
         groups=categorizer.groups,
         categories=categorizer.categories,
-        coverage=coverage,
+        coverage=_coverage(days),
         warnings=warnings,
         rates={cur: sorted(found) for cur, found in rates.items()},
         ended=categorizer.ended,
@@ -1252,6 +1408,8 @@ def build(
         invoices=invoices,
         book=book,
         closed=shut,
+        quiet=quiet,
+        unmailed=set() if mailed is None else unmailed_cards(statements, accounts, delivered, mailed),
     )
 
 

@@ -33,6 +33,7 @@ from .analysis import (
     DatedRate,
     ReceiptLine,
     Start,
+    card_payments_after,
     drawn,
     payments,
     sent_after,
@@ -1131,22 +1132,8 @@ def _rate_note(r: DatedRate, debt: bool) -> str:
 
 
 def payments_after(ds: Dataset, card: str, cut: date) -> list[Transaction]:
-    """The card payments after the statement's cut date: from bank accounts' lists, and from payment receipts
-    (booked on the card itself) the next statement will show."""
-    acc = ds.accounts[card]
-    digits = acc.number[-4:]
-    found = []
-    for t in ds.transactions:
-        if t.kind != TransactionKind.CARD_PAYMENT or t.date <= cut or t.amount <= 0:
-            continue
-        if t.account == card:
-            if t.provisional:
-                found.append(t)
-            continue
-        src = ds.accounts.get(t.account)
-        if src and src.type not in CARD_TYPES and (digits in t.description or src.bank == acc.bank):
-            found.append(t)
-    return found
+    """The card payments after the statement's cut date (analysis.card_payments_after)."""
+    return card_payments_after(ds.transactions, ds.accounts, card, cut)
 
 
 def paid_after(ds: Dataset, card: str, cut: date) -> Decimal:

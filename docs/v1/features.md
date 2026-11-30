@@ -515,6 +515,13 @@ MVP eşitliği · Çekirdek
     yazdığı "bir sonraki hesap kesim tarihi"dir; yazmıyorsa aynı günün bir ay sonrası "~" ile yazılır ("19 Ekim–~18
     Kasım"). Ayın günleri sonraki kesimi de aşıyorsa "… ekstresinde ve sonrakinde" der; gecikme beklenen ilk
     ekstrenin kesiminden sayılır,
+  - borcu olmayan ve kullanılmayan kart (v1.1.4): banka harcaması ve borcu olmayan dönem için ekstre düzenlemez.
+    Kartın en yeni ekstresi ödenecek bir şey bırakmıyorsa ve o günden beri kartta hiçbir hareket görünmüyorsa
+    (satır, dekont, bildirim, karta ödeme), belgeler sıradaki kesimi beş günden çok geçince o kesimin ekstresi
+    beklenmez; günleri kapsanmış sayılır ve not bunu söyler ("19–31 Ekim için ekstre beklenmiyor: …"),
+  - bankası e-postayla göndermeyen ekstre (v1.1.4): kartın en yeni ekstresini kesiminden sonraki beş gün içinde bir
+    e-posta getirmediyse not "e-postayla gelir" demez; ekstreyi bankanın uygulamasından indirip Belge ekle'den ya da
+    Telegram botundan göndermeyi söyler. Pano'nun gecikenler cümlesi ve Yapılacaklar da aynısını söyler,
   - geçici kayıtlar,
   - ekstrede görünmeyen kanıtlar.
 - **Ay sayfası:** uygulamanın içinde (`/ay-sonu/:ay`) ve dışa aktarılabilir, betiksiz HTML olarak (MVP sayfası).

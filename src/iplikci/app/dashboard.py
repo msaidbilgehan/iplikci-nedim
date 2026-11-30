@@ -506,9 +506,17 @@ def closing(a: Analysis, today: date) -> LastMonths:
 def _say_freshness(found: list[Freshness], labels: dict[str, str]) -> str:
     if not found:
         return "Henüz belgesi gelen bir hesap yok."
-    late = [labels.get(f.account, f.account) for f in found if f.late]
+    late = [f for f in found if f.late]
     if late:
-        return f"{len(late)} hesabın beklenen ekstresi gecikti: {', '.join(late)}."
+        names = [labels.get(f.account, f.account) for f in late]
+        said = f"{len(late)} hesabın beklenen ekstresi gecikti: {', '.join(names)}."
+        fetched = [labels.get(f.account, f.account) for f in late if f.unmailed]
+        if fetched:  # nothing will bring these: the user downloads them
+            said += (
+                f" Banka e-postayla göndermiyor: {', '.join(fetched)}; ekstreyi bankanın uygulamasından indirip Belge "
+                "ekle'den ya da Telegram botundan gönderin."
+            )
+        return said
     behind = found[0]
     name = labels.get(behind.account, behind.account)
     return f"Geciken ekstre yok; en geride kalan {name}, belgeleri {_day(behind.last)} tarihine kadar."

@@ -259,6 +259,29 @@ iki kez sayılıyordu.
 - **Kapsama:** her ayın bir hesabın belgelerince kapsanan payıdır.
   - İki kart ekstresi arasındaki boşluk, sonraki ekstre öncekinin toplamından başlıyorsa kapsanmış sayılır.
   - Kart ekstreleri kesim tarihinde biter; bu yüzden en yeni ay eksik kalır.
+  - **Durgun kart** (v1.1.4, `analysis.quiet_cards`): banka harcaması ve borcu olmayan dönem için ekstre düzenlemez.
+    Her ekstreyi e-postayla gönderen bir banka da böyle aylarda hiç ekstre göndermez; sonraki ekstre aynı bakiyeden
+    başlar ve bir üstteki kural o boşluğu ancak o ekstre gelince kapsar.
+    - Bir kredi kartı şu koşullarda durgundur: en yeni ekstresi ödenecek bir şey bırakmaz (bakiye sıfır ya da
+      alacak, TL'de de dövizde de) ve sürecek bir taksit yazmaz. O ekstrenin kesiminden sonra kartta hiçbir şey
+      görünmez: ne bir satır, dekont ya da bildirim ne de karta bir ödeme (`card_payments_after`).
+    - Belgelerin ulaştığı en yeni gün (bir ekstrenin kesimi, bir listenin son günü ya da bir dekontun satırı)
+      sıradaki kesimi `LATE_DAYS` = 5 günden çok geçtiyse o kesimin ekstresi hiç düzenlenmemiş sayılır.
+    - Böyle her kesime kadar olan günler satırsız kapsanmış sayılır (`Quiet.skipped`). Ay sonu sonraki ekstreyi
+      bunların ardından bekler.
+    - Kullanıcının kapandı dediği hesap zaten hiçbir şey beklemez.
+    - 180 günden uzun durgun kalan kart (`ACTIVE_DAYS`), belgeleri duran her hesap gibi artık izlenmez: durgun
+      günleri en yeni ekstresinden 180 gün sonra biter. Ay sonu, hesabın belgelerinin hâlâ gelip gelmediğine
+      durgun günlere değil belgelerin kapsadığı günlere bakarak karar verir.
+    - Sonradan gelen bir ekstre durgun bakiyeden başlamıyorsa aradaki ekstre düzenlenmiş demektir: o günler
+      `eksik` olur. Karta bir ödeme ya da kartta bir dekont görülürse kart durgun olmaktan çıkar ve ekstresi yine
+      beklenir.
+  - **E-postayla gelmeyen ekstre** (v1.1.4, `analysis.unmailed_cards`): kartın en yeni ekstresini, kesiminden sonraki
+    `LATE_DAYS` gün içinde gönderilmiş hiçbir e-posta getirmediyse banka o kartın ekstresini kullanıcıya
+    e-postayla göndermiyordur. Ekstre yüklemeyle, içe aktarmayla ya da Telegram'dan gelmiştir, ya da kullanıcının
+    haftalar sonra istediği bir e-postayla (Garanti'nin "Geçmiş Dönem Kredi Kartı Ekstresi"). Ay sonu, yapılacaklar
+    ve Pano o kartın beklenen ekstresi için "e-postayla gelir" demez: ekstreyi bankanın uygulamasından indirip
+    eklemeyi söyler.
 - **Tam aylar:** ortalama, eğilim ve tahmin yalnızca tam aylardan hesaplanır (`insights.complete_months`). Bir hesabın
   ilk ayı, hesap sıfır bakiyeyle başladıysa tam sayılır.
 - **Gelir**

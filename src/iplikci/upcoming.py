@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
 
-from .analysis import NO_STATEMENT, PROVISIONAL, Dataset
+from .analysis import NO_STATEMENT, PROVISIONAL, Dataset, installment_of
 from .domain.codes import CARD_TYPES, AccountType, InvoiceKind, InvoiceStatus, PaymentKind, TransactionKind
 from .domain.dates import cut_after
 from .domain.labels import SERIES_PERIOD, currency_label, format_amount
@@ -280,12 +280,6 @@ def income_items(series: Iterable[Series], ended: Mapping[str, str], start: date
     return found
 
 
-def _installment(label: str) -> tuple[int, int]:
-    """'8/12' -> (8, 12); (0, 0) for anything else."""
-    number, _, count = label.partition("/")
-    return (int(number), int(count)) if number.isdigit() and count.isdigit() else (0, 0)
-
-
 def installments_left(ds: Dataset) -> list[Installment]:
     """The purchases in installments with some still to come, from each card's newest statement in TL. A purchase
     whose rows stopped before it (paid off early, or a statement missing) is not counted on."""
@@ -299,7 +293,7 @@ def installments_left(ds: Dataset) -> list[Installment]:
     found: list[Installment] = []
     for card, s in newest.items():
         for t in s.transactions:
-            number, count = _installment(t.installment)
+            number, count = installment_of(t.installment)
             if 0 < number < count and t.amount > 0:
                 title = t.merchant or t.description
                 found.append(Installment(card, title, number, count, t.amount, s.cut_date, t.fingerprint, s.next_cut))
