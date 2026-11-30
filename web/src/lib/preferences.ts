@@ -16,8 +16,10 @@ export const HOLDINGS: readonly Holdings[] = ["tl", "all"];
 export const DEFAULT_THEME: Theme = "system";
 // The simple view suits someone new to their finances; whoever wants the tables switches once, and it is remembered.
 export const DEFAULT_VIEW: View = "simple";
-// The TL accounts alone until the user asks for more: what pays the coming payments, as the warnings count it.
-export const DEFAULT_HOLDINGS: Holdings = "tl";
+// The foreign currency and investments with the TL accounts until the user asks for those alone: savings and foreign
+// currency are money in hand too (the user's words, 2026-11-30), as the warnings count it. It was the TL accounts alone
+// until v1.1.6.
+export const DEFAULT_HOLDINGS: Holdings = "all";
 
 const THEME_KEY = "iplikci.theme";
 const VIEW_KEY = "iplikci.view";

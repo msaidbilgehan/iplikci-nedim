@@ -177,6 +177,23 @@ class Forecast:
             found.append(("", total))
         return found
 
+    def short(self, held: Decimal) -> tuple[date, Decimal] | None:
+        """The first day the money in hand runs short, with what it comes to then: the accounts' summed balance with
+        what the forecast leaves out (held: the foreign currency and investments at today's value) and the income
+        expected into that by the day, below zero; None while it lasts."""
+        for day, balance in self.summed():
+            if (whole := balance + held + self.coming(day)) < 0:
+                return day, whole
+        return None
+
+    def alarms(self, held: Decimal) -> list[tuple[str, tuple[date, Decimal]]]:
+        """The warnings that call for the user (warnings), only when the money in hand runs short (short; held as
+        there). Savings and foreign currency are money in hand as much as the TL accounts (the user's words,
+        2026-11-30): an account or the TL accounts' total going below zero while they cover it is money to move or
+        convert in time, which the Pano's forecast and the calendar say, never an alarm. Until v1.1.6 every warning
+        was one: an emptied account whose typical spending the forecast spreads went "below zero today"."""
+        return self.warnings if self.short(held) is not None else []
+
 
 def _tl(value: Decimal) -> str:
     return f"{format_amount(value)} TL"

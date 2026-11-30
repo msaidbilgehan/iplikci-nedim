@@ -186,7 +186,9 @@ def _covered(d: Mapping[str, Any], full: bool) -> str:
         return said
     if cover <= 0 and coming <= 0:
         return said
-    enough = cover + coming >= -lowest
+    # The money in hand may run short before the lowest day, an income into a currency account coming after it: then
+    # it does not cover the shortfall either. An event stored before v1.1.6 tells no such day.
+    enough = cover + coming >= -lowest and not d.get("short")
     if not full:
         held = "Döviz ve yatırımlarınız" if cover > 0 else "Döviz hesaplarınıza gelecek gelir"
         if cover > 0 and coming > 0:

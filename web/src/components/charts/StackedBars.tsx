@@ -7,7 +7,8 @@
 // give; the chart computes no average of its own. The pointer shows a month's values; the table view shows them all,
 // or what the caller gives instead (a heat table). A month, or one series of it, may lead to its rows (open): a click
 // on its segment opens that series, a click beside the segments or on the month's name the whole month; the table's
-// months and values are the same links.
+// months and values are the same links. A series drawn beside the stack (StackSeries.beside) is a part of the column's
+// total shown apart: the tip and the table give it after the total, which leaves it out.
 
 import { type PointerEvent, type ReactNode, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -79,6 +80,17 @@ const MARK_CHAR = 6.2; // the width of a mark's letter at 11 px, so a longer wor
 const HALO = "[paint-order:stroke] stroke-white stroke-[3px] [stroke-linejoin:round] dark:stroke-zinc-900";
 
 const sameAim = (a: Aim | null, b: Aim) => a !== null && a.column === b.column && a.series === b.series;
+
+function SeriesHead({ series }: { series: StackSeries }) {
+  return (
+    <Th className="text-right">
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-sm", SLOT_BG[series.slot])} />
+        {series.label}
+      </span>
+    </Th>
+  );
+}
 
 export function StackedBars({
   title,
@@ -161,11 +173,16 @@ export function StackedBars({
       return { ...at, series: null };
     }
     const frame = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
+    const x = event.clientX - (frame?.left ?? 0);
     const y = event.clientY - (frame?.top ?? 0);
     if (y > plot.bottom) {
       return { ...at, series: null };
     }
-    const on = column.segments.find((s) => y >= s.top - 1 && y <= s.bottom + 1);
+    // A bar beside the stack is under the pointer where it stands; the stack's segments across the band, as before.
+    const within = (s: Segment) => y >= s.top - 1 && y <= s.bottom + 1;
+    const on =
+      column.segments.find((s) => s.series.beside === true && within(s) && x >= s.left - 2 && x <= s.right + 2) ??
+      column.segments.find((s) => s.series.beside !== true && within(s));
     if (on) {
       return { ...at, series: on.series.key };
     }
@@ -197,6 +214,21 @@ export function StackedBars({
     const what = open.what ? open.what(of) : of ? t("open.series", { series: of.label }) : t("open.month");
     return aim?.touch ? { href, label: t("open.tap", { what }) } : { say: t("open.click", { what }) };
   })();
+
+  // The stack's series in the tip by size; what is shown beside it under the total, which leaves it out.
+  const stacked = shown.filter((s) => s.beside !== true);
+  const apart = shown.filter((s) => s.beside === true);
+  const tipRows = (list: readonly StackSeries[], index: number) =>
+    list
+      .map((s) => ({ s, value: months[index]?.values[s.key] ?? 0 }))
+      .filter(({ value }) => value !== 0)
+      .sort((a, b) => b.value - a.value)
+      .map(({ s, value }) => ({
+        key: s.key,
+        label: s.label,
+        value: formatMoney(money(value)),
+        swatch: <span className={cn("size-2.5 shrink-0 rounded-sm", SLOT_BG[s.slot])} />,
+      }));
 
   const chart = (
     <div
@@ -398,17 +430,9 @@ export function StackedBars({
           width={size.width}
           top={plot.top}
           title={monthName(activeColumn.index)}
-          rows={shown
-            .map((s) => ({ s, value: months[activeColumn.index]?.values[s.key] ?? 0 }))
-            .filter(({ value }) => value !== 0)
-            .sort((a, b) => b.value - a.value)
-            .map(({ s, value }) => ({
-              key: s.key,
-              label: s.label,
-              value: formatMoney(money(value)),
-              swatch: <span className={cn("size-2.5 shrink-0 rounded-sm", SLOT_BG[s.slot])} />,
-            }))}
+          rows={tipRows(stacked, activeColumn.index)}
           total={{ label: sumName, value: formatMoney(money(activeColumn.total)) }}
+          after={tipRows(apart, activeColumn.index)}
           marked={target?.series ?? null}
           open={tipOpen}
         />
@@ -441,35 +465,36 @@ export function StackedBars({
       <thead>
         <tr>
           <Th>{t("month")}</Th>
-          {shown.map((s) => (
-            <Th key={s.key} className="text-right">
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-sm", SLOT_BG[s.slot])} />
-                {s.label}
-              </span>
-            </Th>
+          {stacked.map((s) => (
+            <SeriesHead key={s.key} series={s} />
           ))}
           <Th className="text-right">{sumName}</Th>
+          {/* What the total holds, shown apart: after it, so that no column reads as taken off it. */}
+          {apart.map((s) => (
+            <SeriesHead key={s.key} series={s} />
+          ))}
         </tr>
       </thead>
       <tbody>
         {/* The newest month first, as the MVP's table. */}
         {[...layout.columns].reverse().map((column) => {
           const month = months[column.index]?.month ?? "";
+          const cell = (s: StackSeries) => {
+            const value = months[column.index]?.values[s.key] ?? 0;
+            return (
+              <Td key={s.key} className="whitespace-nowrap text-right tabular-nums">
+                {value === 0 ? t("none") : linked(linkTo(month, s.key), formatMoney(money(value)))}
+              </Td>
+            );
+          };
           return (
             <tr key={column.key}>
               <Td className="whitespace-nowrap">{linked(linkTo(month, null), monthName(column.index))}</Td>
-              {shown.map((s) => {
-                const value = months[column.index]?.values[s.key] ?? 0;
-                return (
-                  <Td key={s.key} className="whitespace-nowrap text-right tabular-nums">
-                    {value === 0 ? t("none") : linked(linkTo(month, s.key), formatMoney(money(value)))}
-                  </Td>
-                );
-              })}
+              {stacked.map(cell)}
               <Td className="whitespace-nowrap text-right font-medium tabular-nums">
                 {formatMoney(money(column.total))}
               </Td>
+              {apart.map(cell)}
             </tr>
           );
         })}

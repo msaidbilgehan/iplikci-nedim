@@ -145,8 +145,8 @@ def october(cat, *results: ParseResult) -> month_end.MonthEnd:
 
 def test_a_months_saving_holds_the_pension_the_currency_bought_and_kept_and_the_deposit(cat):
     """The salary comes in TL, a foreign income into the euro account (valued at the rate the trade prints); TL buys
-    euros, fills a deposit and pays the card's pension: all of it is set aside, and what is left is what stayed in the
-    current account and on the card."""
+    euros, fills a deposit and pays the card's pension: all of it is set aside, and what is left is the income less
+    what went out, the savings in it: savings and foreign currency are money in hand (the user's words, 2026-11-30)."""
     me = october(
         cat,
         listing(
@@ -162,7 +162,7 @@ def test_a_months_saving_holds_the_pension_the_currency_bought_and_kept_and_the_
     )
     t = me.totals
     assert (t.income, t.expense, t.saving) == (Decimal(90000), Decimal(400), Decimal(68000))
-    assert t.left == Decimal(21600)  # the current account kept 26.600, the card owes 5.000 for the pension
+    assert t.left == Decimal(89600)  # 68.000 of it set aside; the current account kept 26.600, the card owes 5.000
     assert [(line.label, line.amount) for line in t.saving_parts] == [
         ("Döviz", Decimal(60000)),  # 10.000 TL bought and 1.000 EUR earned at 50
         ("Bireysel Emeklilik (BES)", Decimal(5000)),
@@ -171,8 +171,8 @@ def test_a_months_saving_holds_the_pension_the_currency_bought_and_kept_and_the_
 
 
 def test_currency_sold_to_spend_is_taken_out_of_the_savings(cat):
-    """Euros earned before the month are sold for the month's spending: its saving is below zero, and what was left
-    holds what the sale brought."""
+    """Euros earned before the month are sold for the month's spending: its saving is below zero, and what was left is
+    below zero too: the sale brought no income, so more went out than came in."""
     me = october(
         cat,
         listing(
@@ -184,7 +184,7 @@ def test_currency_sold_to_spend_is_taken_out_of_the_savings(cat):
         listing(EUROS, opening=Decimal(1000)),
     )
     t = me.totals
-    assert (t.income, t.expense, t.saving, t.left) == (Decimal(10000), Decimal(15000), Decimal(-20000), Decimal(15000))
+    assert (t.income, t.expense, t.saving, t.left) == (Decimal(10000), Decimal(15000), Decimal(-20000), Decimal(-5000))
     assert [(line.part, line.amount) for line in t.saving_parts] == [(SavingPart.FX, Decimal(-20000))]
 
 
@@ -192,8 +192,8 @@ def test_currency_sold_to_spend_is_taken_out_of_the_savings(cat):
 
 
 def told(expense: str, income: str, saving: str) -> Closing:
-    """A closed October as the dashboard tells it: its left is the month-end page's."""
-    left = Decimal(income) - Decimal(expense) - Decimal(saving)
+    """A closed October as the dashboard tells it: its left is the month-end page's, the savings in it."""
+    left = Decimal(income) - Decimal(expense)
     return Closing(
         "2026-10",
         MonthStatus.CLOSED,
@@ -224,24 +224,23 @@ def test_money_taken_out_of_the_savings_is_not_what_the_income_left():
     # Euros sold for 20.000 to spend 15.000 out of an income of 10.000: the current account ended the month with more,
     # yet more went out than came in.
     drawn = told(expense="15000", income="10000", saving="-20000")
-    assert drawn.left == Decimal(15000)
-    assert sayings._kept(Decimal(10000), drawn) == Decimal(-5000)
+    assert drawn.left == sayings._kept(Decimal(10000), drawn) == Decimal(-5000)
     first = verdict(drawn)
     assert (first.situation, first.reason) == (
         sayings.Situation.OVERSPENT,
         "Ekim 2026'da giden para, gelen paradan fazlaydı.",
     )
     # More set aside than the income left is no overspending: what went out was covered, the accounts' money paid the
-    # rest of the saving.
+    # rest of the saving, and the savings are money in hand.
     beyond = told(expense="8000", income="10000", saving="5000")
     first = verdict(beyond)
     assert (first.situation, first.mood, first.reason) == (
-        sayings.Situation.THIN,
-        sayings.Mood.WARNING,
-        "Ekim 2026'da gelen paranın hepsi harcandı ya da birikime ayrıldı; birikime hesaplardaki paradan da eklendi.",
+        sayings.Situation.GOOD,
+        sayings.Mood.GOOD,
+        "Ekim 2026'da gelen paranın %20'si elde kaldı.",
     )
-    # What was set aside is not left either.
+    # What was set aside is left too: savings and foreign currency are money in hand (the user's words, 2026-11-30).
     saved = told(expense="5000", income="10000", saving="3000")
-    assert sayings._kept(Decimal(10000), saved) == saved.left == Decimal(2000)
+    assert sayings._kept(Decimal(10000), saved) == saved.left == Decimal(5000)
     first = verdict(saved)
-    assert (first.situation, first.reason) == (sayings.Situation.GOOD, "Ekim 2026'da gelen paranın %20'si elde kaldı.")
+    assert (first.situation, first.reason) == (sayings.Situation.GOOD, "Ekim 2026'da gelen paranın %50'si elde kaldı.")

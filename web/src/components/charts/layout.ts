@@ -34,6 +34,7 @@ export interface Tick {
 
 export const RADIUS = 4;
 const MAX_BAR = 28;
+const APART_GAP = 3; // between a stack and a bar beside it
 const LABEL_SPACE = 34; // the least distance between two month labels
 
 const round = (n: number): number => Math.round(n * 100) / 100;
@@ -80,6 +81,9 @@ export interface StackSeries {
   key: string;
   label: string;
   slot: Slot;
+  // A bar of its own beside the stack, rising from zero or hanging below it, and no part of the column's total: a part
+  // of what the total holds, shown apart (what of the money a month kept went into savings).
+  beside?: boolean;
 }
 
 export interface StackInput {
@@ -92,6 +96,8 @@ export interface Segment {
   value: number;
   top: number;
   bottom: number;
+  left: number; // the bar's sides: a stack's segments share them, a bar beside it has its own
+  right: number;
   d: string;
 }
 
@@ -100,11 +106,11 @@ export interface Column {
   index: number;
   center: number;
   band: { x: number; width: number };
-  positive: number; // what rises above zero
-  negative: number; // what hangs below it
-  total: number;
-  top: number; // the y of the column's highest point
-  segments: Segment[];
+  positive: number; // what the stack raises above zero
+  negative: number; // what it hangs below it
+  total: number; // the stack's: a bar beside it is no part of it
+  top: number; // the y of the column's highest point, a bar beside the stack's too
+  segments: Segment[]; // the stack's from the baseline outwards, then the bars beside it
 }
 
 export interface StackLayout {
@@ -120,7 +126,9 @@ export interface StackLayout {
 /**
  * Columns of stacked segments, one per entry: positive values rise from zero and negative ones hang below it, the
  * series in their order from the baseline outwards. Touching segments each give up 1 px of the side they share, so the
- * card shows 2 px between them; the outermost segment of each side has the rounded data end.
+ * card shows 2 px between them; the outermost segment of each side has the rounded data end. A series drawn beside the
+ * stack (StackSeries.beside) gets a narrower bar of its own to the stack's right, from zero, and the stack steps left
+ * to make room for it; it is no part of the column's total.
  */
 export function stackLayout(
   data: readonly StackInput[],
@@ -129,10 +137,12 @@ export function stackLayout(
   margin: Margin,
 ): StackLayout {
   const plot = plotOf(size, margin);
+  const stacked = series.filter((s) => s.beside !== true);
+  const apart = series.filter((s) => s.beside === true);
   const sides = data.map((entry) => {
     let positive = 0;
     let negative = 0;
-    for (const s of series) {
+    for (const s of stacked) {
       const value = entry.values[s.key] ?? 0;
       if (value > 0) {
         positive += value;
@@ -142,9 +152,10 @@ export function stackLayout(
     }
     return { positive, negative };
   });
+  const besides = data.flatMap((entry) => apart.map((s) => entry.values[s.key] ?? 0));
   const { scale: y, ticks } = valueAxis(
-    Math.min(0, ...sides.map((side) => side.negative)),
-    Math.max(0, ...sides.map((side) => side.positive)),
+    Math.min(0, ...sides.map((side) => side.negative), ...besides),
+    Math.max(0, ...sides.map((side) => side.positive), ...besides),
     plot.top,
     plot.bottom,
   );
@@ -152,14 +163,17 @@ export function stackLayout(
     .domain(data.map((entry) => entry.key))
     .range([plot.left, plot.right]);
   const band = x.bandwidth();
-  const barWidth = Math.max(2, Math.min(MAX_BAR, band * 0.62));
+  const beside = besides.some((value) => value !== 0) ? apart : [];
+  const barWidth = Math.max(2, Math.min(MAX_BAR, band * (beside.length > 0 ? 0.42 : 0.62)));
+  const apartWidth = Math.max(2, Math.min(MAX_BAR * 0.6, band * 0.2));
+  const used = barWidth + beside.length * (APART_GAP + apartWidth);
   const columns = data.map((entry, index): Column => {
     const bandX = x(entry.key) ?? plot.left;
     const center = bandX + band / 2;
-    const left = center - barWidth / 2;
+    const left = center - used / 2;
     const segments: Segment[] = [];
     for (const sign of [1, -1] as const) {
-      const side = series.filter((s) => sign * (entry.values[s.key] ?? 0) > 0);
+      const side = stacked.filter((s) => sign * (entry.values[s.key] ?? 0) > 0);
       let reached = 0;
       side.forEach((s, k) => {
         const value = entry.values[s.key] ?? 0;
@@ -169,12 +183,23 @@ export function stackLayout(
         const bottom = Math.max(a, b) - (sign > 0 ? (k > 0 ? 1 : 0) : outermost ? 0 : 1);
         if (bottom - top >= 0.5) {
           const end = outermost ? (sign > 0 ? "top" : "bottom") : "none";
-          segments.push({ series: s, value, top, bottom, d: barPath(left, top, barWidth, bottom - top, end) });
+          const d = barPath(left, top, barWidth, bottom - top, end);
+          segments.push({ series: s, value, top, bottom, left, right: left + barWidth, d });
         }
         reached += value;
       });
     }
+    beside.forEach((s, k) => {
+      const value = entry.values[s.key] ?? 0;
+      const from = left + barWidth + APART_GAP + k * (APART_GAP + apartWidth);
+      const [top, bottom] = [Math.min(y(0), y(value)), Math.max(y(0), y(value))];
+      if (bottom - top >= 0.5) {
+        const d = barPath(from, top, apartWidth, bottom - top, value > 0 ? "top" : "bottom");
+        segments.push({ series: s, value, top, bottom, left: from, right: from + apartWidth, d });
+      }
+    });
     const { positive, negative } = sides[index] ?? { positive: 0, negative: 0 };
+    const tops = segments.filter((s) => s.series.beside === true && s.value > 0).map((s) => s.top);
     return {
       key: entry.key,
       index,
@@ -183,7 +208,7 @@ export function stackLayout(
       positive,
       negative,
       total: positive + negative,
-      top: y(positive),
+      top: Math.min(y(positive), ...tops),
       segments,
     };
   });

@@ -127,15 +127,6 @@ class DueSoon:
 
 
 @dataclass(frozen=True, slots=True)
-class Short:
-    """The TL accounts' total going below zero: whether an income is expected into them within the forecast's days,
-    and whether the foreign currency and investments the forecast leaves out cover the shortfall at today's value."""
-
-    income: bool
-    covered: bool
-
-
-@dataclass(frozen=True, slots=True)
 class Alert:
     kind: AlertKind
     level: AlertLevel
@@ -145,7 +136,6 @@ class Alert:
     account: str  # the account it concerns; "" for none
     link: Link
     day: date | None = None  # a forecast's first day below zero; None for the other kinds
-    short: Short | None = None  # the TL accounts' total below zero: why, and what covers it
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,7 +154,7 @@ class Closing:
     summary: str  # the closing in one sentence (MonthEnd.summary)
     expense: Decimal  # purchases, refunds, interest and fees
     income: Decimal | None  # None when no account list covers enough of the month
-    left: Decimal | None  # the income less what went out and what was saved (month_end.Totals.left)
+    left: Decimal | None  # the income less what went out; what was saved is a part of it (month_end.Totals.left)
     income_note: str  # where the income comes from, or why it may be short (MonthEnd.income_note)
     provisional: int  # rows only receipts and notices show
     unmatched: int  # receipt and notice rows the statements do not show
@@ -181,8 +171,8 @@ class Closing:
 
     @property
     def out(self) -> Decimal:
-        """What went out and is gone: the spending, what was sent to people and the loan principal repaid. With what
-        was saved it is all the month's income is less by (left)."""
+        """What went out and is gone: the spending, what was sent to people and the loan principal repaid: all the
+        month's income is less by (left). What was saved is not gone: it is still the user's money."""
         return self.expense + self.people + self.debt
 
 
@@ -335,23 +325,20 @@ def due_soon(a: Analysis, today: date) -> DueSoon:
 
 def _negatives(a: Analysis, today: date) -> list[Alert]:
     """The accounts whose forecast warns of a day below zero (AccountForecast.warning), and the accounts' total, as
-    the notification of "balance.forecast_negative" says them in full (notify.content). The total's says whether the
-    foreign currency and investments the forecast leaves out cover it (now.cover); covered, it is no critical one: the
-    money is there, in another currency."""
+    the notification of "balance.forecast_negative" says them in full (notify.content); only while the foreign
+    currency and investments the forecast leaves out (now.cover) do not cover the total (Forecast.alarms). Savings and
+    foreign currency are money in hand: a shortfall they cover is no alert, only money to move the forecast tells."""
     labels = account_labels(a)
     fc = outlook.cash_flow(a, today).forecast
     cover = now.cover(a)
     found: list[Alert] = []
-    for account, (day, balance) in fc.warnings:
+    for account, (day, balance) in fc.alarms(cover):
         detail = negative_detail(fc, account, labels.get(account, account) if account else TOTAL, (day, balance), cover)
-        held = Decimal(detail.get("cover", "0")) + Decimal(detail.get("coming", "0"))
-        covered = "lowest" in detail and held > 0 and held >= -Decimal(detail["lowest"])
-        short = None if account else Short(bool(detail.get("income")), covered)
-        level = AlertLevel.CRITICAL if (day - today).days < DUE_DAYS and not covered else AlertLevel.WARNING
+        level = AlertLevel.CRITICAL if (day - today).days < DUE_DAYS else AlertLevel.WARNING
         title = "Hesap eksiye düşecek" if account else "TL hesaplarının toplamı eksiye düşecek"
         text = forecast_negative(detail, full=True)
         link = Link(Screen.FORECAST, account)
-        found.append(Alert(AlertKind.NEGATIVE, level, title, text, 1, account, link, day, short))
+        found.append(Alert(AlertKind.NEGATIVE, level, title, text, 1, account, link, day))
     return found
 
 

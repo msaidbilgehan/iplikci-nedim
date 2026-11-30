@@ -29,7 +29,7 @@ function part(label: string, kind: SavingPart, minor: number, category = ""): Mo
 }
 
 /** The dashboard with October's money changed, as the service sums it: what went out is the spending, the money
- * sent to people and the loan principal; what is left is the income less what went out and what was saved. */
+ * sent to people and the loan principal; what is left is the income less what went out, what was saved a part of it. */
 function withOctober({ income, expense, people = 0, debt = 0, saving = 0, parts = [] }: October): Dashboard {
   const out = expense + people + debt;
   const months = DASHBOARD.closing.months.map(
@@ -44,7 +44,7 @@ function withOctober({ income, expense, people = 0, debt = 0, saving = 0, parts 
             out: tl(out),
             saving: tl(saving),
             saving_parts: parts,
-            left: tl(income - out - saving),
+            left: tl(income - out),
           }
         : month,
   );
@@ -86,7 +86,8 @@ describe("Overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("takes off the money sent to people, the loan principal and the saving, as the month-end page does", async () => {
+  it("takes off the money sent to people and the loan principal, and counts the saving as kept", async () => {
+    // Savings are money in hand (the user's words, 2026-11-30): what was set aside is a part of what was left.
     const october = withOctober({ income: 4000000, expense: 2000000, people: 750000, debt: 120000, saving: 480000 });
     renderScreen(<Overview found={october} />);
     const story = await region("Ekim 2026: paranız ne durumda?");
@@ -94,16 +95,19 @@ describe("Overview", () => {
     expect(
       within(story).getByText("harcamalar, faturalar, kişilere gönderilen para ve kredi ödemeleri"),
     ).toBeInTheDocument();
-    expect(within(story).getByText("Birikim")).toBeInTheDocument();
-    expect(within(story).getByText("4.800,00 TL")).toBeInTheDocument();
-    expect(within(story).getByText("6.500,00 TL")).toBeInTheDocument(); // left: 40.000 − 28.700 − 4.800
-    expect(
-      within(story).getByText("gelen paradan giden ve birikim çıkınca; ayın sonucu, bugünkü bakiye değil"),
-    ).toBeInTheDocument();
+    expect(within(story).getByText("11.300,00 TL")).toBeInTheDocument(); // left: 40.000 − 28.700
     expect(
       within(story).getByText(
-        "Gelen paranın %12'si birikime gitti, %16'sı elinizde kaldı. İyi gidiyor.",
+        "gelen paradan giden çıkınca; birikime ayrılan da içinde, o da sizin paranız; ayın sonucu, bugünkü bakiye değil",
       ),
+    ).toBeInTheDocument();
+    expect(within(story).getByText("Birikim")).toBeInTheDocument();
+    expect(within(story).getByText("4.800,00 TL")).toBeInTheDocument();
+    // What was left comes before the saving, a part of it: no figure reads as taken off the one before.
+    const labels = within(story).getAllByRole("term").map((term) => term.textContent);
+    expect(labels.indexOf("Kalan")).toBeLessThan(labels.indexOf("Birikim"));
+    expect(
+      within(story).getByText("Gelen paranın %28'i elinizde kaldı; %12'si birikime gitti. İyi gidiyor."),
     ).toBeInTheDocument();
   });
 
@@ -115,7 +119,9 @@ describe("Overview", () => {
     ];
     renderScreen(<Overview found={withOctober({ income: 9000000, expense: 4000000, saving: 1150000, parts })} />);
     const story = await region("Ekim 2026: paranız ne durumda?");
-    expect(within(story).getByText("BES, döviz, altın, vadeli hesap ve diğer yatırımlara ayrılan para")).toBeVisible();
+    expect(
+      within(story).getByText("BES, döviz, altın, vadeli hesap ve diğer yatırımlara ayrılan para; harcanmadı, Kalan'ın içinde"),
+    ).toBeVisible();
     const listed = within(story).getByRole("list", { name: "Birikimin parçaları" });
     expect(within(listed).getByRole("link", { name: "Döviz: 12.500,00 TL" })).toHaveAttribute(
       "href",
@@ -138,10 +144,11 @@ describe("Overview", () => {
     expect(within(story).getByRole("link", { name: "Döviz: 30.000,00 TL" })).toBeInTheDocument();
     expect(
       within(story).getByText(
-        "gelen paraya birikimden kullanılan eklenip giden çıkınca; ayın sonucu, bugünkü bakiye değil",
+        "gelen paradan giden çıkınca; birikimden kullanılan para gelir sayılmaz; ayın sonucu, bugünkü bakiye değil",
       ),
     ).toBeInTheDocument();
-    expect(within(story).getByText("15.000,00 TL")).toBeInTheDocument(); // left: 20.000 + 30.000 − 35.000
+    expect(within(story).getByText("Fazla çıkan")).toBeInTheDocument();
+    expect(within(story).getByText("15.000,00 TL")).toBeInTheDocument(); // 35.000 went out of an income of 20.000
     expect(
       within(story).getByText(
         "Giden para gelenden 15.000,00 TL fazla; bu ay birikimden 30.000,00 TL kullanıldı. " +
@@ -160,13 +167,24 @@ describe("Overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what went out beyond the money that came in when the saving takes it below zero", async () => {
+  it("says when more was set aside than the month kept: the rest came from the accounts' money", async () => {
     renderScreen(<Overview found={withOctober({ income: 1000000, expense: 900000, saving: 200000 })} />);
     const story = await region("Ekim 2026: paranız ne durumda?");
     expect(
       within(story).getByText(
-        "Giden para ve birikim gelenden 1.000,00 TL fazla: aradaki fark hesaplarınızdaki paradan ya da borçla " +
-          "karşılandı. Aşağıda paranın nereye gittiğine bakın.",
+        "Gelen paranın %10'u elinizde kaldı; birikime bundan da fazlası ayrıldı, farkı hesaplarınızdaki paradan " +
+          "geldi. İyi gidiyor.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says that money set aside in a month that spent more than came in is still in hand", async () => {
+    renderScreen(<Overview found={withOctober({ income: 1000000, expense: 1200000, saving: 300000 })} />);
+    const story = await region("Ekim 2026: paranız ne durumda?");
+    expect(
+      within(story).getByText(
+        "Giden para gelenden 2.000,00 TL fazla: bu ay gelirinizden çok para çıktı. Birikime ayrılan para ise " +
+          "elinizde. Aşağıda paranın nereye gittiğine bakın.",
       ),
     ).toBeInTheDocument();
   });
@@ -444,13 +462,25 @@ describe("Overview", () => {
     expect(list).toHaveTextContent("TEB Bonus •1111: 14–31 Ekim, 14 Ekim–12 Kasım ekstresinde");
   });
 
-  it("draws a month's saving below the line, leading to its savings", async () => {
+  it("draws a month's saving beside its column, above the line, a part of what was left", async () => {
     renderScreen(<Overview found={withOctober({ income: 4000000, expense: 2000000, saving: 500000 })} />);
     const months = await region("Aylara göre gelen ve giden");
-    expect(within(months).getByText(/mavi çubuk birikime \(BES, döviz, altın, vadeli hesap, yatırım\)/)).toBeVisible();
+    expect(
+      within(months).getByText(/Yanındaki mavi çubuk, o ay birikime \(BES, döviz, altın, vadeli hesap, yatırım\) ayrılan/),
+    ).toBeVisible();
     await userEvent.click(within(months).getByRole("tab", { name: "Tablo" }));
-    const october = within(within(months).getByRole("table")).getByRole("row", { name: /^Ekim 2026/ });
-    expect(within(october).getByRole("link", { name: "−5.000,00 TL" })).toHaveAttribute(
+    const table = within(months).getByRole("table");
+    // What was left comes before the saving, which it holds: no column reads as taken off it.
+    expect(within(table).getAllByRole("columnheader").map((head) => head.textContent)).toEqual([
+      "Ay",
+      "Gelen",
+      "Giden",
+      "Kalan",
+      "Birikime ayrılan",
+    ]);
+    const october = within(table).getByRole("row", { name: /^Ekim 2026/ });
+    expect(within(october).getByRole("cell", { name: "20.000,00 TL" })).toBeInTheDocument(); // 40.000 − 20.000
+    expect(within(october).getByRole("link", { name: "5.000,00 TL" })).toHaveAttribute(
       "href",
       "/islemler?from=2026-10-01&to=2026-10-31&saving=investment&saving=fx&saving=gold&saving=deposit&saving=brokerage",
     );
@@ -493,23 +523,26 @@ describe("Overview", () => {
     expect(within(ahead).getByRole("link", { name: "03.12.2026" })).toHaveAttribute("href", "/takvim?gun=2026-12-03");
   });
 
-  it("warns when the next 30 days take the account below zero, and says where the line starts", async () => {
+  it("counts foreign currency and investments as money in hand, and says when the TL accounts need some", async () => {
+    // Savings and foreign currency are money in hand (the user's words, 2026-11-30): the TL account going below zero
+    // on 3 December is no alarm while the 25.000 TL held covers it, only money to convert by then.
     renderScreen(<Overview found={DASHBOARD} />);
     const ahead = await region("Önümüzdeki 30 gün");
-    expect(
-      await within(ahead).findByText(
-        "Dikkat: 03.12.2026'da TL hesaplarınız eksiye düşüyor (−14.019,00 TL). " +
-          "Bir ödemeyi erteleyin ya da TL hesabınıza para aktarın. " +
-          "Döviz ve yatırımlarınızda 25.000,00 TL var: bir kısmını bozdurup TL hesabınıza aktarabilirsiniz.",
-      ),
-    ).toBeInTheDocument();
-    // What the line counts and what it leaves out, and why it goes down every day.
+    const said = await within(ahead).findByText(
+      "Döviz ve yatırımlarınızla birlikte paranız 30 gün boyunca yetiyor: en az 14.12.2026'da 10.970,00 TL kalıyor. " +
+        "Yalnız TL hesaplarınız 03.12.2026'da eksiye iniyor (−14.019,00 TL): o güne kadar dövizinizin bir kısmını " +
+        "TL hesabınıza aktarmanız yeter.",
+    );
+    expect(said.textContent).not.toMatch(/Dikkat/);
+    const choice = within(ahead).getByRole("group", { name: "Çizgide sayılanlar" });
+    expect(within(choice).getByRole("radio", { name: "Döviz ve yatırımlarla" })).toBeChecked();
+    // What the line counts, and why it goes down every day.
     expect(
       within(ahead).getByText(
-        "Çizgi, ödemelerinizin çıktığı Örnek Vadesiz TL hesabını gösterir. Son belgelerde 1.000,00 TL vardı; o " +
-          "günden bugüne beklenen gelir ve ödemeler eklenince bugün yaklaşık 999,00 TL. Döviz ve yatırımlarınız " +
-          "(bugünkü kurla 25.000,00 TL) bu çizgide yok: değerleri kurla ve piyasayla değişir. Fiyatı belgelerde " +
-          "olmayan 1 hesap (altın gibi) sayılmadı. Belgesi hiç gelmemiş hesaplarınız da bu çizgide yok.",
+        "Çizgi, ödemelerinizin çıktığı Örnek Vadesiz TL hesabını gösterir. Son belgelerde 26.000,00 TL vardı; o " +
+          "günden bugüne beklenen gelir ve ödemeler eklenince bugün yaklaşık 25.999,00 TL. Döviz ve yatırımlarınız " +
+          "da bugünkü kurla (25.000,00 TL) eklendi; çizgi onları değişmez sayar. Fiyatı belgelerde olmayan 1 hesap " +
+          "(altın gibi) sayılmadı. Belgesi hiç gelmemiş hesaplarınız da bu çizgide yok.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -536,29 +569,72 @@ describe("Overview", () => {
         HttpResponse.json({ ...FORECAST, accounts: [{ ...FORECAST.accounts[0]!, days, negative: null }] }),
       ),
     );
-    renderScreen(<Overview found={DASHBOARD} />);
-    const ahead = await region("Önümüzdeki 30 gün");
-    expect(
-      await within(ahead).findByText("TL hesaplarınız 30 gün boyunca yetiyor: en az 14.12.2026'da 971,00 TL kalıyor."),
-    ).toBeInTheDocument();
+    try {
+      renderScreen(<Overview found={DASHBOARD} />);
+      const ahead = await region("Önümüzdeki 30 gün");
+      expect(
+        await within(ahead).findByText(
+          "Döviz ve yatırımlarınızla birlikte paranız 30 gün boyunca yetiyor: en az 14.12.2026'da 25.971,00 TL kalıyor.",
+        ),
+      ).toBeInTheDocument();
+      const choice = within(ahead).getByRole("group", { name: "Çizgide sayılanlar" });
+      await userEvent.click(within(choice).getByRole("radio", { name: "Yalnız TL hesaplar" }));
+      expect(
+        within(ahead).getByText("TL hesaplarınız 30 gün boyunca yetiyor: en az 14.12.2026'da 971,00 TL kalıyor."),
+      ).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem("iplikci.forecast");
+    }
   });
 
-  it("counts foreign currency and investments too when asked, at today's value, and remembers it", async () => {
+  it("counts the TL accounts alone when asked, says calmly what covers their shortfall, and remembers it", async () => {
     try {
       renderScreen(<Overview found={DASHBOARD} />);
       const ahead = await region("Önümüzdeki 30 gün");
       const choice = await within(ahead).findByRole("group", { name: "Çizgide sayılanlar" });
-      expect(within(choice).getByRole("radio", { name: "Yalnız TL hesaplar" })).toBeChecked();
-      await userEvent.click(within(choice).getByRole("radio", { name: "Döviz ve yatırımlarla" }));
+      await userEvent.click(within(choice).getByRole("radio", { name: "Yalnız TL hesaplar" }));
+      const said = within(ahead).getByText(
+        "03.12.2026'da TL hesaplarınız eksiye iniyor (−14.019,00 TL), ama döviz ve yatırımlarınız bunu karşılıyor: " +
+          "o güne kadar bir kısmını TL hesabınıza aktarmanız yeter.",
+      );
+      expect(said.textContent).not.toMatch(/Dikkat/);
       expect(
-        within(ahead).getByText(
-          "Döviz ve yatırımlarınızla birlikte paranız 30 gün boyunca yetiyor: en az 14.12.2026'da 10.970,00 TL kalıyor.",
+        within(ahead).getByText(/Döviz ve yatırımlarınız \(bugünkü kurla 25\.000,00 TL\) bu çizgide yok/),
+      ).toBeInTheDocument();
+      expect(window.localStorage.getItem("iplikci.forecast")).toBe("tl");
+    } finally {
+      window.localStorage.removeItem("iplikci.forecast");
+    }
+  });
+
+  it("warns when the money in hand runs short too, in either view", async () => {
+    // A payment of 40.000 TL on 3 December: 25.000 TL held does not cover it.
+    const days = FORECAST.accounts[0]!.days.map((point) =>
+      point.day >= "2026-12-03" ? { ...point, balance: tl(point.balance.minor - 2500000) } : point,
+    );
+    server.use(
+      http.get("/api/forecast", () =>
+        HttpResponse.json({ ...FORECAST, accounts: [{ ...FORECAST.accounts[0]!, days }] }),
+      ),
+    );
+    try {
+      renderScreen(<Overview found={DASHBOARD} />);
+      const ahead = await region("Önümüzdeki 30 gün");
+      expect(
+        await within(ahead).findByText(
+          "Dikkat: döviz ve yatırımlarınız da sayılınca 03.12.2026'da paranız eksiye düşüyor (−14.019,00 TL). " +
+            "Bir ödemeyi erteleyin.",
         ),
       ).toBeInTheDocument();
+      const choice = within(ahead).getByRole("group", { name: "Çizgide sayılanlar" });
+      await userEvent.click(within(choice).getByRole("radio", { name: "Yalnız TL hesaplar" }));
       expect(
-        within(ahead).getByText(/Döviz ve yatırımlarınız da bugünkü kurla \(25\.000,00 TL\) eklendi/),
+        within(ahead).getByText(
+          "Dikkat: 03.12.2026'da TL hesaplarınız eksiye düşüyor (−39.019,00 TL). " +
+            "Bir ödemeyi erteleyin ya da TL hesabınıza para aktarın. " +
+            "Döviz ve yatırımlarınızda 25.000,00 TL var: bir kısmını bozdurup TL hesabınıza aktarabilirsiniz.",
+        ),
       ).toBeInTheDocument();
-      expect(window.localStorage.getItem("iplikci.forecast")).toBe("all");
     } finally {
       window.localStorage.removeItem("iplikci.forecast");
     }
@@ -585,20 +661,19 @@ describe("Overview", () => {
     try {
       renderScreen(<Overview found={DASHBOARD} />);
       const ahead = await region("Önümüzdeki 30 gün");
-      expect(
-        await within(ahead).findByText(/beklenen 1 gelir \(bugünkü kurla 102\.000,00 TL\) bu çizgide yok/),
-      ).toBeInTheDocument();
-      const choice = within(ahead).getByRole("group", { name: "Çizgide sayılanlar" });
-      await userEvent.click(within(choice).getByRole("radio", { name: "Döviz ve yatırımlarla" }));
       // 25.000 TL held from today, the salary's 102.000 TL from 1 December on: the lowest day is the one before it.
       expect(
-        within(ahead).getByText(
-          "Döviz ve yatırımlarınızla birlikte paranız 30 gün boyunca yetiyor: " +
-            "en az 30.11.2026'da 25.984,00 TL kalıyor.",
+        await within(ahead).findByText(
+          /^Döviz ve yatırımlarınızla birlikte paranız 30 gün boyunca yetiyor: en az 30\.11\.2026'da 25\.984,00 TL kalıyor\./,
         ),
       ).toBeInTheDocument();
       expect(
         within(ahead).getByText(/beklenen 1 gelir de \(bugünkü kurla 102\.000,00 TL\) geldiği günden/),
+      ).toBeInTheDocument();
+      const choice = within(ahead).getByRole("group", { name: "Çizgide sayılanlar" });
+      await userEvent.click(within(choice).getByRole("radio", { name: "Yalnız TL hesaplar" }));
+      expect(
+        within(ahead).getByText(/beklenen 1 gelir \(bugünkü kurla 102\.000,00 TL\) bu çizgide yok/),
       ).toBeInTheDocument();
     } finally {
       window.localStorage.removeItem("iplikci.forecast");

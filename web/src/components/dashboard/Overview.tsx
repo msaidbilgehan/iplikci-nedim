@@ -159,22 +159,22 @@ interface Money {
   moneyIn: number; // minor units, as every figure here
   moneyOut: number; // spending, money sent to people and loan principal repaid
   saved: number; // set aside; below zero taken out of the savings (currency sold, a deposit drawn)
-  left: number; // moneyIn less moneyOut and saved: below zero when more went out
+  // moneyIn less moneyOut, below zero when more went out. Savings and foreign currency are money in hand (the user's
+  // words, 2026-11-30): what was set aside is a part of it, and money taken out of the savings is no income.
+  left: number;
 }
 
 /**
- * Money in as the bar's whole, and what went out, what was saved and what was left as its parts, each named under it
- * with its share; when more went out, what went out and was saved is the whole, what came in a part and the rest is
- * what went out beyond it. Money taken out of the savings is money in beside the income. The sentence beside it says
- * the same in words, so the bar itself is hidden from screen readers.
+ * Money in as the bar's whole: what went out, and what was kept, the part of it set aside in the savings' colour, each
+ * named under it with its share; when more went out, what went out is the whole, what came in a part and the rest is
+ * what went out beyond it. The sentence beside it says the same in words, so the bar itself is hidden from screen
+ * readers.
  */
 function MoneyBar({ moneyIn, moneyOut, saved, left }: Money) {
   const { t } = useTranslation("dashboard");
-  const drawn = Math.max(-saved, 0);
-  const setAside = Math.max(saved, 0);
   if (left < 0) {
-    const whole = Math.max(moneyOut + setAside, 1);
-    const came = (Math.max(moneyIn, 0) + drawn) / whole;
+    const whole = Math.max(moneyOut, 1);
+    const came = Math.max(moneyIn, 0) / whole;
     const beyond = -left / whole;
     return (
       <div aria-hidden="true" className="flex flex-col gap-1">
@@ -183,19 +183,21 @@ function MoneyBar({ moneyIn, moneyOut, saved, left }: Money) {
           <span className="h-full bg-status-critical" style={{ width: `${beyond * 100}%` }} />
         </div>
         <div className={cn("flex justify-between gap-3", SMALL)}>
-          <span>{t("overview.story.barIncome", { share: came, context: drawn > 0 ? "drawn" : "" })}</span>
+          <span>{t("overview.story.barIncome", { share: came })}</span>
           <span>{t("overview.story.barOver", { share: beyond })}</span>
         </div>
       </div>
     );
   }
-  const whole = Math.max(moneyIn + drawn, 1);
+  const whole = Math.max(moneyIn, 1);
+  // What of the money kept went into the savings; more set aside than the month kept came from the accounts' money.
+  const setAside = Math.min(Math.max(saved, 0), left);
   const parts = [
-    { key: "out", share: moneyOut / whole, fill: SLOT_BG[OUT_SLOT], said: "overview.story.barSpent" },
-    { key: "saved", share: saved / whole, fill: SLOT_BG[SAVE_SLOT], said: "overview.story.barSaved" },
-    { key: "left", share: left / whole, fill: SLOT_BG[IN_SLOT], said: "overview.story.barLeft" },
+    { key: "out", share: moneyOut / whole, fill: SLOT_BG[OUT_SLOT] },
+    { key: "saved", share: setAside / whole, fill: SLOT_BG[SAVE_SLOT] },
+    { key: "left", share: (left - setAside) / whole, fill: SLOT_BG[IN_SLOT] },
   ] as const;
-  const shown = parts.filter((part) => part.key !== "saved" || saved > 0);
+  const shown = parts.filter((part) => part.key !== "saved" || setAside > 0);
   return (
     <div aria-hidden="true" className="flex flex-col gap-1">
       <div className="flex h-4 w-full gap-0.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800">
@@ -204,9 +206,14 @@ function MoneyBar({ moneyIn, moneyOut, saved, left }: Money) {
         ))}
       </div>
       <div className={cn("flex flex-wrap justify-between gap-x-3", SMALL)}>
-        {shown.map((part) => (
-          <span key={part.key}>{t(part.said, { share: part.share })}</span>
-        ))}
+        <span>{t("overview.story.barSpent", { share: moneyOut / whole })}</span>
+        <span>
+          {t("overview.story.barLeft", {
+            share: left / whole,
+            saved: setAside / whole,
+            context: setAside > 0 ? "saved" : "",
+          })}
+        </span>
       </div>
     </div>
   );
@@ -230,23 +237,24 @@ function verdictOf(
   isOpen: boolean,
   t: TFunction<"dashboard">,
 ): { tone: Tone; said: string } {
-  // Money taken out of the savings is no income of the month: what the income left is reckoned without it, and the
-  // verdict says it was taken. More set aside than the income left is no overspending: the income covered what went
-  // out, the rest of the saving came from the accounts' money.
+  // Savings are money in hand: what was set aside is kept, and the verdict says how much of the income went there;
+  // more set aside than the month kept came from the accounts' money. Money taken out of the savings is no income of
+  // the month: it adds nothing to what was kept, and the verdict says it was taken.
   const drawn = Math.max(-saved, 0);
-  const kept = left - drawn;
-  const share = moneyIn > 0 ? kept / moneyIn : 0;
-  const context = saved > 0 ? "saved" : drawn > 0 ? "drawn" : "";
-  const savedShare = moneyIn > 0 ? Math.max(saved, 0) / moneyIn : 0;
+  const setAside = Math.max(saved, 0);
+  const share = moneyIn > 0 ? left / moneyIn : 0;
+  const context = setAside > 0 ? (setAside > left ? "savedMore" : "saved") : drawn > 0 ? "drawn" : "";
+  const savedShare = moneyIn > 0 ? setAside / moneyIn : 0;
   const words = { share, saved: savedShare, drawn: formatMoney(tl(drawn)), context };
   if (moneyIn === 0 && moneyOut === 0 && saved === 0) {
     return { tone: "good", said: t(isOpen ? "overview.story.quietOpen" : "overview.story.quiet") };
   }
-  if (kept < 0) {
-    const amount = formatMoney(tl(-kept));
+  if (left < 0) {
+    const amount = formatMoney(tl(-left));
+    const overContext = setAside > 0 ? "saved" : drawn > 0 ? "drawn" : "";
     return {
-      tone: moneyIn < moneyOut ? "critical" : "warning",
-      said: t(isOpen ? "overview.story.overOpen" : "overview.story.over", { ...words, amount }),
+      tone: "critical",
+      said: t(isOpen ? "overview.story.overOpen" : "overview.story.over", { ...words, amount, context: overContext }),
     };
   }
   if (moneyIn > 0 && share < THIN) {
@@ -298,7 +306,7 @@ function MonthStory({ found, month, months, isLatest }: MonthStoryProps) {
       </Card>
     );
   }
-  // The month-end page's figures: what is left is the income less what went out and what was saved.
+  // The month-end page's figures: what is left is the income less what went out; what was saved is a part of it.
   const money: Money = {
     moneyIn: month.income.minor,
     moneyOut: month.out.minor,
@@ -327,6 +335,15 @@ function MonthStory({ found, month, months, isLatest }: MonthStoryProps) {
             value={formatMoney(month.out)}
             tone="out"
           />
+          <Figure
+            label={over ? t("overview.story.overLabel") : t(isOpen ? "overview.story.leftOpen" : "overview.story.left")}
+            hint={t("overview.story.leftHint", {
+              context: money.saved > 0 ? "saved" : money.saved < 0 ? "drawn" : "",
+            })}
+            value={formatMoney(tl(Math.abs(money.left)))}
+            tone={over ? "over" : "left"}
+          />
+          {/* After what was left, of which it is a part: no figure reads as taken off the one before it. */}
           {money.saved !== 0 ? (
             <Figure
               label={t(money.saved > 0 ? "overview.story.saved" : "overview.story.drawn")}
@@ -337,14 +354,6 @@ function MonthStory({ found, month, months, isLatest }: MonthStoryProps) {
               <SavingParts parts={month.saving_parts} drawn={money.saved < 0} />
             </Figure>
           ) : null}
-          <Figure
-            label={over ? t("overview.story.overLabel") : t(isOpen ? "overview.story.leftOpen" : "overview.story.left")}
-            hint={t("overview.story.leftHint", {
-              context: money.saved > 0 ? "saved" : money.saved < 0 ? "drawn" : "",
-            })}
-            value={formatMoney(tl(Math.abs(money.left)))}
-            tone={over ? "over" : "left"}
-          />
         </dl>
         <MoneyBar {...money} />
         <p
@@ -504,7 +513,8 @@ function MonthsChart({ months }: { months: readonly MonthClosing[] }) {
     { key: "out", label: t("overview.months.out"), slot: OUT_SLOT },
   ];
   if (saving) {
-    series.push({ key: "saved", label: t("overview.months.saved"), slot: SAVE_SLOT });
+    // Beside the stack, from zero: a part of what the month kept (its total), never money gone.
+    series.push({ key: "saved", label: t("overview.months.saved"), slot: SAVE_SLOT, beside: true });
   }
   return (
     <Card title={t("overview.months.title")}>
@@ -516,7 +526,7 @@ function MonthsChart({ months }: { months: readonly MonthClosing[] }) {
           series={series}
           months={months.map((m) => ({
             month: m.month,
-            values: { in: m.income?.minor ?? 0, out: -m.out.minor, ...(saving ? { saved: -m.saving.minor } : {}) },
+            values: { in: m.income?.minor ?? 0, out: -m.out.minor, ...(saving ? { saved: m.saving.minor } : {}) },
           }))}
           partial={partial}
           marks={marks}
@@ -695,6 +705,12 @@ function Ahead({ forecast }: { forecast: Forecast }) {
   const all = holdings === "all" && (valued.length > 0 || coming.length > 0);
   const extra = all ? held : 0;
   const points = summed(forecast, end, extra, all ? coming : []);
+  // The money in hand: the TL accounts with the foreign currency and investments at today's value and the income
+  // expected into them. Savings and foreign currency are money in hand as much as the TL accounts (the user's words,
+  // 2026-11-30): only when it all runs short is there an alarm; a shortfall of the TL accounts it covers is money to
+  // convert in time, said calmly in either view.
+  const tlBelow = (all ? summed(forecast, end, 0, []) : points).find((point) => point.value < 0);
+  const short = (all ? points : summed(forecast, end, held, coming)).find((point) => point.value < 0);
   const spread = spreadOf(forecast);
   const items: CalendarItem[] = [...forecast.accounts.flatMap((a) => a.items), ...forecast.elsewhere]
     .filter((item) => item.day >= forecast.today && item.day <= end)
@@ -706,7 +722,9 @@ function Ahead({ forecast }: { forecast: Forecast }) {
   const came = items.filter((item) => item.direction === "in");
   const sum = (list: CalendarItem[]) => tl(list.reduce((total, item) => total + item.amount.minor, 0));
   const lowest = points.reduce((low, point) => (point.value < low.value ? point : low));
-  const below = points.find((point) => point.value < 0);
+  // The line in view below zero, and whether that is an alarm: the money in hand runs short too.
+  const below = all ? short : tlBelow;
+  const alarm = below !== undefined && short !== undefined;
   // The line starts today, after what was expected since the accounts' last documents: said, so that its first day and
   // the balances the other screens show do not read as two answers to one question.
   const known = forecast.accounts.reduce((total, account) => total + account.start.balance.minor, 0) + extra;
@@ -723,25 +741,39 @@ function Ahead({ forecast }: { forecast: Forecast }) {
       <p
         className={cn(
           "flex items-start gap-2 rounded-lg px-3 py-2 text-base",
-          below
+          alarm
             ? "bg-red-50 text-red-950 dark:bg-red-950/60 dark:text-red-50"
             : "bg-teal-50 text-teal-950 dark:bg-teal-950/60 dark:text-teal-50",
         )}
       >
-        {below ? <ExclamationIcon className="mt-1 size-4 shrink-0" /> : null}
+        {alarm ? <ExclamationIcon className="mt-1 size-4 shrink-0" /> : null}
         <span>
-          {below
+          {alarm
             ? t("overview.ahead.negative", {
                 context: all ? "all" : "",
                 day: below.day,
                 amount: formatMoney(tl(below.value)),
               })
-            : t("overview.ahead.safe", {
-                context: all ? "all" : "",
-                day: lowest.day,
-                amount: formatMoney(tl(lowest.value)),
-              })}
-          {below && !all && held > 0 ? ` ${t("overview.ahead.convert", { amount: formatMoney(tl(held)) })}` : ""}
+            : below
+              ? t("overview.ahead.covered", {
+                  context: held > 0 ? "" : "coming",
+                  day: below.day,
+                  amount: formatMoney(tl(below.value)),
+                })
+              : t("overview.ahead.safe", {
+                  context: all ? "all" : "",
+                  day: lowest.day,
+                  amount: formatMoney(tl(lowest.value)),
+                })}
+          {alarm && !all && held > 0 ? ` ${t("overview.ahead.convert", { amount: formatMoney(tl(held)) })}` : ""}
+          {/* The money lasts with the currency counted, but the TL accounts alone do not: when to convert. */}
+          {all && !short && tlBelow
+            ? ` ${t("overview.ahead.tlShort", {
+                context: held > 0 ? "" : "coming",
+                day: tlBelow.day,
+                amount: formatMoney(tl(tlBelow.value)),
+              })}`
+            : ""}
         </span>
       </p>
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">

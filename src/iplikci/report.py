@@ -545,7 +545,7 @@ def _month_end_sheets(wb: Workbook, months: list[month_end.MonthEnd]) -> None:
             "Kişilere gönderilen",
             "Borç ödemesi",
             "Birikim",
-            "Ay sonunda kalan",
+            "Kalan (birikim dahil)",
             "Geçici kayıt",
             "Ekstrede görünmeyen dekont",
             "Kapanış",

@@ -95,6 +95,55 @@ describe("stackLayout", () => {
   });
 });
 
+describe("stackLayout with a series beside the stack", () => {
+  // Money in above, money out below, and what of the money kept went into savings beside them (the Pano's months).
+  const series: StackSeries[] = [
+    { key: "in", label: "Gelen", slot: 1 },
+    { key: "out", label: "Giden", slot: 2 },
+    { key: "saved", label: "Birikime ayrılan", slot: 3, beside: true },
+  ];
+  const layout = stackLayout(
+    [
+      { key: "2026-10", values: { in: 4_000_000, out: -2_000_000, saved: 500_000 } },
+      { key: "2026-11", values: { in: 0, out: -1_000_000, saved: -300_000 } },
+    ],
+    series,
+    SIZE,
+    MARGIN,
+  );
+  const [october, november] = layout.columns;
+  const own = (column: typeof october, key: string) => column?.segments.find((s) => s.series.key === key);
+
+  it("leaves it out of the column's total: it is a part of what the total holds, shown apart", () => {
+    expect(october?.total).toBe(2_000_000);
+    expect(october?.positive).toBe(4_000_000);
+  });
+
+  it("draws it as a bar of its own to the stack's right, from zero, rising when above zero", () => {
+    const saved = own(october, "saved");
+    const money = own(october, "in");
+    expect(saved && money && saved.left).toBeGreaterThan(money?.right ?? Infinity);
+    expect(saved?.bottom).toBeCloseTo(layout.zero);
+    expect(saved?.top).toBeCloseTo(layout.y(500_000));
+    expect(arcs(saved?.d ?? "")).toBe(2);
+  });
+
+  it("hangs it below zero when the value is, as money taken out of the savings", () => {
+    const drawn = own(november, "saved");
+    expect(drawn?.top).toBeCloseTo(layout.zero);
+    expect(drawn?.bottom).toBeCloseTo(layout.y(-300_000));
+  });
+
+  it("keeps the stack and the bar beside it within the month's band", () => {
+    for (const column of layout.columns) {
+      for (const segment of column.segments) {
+        expect(segment.left).toBeGreaterThanOrEqual(column.band.x);
+        expect(segment.right).toBeLessThanOrEqual(column.band.x + column.band.width);
+      }
+    }
+  });
+});
+
 describe("monthLabels", () => {
   const months = Array.from({ length: 24 }, (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`);
 

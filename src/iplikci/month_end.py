@@ -340,9 +340,14 @@ class Totals:
 
     @property
     def left(self) -> Decimal | None:
+        """What the month kept: the income less what went out and is gone (the spending, the money sent to people, the
+        loan principal repaid). What was set aside is kept too: savings and foreign currency are money in hand as much
+        as the TL accounts (the user's words, 2026-11-30), so the saving is a part of it, not taken off it; and money
+        taken out of the savings is no income of the month, so it adds nothing to it. Until v1.1.6 the saving was taken
+        off too: a month whose income went into currency and a deposit looked as if almost nothing was left."""
         if self.income is None:
             return None
-        return self.income - self.expense - self.people - self.debt - self.saving
+        return self.income - self.expense - self.people - self.debt
 
 
 @dataclass
@@ -947,7 +952,9 @@ def render_month(me: MonthEnd, ds: Dataset, months: list[str], made: datetime, h
         _tile(
             "Şimdiye kadar kalan" if me.status == RUNNING else "Ay sonunda kalan",
             _money(t.left),
-            "gelir − gider − kişilere − borç − birikim" if t.left is not None else "gelir bilinmediği için yok",
+            "gelir − gider − kişilere − borç; birikime ayrılan da içinde"
+            if t.left is not None
+            else "gelir bilinmediği için yok",
         ),
     ]
     if t.saving:

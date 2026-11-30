@@ -158,8 +158,8 @@ class MonthFacts:
     month: str  # YYYY-MM
     income: Decimal
     out: Decimal  # what went out and is gone: spending, money sent to people, loan principal (dashboard.Closing.out)
-    # What the income left: the income less what went out and what was set aside, as the month-end page says. Money
-    # taken out of the savings (currency sold, a deposit drawn) is no income of the month: it leaves this as it is.
+    # What the income left: the income less what went out, as the month-end page says (month_end.Totals.left). What was
+    # set aside is a part of it, money in hand; money taken out of the savings is no income of the month.
     left: Decimal
     fees: Decimal  # interest and fees, part of the spending
     saving: Decimal  # what was set aside (month_end.Totals.saving); below zero taken out of the savings
@@ -175,10 +175,8 @@ class Negative:
     """The forecast's first day below zero."""
 
     days: int  # from today
-    total: bool  # it is the accounts' total, not one account
+    total: bool  # it is the accounts' total, not one account: the foreign currency and investments do not cover it
     critical: bool  # within the week the dashboard calls critical
-    covered: bool = False  # the total, which the foreign currency and investments cover at today's value
-    income: bool = True  # an income is expected into the TL accounts within the forecast's days
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,39 +210,33 @@ def _share(m: MonthFacts) -> Decimal:
 
 
 def _going_negative(n: Negative) -> tuple[Situation, Mood, str]:
-    # Words only, never "TL" (the lines name no amount): the forecast counts the lira accounts alone. The total of
-    # someone whose income comes in another currency falls though the money is there: it says why and what to do.
+    # Words only, never "TL" (the lines name no amount). The lira accounts' total comes here only when the foreign
+    # currency and investments do not cover it (Forecast.alarms): savings and currency are money in hand too.
     whose = "Türk lirası hesaplarınızın toplamı" if n.total else "hesaplarınızdan biri"
     when = {0: "bugün", 1: "yarın"}.get(n.days, f"{n.days} gün sonra")
+    mood = Mood.CRITICAL if n.critical else Mood.WARNING
     said = f"Öngörüye göre {whose} {when} eksiye düşecek"
-    if not n.covered:
-        return Situation.GOING_NEGATIVE, Mood.CRITICAL if n.critical else Mood.WARNING, f"{said}."
-    why = ", çünkü bu hesaplara düzenli gelir görünmüyor" if not n.income else ""
-    cover = "Döviz ve yatırımlarınız bunu karşılıyor: o güne kadar bir kısmını Türk lirasına çevirmeniz yeter."
-    return Situation.GOING_NEGATIVE, Mood.WARNING, f"{said}{why}. {cover}"
+    return (
+        Situation.GOING_NEGATIVE,
+        mood,
+        f"{said}; döviz ve yatırımlarınız da bunu karşılamıyor." if n.total else f"{said}.",
+    )
 
 
 def _verdict(m: MonthFacts) -> tuple[Situation, Mood, str]:
     """The month's verdict, as the Pano's: more went out than came in, little left, a part of it left, or nothing
-    moved. What is left is the month-end page's: the income less the spending, the money sent to people, the loan
-    principal repaid and what was saved. A month still open says it for now: the documents still to come can only add
-    to what went out, so what went out beyond the money in already did ("şimdiden"). More set aside than the income
-    left is no overspending: the income covered what went out, the accounts' money the rest of the saving."""
+    moved. What is left is the month-end page's: the income less the spending, the money sent to people and the loan
+    principal repaid; what was saved is a part of it, money in hand. A month still open says it for now: the documents
+    still to come can only add to what went out, so what went out beyond the money in already did ("şimdiden")."""
     at = _in(m.month)
     now = "" if m.closed else "şimdilik "
-    if m.left < 0 and m.out > m.income:
-        saved = " ve birikime ayrılan" if m.saving > 0 else ""
+    if m.left < 0:
         more = "gelen paradan fazlaydı" if m.closed else "şimdiden gelen paradan fazla"
-        return Situation.OVERSPENT, Mood.CRITICAL, f"{at} giden{saved} para, {more}."
+        return Situation.OVERSPENT, Mood.CRITICAL, f"{at} giden para, {more}."
     if m.income == 0:  # nothing went out either, or refunds only
         return Situation.QUIET, Mood.NEUTRAL, f"{at} {now}ne gelir geldi ne harcama yapıldı."
-    if m.left < 0:
-        reason = (
-            f"{at} gelen paranın {now}hepsi harcandı ya da birikime ayrıldı; birikime hesaplardaki paradan da eklendi."
-        )
-        return Situation.THIN, Mood.WARNING, reason
     if m.left == 0:
-        return Situation.THIN, Mood.WARNING, f"{at} gelen paranın {now}hepsi harcandı ya da ayrıldı."
+        return Situation.THIN, Mood.WARNING, f"{at} gelen paranın {now}hepsi harcandı."
     if _share(m) < THIN:
         return Situation.THIN, Mood.WARNING, f"{at} gelen paranın {now}yalnızca {pct(_share(m))} elde kaldı."
     return Situation.GOOD, Mood.GOOD, f"{at} gelen paranın {now}{pct(_share(m))} elde kaldı."
@@ -322,9 +314,9 @@ def choose(facts: Facts, today: date) -> list[Saying]:
 
 
 def _kept(income: Decimal, month: Closing) -> Decimal:
-    """What a month's income left: Closing.left, but money taken out of the savings, which the month did not earn,
-    is not counted as left."""
-    return income - month.out - max(month.saving, ZERO)
+    """What a month's income left (Closing.left): the income less what went out. What was saved is kept, and money
+    taken out of the savings, which the month did not earn, adds nothing."""
+    return income - month.out
 
 
 def _story(a: Analysis, months: list[Closing], today: date) -> MonthFacts | None:
@@ -351,9 +343,7 @@ def _negative(board: Dashboard, today: date) -> Negative | None:
     first = min(found, key=lambda alert: alert.day or today, default=None)
     if first is None or first.day is None:
         return None
-    short = first.short
-    covered, income = (short.covered, short.income) if short is not None else (False, True)
-    return Negative((first.day - today).days, first.account == "", first.level is AlertLevel.CRITICAL, covered, income)
+    return Negative((first.day - today).days, first.account == "", first.level is AlertLevel.CRITICAL)
 
 
 def _comparable(board: Dashboard) -> Decimal | None:

@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from iplikci.analysis import CONFIRMED, NOT_ON_STATEMENT, PROVISIONAL, Dataset, ReceiptLine, Start
 from iplikci.app import background
-from iplikci.domain.codes import AccountType, EvidenceStatus, Necessity, RateSource, TransactionKind
+from iplikci.domain.codes import AccountType, EvidenceStatus, Necessity, PaymentKind, RateSource, TransactionKind
 from iplikci.domain.dates import add_months
 from iplikci.domain.models import Account, Statement, Transaction
 from iplikci.domain.text import fold
@@ -20,7 +20,7 @@ from iplikci.forecast import AccountForecast, Forecast
 from iplikci.fx.book import Quote, RateBook
 from iplikci.insights import interpret
 from iplikci.storage import events
-from iplikci.upcoming import CardDue
+from iplikci.upcoming import CardDue, Due
 
 from conftest import add
 
@@ -254,7 +254,7 @@ def test_the_totals_shortfall_tells_its_lowest_whether_an_income_comes_and_what_
         return AccountForecast(id, id, start, path, [], None, None, [], overdraft=overdraft)
 
     fc = Forecast(today, days[-1], [account("vadeli", 1000, 0, False), account("kmh", 0, 100, True)], [], [], [])
-    (total,) = news.negatives(fc, {}, Decimal(6000))  # the foreign currency and investments, in TL today
+    (total,) = news.negatives(fc, {}, Decimal(3000))  # the foreign currency and investments, in TL today
     assert (total.target, total.detail) == (
         "toplam|2026-11-26",
         {
@@ -267,11 +267,49 @@ def test_the_totals_shortfall_tells_its_lowest_whether_an_income_comes_and_what_
             "interest": False,
             "lowest": "-4900.00",
             "lowest_day": "2027-01-13",
-            "cover": "6000.00",
+            "cover": "3000.00",
+            "short": "2026-12-26",  # 3.000 TL held covers the total down to -3.000, reached in 41 days
         },
     )
     (bare,) = news.negatives(fc)  # nothing in another currency: no cover told
     assert "cover" not in bare.detail and bare.detail["lowest"] == "-4900.00"
+
+
+def test_a_totals_shortfall_the_foreign_currency_covers_is_no_news():
+    # Savings and foreign currency are money in hand (the user's words, 2026-11-30): the TL accounts' total falling
+    # 4.900 TL short is nothing to tell while 6.000 TL is held in another currency, nor while an income expected into
+    # a currency account covers the rest by the day it is needed.
+    today = date(2026, 11, 15)
+    days = [today + timedelta(days=i) for i in range(60)]
+    path = [(day, Decimal(1000 - 100 * i)) for i, day in enumerate(days)]
+    start = Start(Decimal(1000), Decimal(1000), today, False, 0, today)
+    falling = AccountForecast("kmh", "kmh", start, path, [], None, None, [], overdraft=True)
+    fc = Forecast(today, days[-1], [falling], [], [], [])
+    assert news.negatives(fc, {}, Decimal(6000)) == []
+    salary = Due(date(2026, 12, 1), PaymentKind.INCOME, "Örnek Ltd", "garanti-7654321", Decimal(-5000), "her ay")
+    fc.outside_income = [salary]
+    assert news.negatives(fc, {}, Decimal(1000)) == []  # 1.000 TL held, 5.000 TL coming on 1 December
+    assert [f.target for f in news.negatives(fc, {}, Decimal(400))] == ["toplam|2026-11-26"]  # short on 30 November
+
+
+def test_an_account_below_zero_is_news_only_while_the_money_in_hand_runs_short():
+    # An emptied account whose typical spending the forecast spreads goes below zero from tomorrow; the money is in
+    # another TL account. Moving it is all that is needed while the money in hand lasts (the user's words, 2026-11-30).
+    today = date(2026, 11, 15)
+    days = [today + timedelta(days=i) for i in range(60)]
+
+    def account(id: str, balance: int, step: int) -> AccountForecast:
+        start = Start(Decimal(balance), Decimal(balance), today, False, 0, today)
+        path = [(day, Decimal(balance - step * i)) for i, day in enumerate(days)]
+        return AccountForecast(id, id, start, path, [], None, None, [])
+
+    emptied = account("bos", 0, 100)
+    fc = Forecast(today, days[-1], [emptied, account("dolu", 10000, 0)], [], [], [])
+    assert emptied.warning == (date(2026, 11, 16), Decimal(-100))
+    assert news.negatives(fc) == []  # 10.000 TL beside it, never less than 4.100 TL in hand
+    fc = Forecast(today, days[-1], [emptied, account("dolu", 3000, 0)], [], [], [])
+    assert [f.target for f in news.negatives(fc)] == ["bos|2026-11-16", "toplam|2026-12-16"]
+    assert news.negatives(fc, {}, Decimal(3000)) == []  # the currency held covers what the TL accounts lack
 
 
 def test_a_balance_below_zero_is_told_once_and_again_when_it_comes_sooner_or_after_it_recovered():

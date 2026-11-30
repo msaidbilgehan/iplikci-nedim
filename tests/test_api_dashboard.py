@@ -304,35 +304,28 @@ def _falling_total(today: date, step: int = 100) -> outlook.CashFlow:
     return outlook.CashFlow(Forecast(today, days[-1], accounts, [], [], []), {})
 
 
-def test_a_total_the_foreign_currency_covers_says_so_and_is_no_alarm(ws, monkeypatch):
+def test_a_total_the_foreign_currency_covers_is_no_alert_and_one_it_does_not_cover_is(ws, monkeypatch):
     # The income comes in another currency: the TL accounts fall, the money is in the foreign currency accounts.
+    # Savings and foreign currency are money in hand (the user's words, 2026-11-30): while they cover the TL accounts'
+    # total there is nothing to alert of; the Pano's forecast says when to convert.
     add(ws, "teb.xls", teb.account_export(teb.running_rows(list(teb.ACCOUNT_MOVES))))
     today = date(2026, 11, 15)
     monkeypatch.setattr(outlook, "cash_flow", lambda _a, day: _falling_total(day))
-    monkeypatch.setattr(now, "cover", lambda _a: Decimal(6000))
+    monkeypatch.setattr(now, "cover", lambda _a: Decimal(6000))  # the lowest is 4.900 TL short
     found = board(ws, today)
-    [negative] = [a for a in found["alerts"]["items"] if a["kind"] == "negative"]
-    assert (negative["level"], negative["title"]) == ("warning", "TL hesaplarının toplamı eksiye düşecek")
-    assert negative["text"] == (
-        "TL hesaplarınızın toplamı: öngörüye göre 26.11.2026 günü (11 gün sonra) -100,00 TL olacak. Öngörü TL "
-        "hesaplarınıza düzenli bir gelir beklemiyor. 13.01.2027 gününe kadar en çok 4.900,00 TL eksik kalıyor; döviz "
-        "ve yatırımlarınız bugünkü değeriyle 6.000,00 TL: eksiye düşmeden önce bir kısmını TL'ye çevirmeniz yeter."
-    )
-    first = found["sayings"][0]
-    assert (first["situation"], first["mood"]) == ("going_negative", "warning")
-    assert first["reason"].endswith("bir kısmını Türk lirasına çevirmeniz yeter.")
+    assert [a for a in found["alerts"]["items"] if a["kind"] == "negative"] == []
+    assert all(s["situation"] != "going_negative" for s in found["sayings"])
     monkeypatch.setattr(outlook, "cash_flow", lambda _a, day: _falling_total(day, step=200))  # in six days
     monkeypatch.setattr(now, "cover", lambda _a: Decimal(20000))
-    soon = board(ws, today)  # within the week, and the money is there: a warning still
-    assert [a["level"] for a in soon["alerts"]["items"] if a["kind"] == "negative"] == ["warning"]
+    soon = board(ws, today)  # within the week, but the money is there
+    assert [a for a in soon["alerts"]["items"] if a["kind"] == "negative"] == []
     monkeypatch.setattr(now, "cover", lambda _a: Decimal(1000))
     short = board(ws, today)
     [negative] = [a for a in short["alerts"]["items"] if a["kind"] == "negative"]
-    assert negative["level"] == "critical" and negative["text"].endswith("1.000,00 TL, hepsini karşılamıyor.")
-    assert (short["sayings"][0]["mood"], short["sayings"][0]["reason"]) == (
-        "critical",
-        "Öngörüye göre Türk lirası hesaplarınızın toplamı 6 gün sonra eksiye düşecek.",
-    )
+    assert (negative["level"], negative["title"]) == ("critical", "TL hesaplarının toplamı eksiye düşecek")
+    assert negative["text"].endswith("1.000,00 TL, hepsini karşılamıyor.")
+    said = "Öngörüye göre Türk lirası hesaplarınızın toplamı 6 gün sonra eksiye düşecek; döviz ve yatırımlarınız da "
+    assert (short["sayings"][0]["mood"], short["sayings"][0]["reason"]) == ("critical", said + "bunu karşılamıyor.")
 
 
 def test_unreadable_documents_and_a_readers_format_alarm_are_alerts_as_the_to_do_list_has_them(ws):

@@ -208,8 +208,10 @@ nedenleri arasında sayılmaz.
     - Bakiyesi hiçbir belgede yazmayan, bakiyesi en yeni belgeden 180 günden eski olan, kullanıcının kapandı dediği
       (F07) ve döviz ya da altın olan hesaplar öngörüye girmez; nedenleri yazılır.
     - Döviz, altın ve yatırım hesapları bugünkü TL değerleriyle (net varlıktaki kurla; altının fiyatı belgede yoksa
-      değersiz) öngörünün yanında verilir. Öngörü onlar olmadan TL'nin ne zaman biteceğini söyler; Pano isteyene
-      onları bugünkü değerleriyle, değişmez sayarak çizgiye ekler. Uyarılar TL hesapları sayar.
+      değersiz) öngörünün yanında verilir. Öngörü onlar olmadan TL'nin ne zaman biteceğini söyler. Pano onları
+      bugünkü değerleriyle, değişmez sayarak çizgiye ekler; kullanıcı isterse yalnız TL hesapları görür. Birikim ve
+      döviz de eldeki paradır (kullanıcının sözü, 2026-11-30): TL toplamının uyarısı yalnızca onlar da yetmezse
+      verilir (aşağıda, "Eksiye düşen hesap").
     - Bu hesaplara beklenen düzenli gelir (dövizle gelen maaş) de TL çizgisine girmez: kullanıcı onu ihtiyaç oldukça
       bozdurur. Öngörünün notu kaç gelir beklendiğini ve bugünkü kurla toplamını yazar. Pano'nun "Döviz ve
       yatırımlarla" çizgisi onları geldikleri günden itibaren ekler; TL toplamının uyarısı en düşük güne kadar
@@ -347,14 +349,19 @@ klasör (demonunki gibi) de yakın son ödemeyi o an söyler (v1.0.2).
   - TL hesapların toplamı da izlenir ("TL hesaplarınızın toplamı"): toplam bugün eksi değilken öngörüde eksiye düşerse
     söylenir. Kendi hesaplar arasındaki aktarmalar toplamda birbirini götürür, KMH'nin kullanılan kredisi borç olarak
     sayılır. Toplamın ilk eksi günü bir hesabın uyarısıyla aynı gün ve tutarsa (tek hesap) ikinci kez söylenmez.
-    - Toplamın uyarısı nedenini ve neyin karşıladığını da söyler. Öngörü TL hesaplara hiçbir gelir beklemiyorsa bunu
-      yazar. Toplamın öngörü günleri içindeki en düşük hâlini günüyle verir. Öngörünün dışında kalan döviz ve
-      yatırımların bugünkü değerini de yazar: altın fiyatsız sayılmaz, borçlar sayılmaz.
-    - Bu değer en düşük hâli karşılıyorsa uyarı "eksiye düşmeden önce bir kısmını TL'ye çevirmeniz yeter" der. Pano'da
-      kritik değil, uyarıdır; İplikçi Nedim'in sözü de uyarıdır.
-    - Karşılamıyorsa "hepsini karşılamıyor" der. Hafta içindeyse kritiktir.
+    - Birikim ve döviz de eldeki paradır: toplam ancak öngörünün dışında kalan döviz ve yatırımlar (bugünkü
+      değerleriyle; altın fiyatsız sayılmaz, borçlar sayılmaz) ve o güne kadar döviz hesaplarına gelecek gelir de onu
+      karşılamıyorsa uyarı olur (`Forecast.alarms`, `short`). Bir hesabın uyarısı da yalnızca o zaman verilir:
+      eldeki para yettikçe bir hesabın eksiye inmesi oraya para aktarmaktır; Takvim'in öngörüsü yine gösterir. Karşılıyorsa ne bildirim ne Pano'da uyarı ne de İplikçi
+      Nedim'in sözü vardır; Pano'nun "Önümüzdeki 30 gün"ü TL hesapların hangi gün eksiye indiğini ve o güne kadar
+      bir kısmını TL'ye çevirmenin yettiğini sakin bir cümleyle söyler.
+    - Karşılamayan toplamın uyarısı nedenini de söyler: öngörü TL hesaplara hiçbir gelir beklemiyorsa bunu yazar,
+      toplamın öngörü günleri içindeki en düşük hâlini günüyle ve döviz ve yatırımların değerini verir, "hepsini
+      karşılamıyor" der. Hafta içindeyse kritiktir.
     - Neden (2026-11-23): geliri başka bir para biriminde gelip gerektikçe TL'ye çevrilince TL hesaplar her gün iner.
-      Uyarı yalnızca ilk eksi günü söylediği için kullanıcı parasının bittiğini sanmıştı.
+      Uyarı yalnızca ilk eksi günü söylediği için kullanıcı parasının bittiğini sanmıştı. v1.0.11'den v1.1.6'ya dek
+      karşılanan toplam da uyarıydı ("eksiye düşmeden önce bir kısmını TL'ye çevirmeniz yeter"); kullanıcı
+      2026-11-30'da birikim ve dövizin de eldeki para olduğunu, bu uyarının olmaması gerektiğini söyledi.
   - Hesap önceki analizde eksiye düşmüyorduysa ya da gün öne geldiyse söylenir.
   - Gün yalnızca ileri kaydıysa yeni haber değildir. Bakiye bugün zaten eksideyse ilk eksi gün her gün bugündür;
     bakiyesi 60 günden eski bir hesabın öngörüsü her gün aynı bakiyeden başlar, günlere yayılan çıkışların
@@ -446,10 +453,13 @@ ekstre gelmeden sayılır.
 - Toplamlar takvim ayı başınadır.
 - Gelir yalnızca bir banka listesi (kart ya da yatırım değil) ayın en az yarısını kapsıyorsa gösterilir. İçinde
   bulunulan ayda bu, bugüne kadarki günlerin yarısıdır.
-- Kalan, gelenden harcamanın, kişilere gönderilen paranın, ödenen kredi anaparasının ve birikimin düşülmesiyle bulunur
-  (`month_end.Totals.left`). Pano'nun hikâyesi, aylara göre çubukları ve İplikçi Nedim'in ay hükmü aynı Kalan'ı
-  söyler (v0.9.9'a dek Pano yalnızca harcamayı düşüyordu). Pano'da "Giden" harcama, kişilere gönderilen para ve kredi
-  anaparasıdır; birikim ayrıca gösterilir. Nakit avans ve çekim, kart ödemeleri ve kendi hesaplar arası transferler
+- Kalan, gelenden harcamanın, kişilere gönderilen paranın ve ödenen kredi anaparasının düşülmesiyle bulunur
+  (`month_end.Totals.left`). Birikim düşülmez: birikim ve döviz de eldeki paradır (kullanıcının sözü, 2026-11-30),
+  birikime ayrılan para Kalan'ın içindedir. Pano'nun hikâyesi, aylara göre çubukları, Ay sonu, Excel dışa aktarımı, MCP
+  `month_end` ve İplikçi Nedim'in ay hükmü aynı Kalan'ı söyler (v0.9.9'a dek Pano yalnızca harcamayı düşüyordu;
+  v0.9.9'dan v1.1.6'ya dek birikim de düşülüyordu ve gelirini dövize ve vadeliye ayıran bir ay neredeyse hiçbir şey
+  kalmamış gibi görünüyordu). Pano'da "Giden" harcama, kişilere gönderilen para ve kredi anaparasıdır; birikim Kalan'ın
+  bir parçası olarak ayrıca gösterilir. Nakit avans ve çekim, kart ödemeleri ve kendi hesaplar arası transferler
   hiçbirine girmez; taksitli nakit avansın taksitleri anapara ve faiz diye ayrılınca anaparası kredi ödemesi, faizi
   harcama olur ([defter](ledger.md)).
 - **Birikim**, ayda birikime net giden paradır (`insights.saving_of`, `savings`); Pano, Ay sonu, Değerlendirme'nin
@@ -464,16 +474,16 @@ ekstre gelmeden sayılır.
     harcama) birikimden çıkar. Dövizle gelen gelir, döviz hesabında kaldıkça birikimdir; bozdurulunca birikimden çıkar.
   - Birikimin içinde kalan para hiçbir şey eklemez: vadeli hesabın parasıyla alınan fon, mevduatla alınan döviz, iki
     birikim hesabı arasındaki transfer.
-  - Eksi birikim "birikimden kullanılan"dır: bozdurulan döviz ya da altın, vadeliden çekilen para. Kalan onu da içerir;
-    ama ay hükmü gelirin bıraktığını onsuz söyler (`app.sayings._kept`), Pano "birikimden X kullanıldı" der.
+  - Eksi birikim "birikimden kullanılan"dır: bozdurulan döviz ya da altın, vadeliden çekilen para. Gelir değildir:
+    Kalan'a bir şey eklemez, Pano "birikimden X kullanıldı" der.
   - Birikimin parçaları (her yatırım kategorisi; döviz, altın, vadeli hesap, yatırım hesabı) kendi satırlarına götürür:
     İşlemler'in `saving` süzgeci bir ayın birikim satırlarını tutar, toplamlardaki `saving` onların birikime kattığıdır.
   - v1.0.10'a dek birikim yalnızca `investment` türüydü: TL ile alınan döviz ve altın, döviz hesabında kalan gelir ve
     vadeli hesaba giden para ne birikimde ne gidende sayılıyordu, hepsi Kalan'a düşüyordu. Pano'nun "BES, döviz, altın
     ve diğer yatırımlara ayrılan para" yazısı tutmuyordu.
-- Giden para gelenden fazlaysa ay eksiyle biter (kritik). Gelir gideni karşıladığı hâlde birikim gelirin bıraktığını
-  aşıyorsa (döviz ya da altın önceki aylardan kalan parayla alındıysa) bu eksiyle bitiş değildir: hüküm uyarıdır, "gelen
-  paranın hepsi harcandı ya da birikime ayrıldı" der.
+- Giden para gelenden fazlaysa ay eksiyle biter (kritik). Birikime ayrılan para gelirin bıraktığını aşıyorsa (döviz ya
+  da altın önceki aylardan kalan parayla alındıysa) bu eksiyle bitiş değildir: Pano'nun hükmü "birikime bundan da
+  fazlası ayrıldı, farkı hesaplarınızdaki paradan geldi" der.
 - Maaş serisi ayda hiç ödeme yapmadıysa ya da iki kez ödediyse, not bunu söyler (`insights.salary_timing`).
 - Maaşı önceki ayın son günü yatan bir ay gelir 0 ve eksi "kalan" gösterir. Bu beklenen bir durumdur; sayfa ve dizin
   nedenini söyler.

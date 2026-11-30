@@ -169,13 +169,14 @@ def due_soon(
 
 def negatives(fc: Forecast, banks: Mapping[str, str] | None = None, cover: Decimal = ZERO) -> list[Found]:
     """The bank accounts whose forecast goes below zero within its days and warns of it (AccountForecast.warning), at
-    the first such day; and the accounts' total, when it goes below zero after today, with what covers it (cover: the
-    foreign currency and investments the forecast leaves out, in TL today; app.now.cover). An account's is about its
-    bank (banks: each account's)."""
+    the first such day, and the accounts' total, when it goes below zero after today; all of them only while the money
+    in hand runs short: the foreign currency and investments the forecast leaves out (cover, in TL today;
+    app.now.cover) with the income expected into them do not cover the total (Forecast.alarms). An account's is about
+    its bank (banks: each account's)."""
     labels = {account.account: account.label for account in fc.accounts}
     banks = banks or {}
     found: list[Found] = []
-    for account, (day, balance) in fc.warnings:
+    for account, (day, balance) in fc.alarms(cover):
         detail = negative_detail(fc, account, labels[account] if account else TOTAL, (day, balance), cover)
         found.append(
             Found(NEGATIVE, f"{account or 'toplam'}|{day.isoformat()}", _about(detail, banks.get(account, "")))
@@ -209,6 +210,8 @@ def negative_detail(
             detail["cover"] = money(cover)
         if (coming := fc.coming(lowest[0])) > 0:
             detail["coming"] = money(coming)  # the income expected into the foreign currency accounts by then
+        if (short := fc.short(cover)) is not None:
+            detail["short"] = short[0].isoformat()  # the first day the money in hand runs short (Forecast.alarms)
     return detail
 
 

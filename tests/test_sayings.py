@@ -26,10 +26,10 @@ def month(
     best: int = 0,
     closed: bool = True,
 ) -> MonthFacts:
-    """An ended month, closed unless said: what was left is the income less what went out and what was saved, as the
-    month-end page says."""
+    """An ended month, closed unless said: what was left is the income less what went out, what was saved a part of
+    it, as the month-end page says."""
     came, went, saved = Decimal(income), Decimal(out), Decimal(saving)
-    return MonthFacts("2026-10", came, went, came - went - saved, Decimal(fees), saved, foreign, best, closed)
+    return MonthFacts("2026-10", came, went, came - went, Decimal(fees), saved, foreign, best, closed)
 
 
 def facts(
@@ -137,31 +137,27 @@ def test_a_month_that_closed_in_the_red_is_a_dark_future():
     assert first.quote.id == lines[TODAY.toordinal() % len(lines)]  # the day's line
     assert {s.quote.id for s in found} == set(LINES[Situation.OVERSPENT])  # the dark future among them
     assert first.reason == "Ekim 2026'da giden para, gelen paradan fazlaydı."
-    # What was saved is taken off too, as the month-end page takes it.
+    # What was saved is no money gone: savings and foreign currency are money in hand (the user's words, 2026-11-30).
     saved = said(facts(story=month(out="41000", saving="4500")))[0]
-    assert saved == (
-        Situation.OVERSPENT,
-        Mood.CRITICAL,
-        "Ekim 2026'da giden ve birikime ayrılan para, gelen paradan fazlaydı.",
-    )
-    # More set aside than the income left is no month in the red: the income covered what went out, the accounts'
-    # money the rest of the saving (currency or gold bought with what was there before, say).
-    beyond = said(facts(story=month(out="36000", saving="4500")))[0]
-    assert beyond == (
-        Situation.THIN,
-        Mood.WARNING,
-        "Ekim 2026'da gelen paranın hepsi harcandı ya da birikime ayrıldı; birikime hesaplardaki paradan da eklendi.",
-    )
+    assert saved == (Situation.OVERSPENT, Mood.CRITICAL, "Ekim 2026'da giden para, gelen paradan fazlaydı.")
+    # More set aside than the income left is no month in the red either: the income covered what went out, the
+    # accounts' money the rest of the saving (currency or gold bought with what was there before, say).
+    beyond = said(facts(story=month(out="36000", saving="4500")))
+    assert (Situation.GOOD, Mood.GOOD, "Ekim 2026'da gelen paranın %10'u elde kaldı.") in beyond
 
 
 def test_little_left_is_a_car_without_an_engine():
     assert said(facts(story=month(out="37600"))) == [
         (Situation.THIN, Mood.WARNING, "Ekim 2026'da gelen paranın yalnızca %6'sı elde kaldı."),
     ]
-    assert said(facts(story=month(out="30000", saving="10000")))[0] == (
+    assert said(facts(story=month(out="40000")))[0] == (
         Situation.THIN,
         Mood.WARNING,
-        "Ekim 2026'da gelen paranın hepsi harcandı ya da ayrıldı.",
+        "Ekim 2026'da gelen paranın hepsi harcandı.",
+    )
+    # What was set aside is kept: a quarter of the income in the savings is no thin month.
+    assert (Situation.GOOD, Mood.GOOD, "Ekim 2026'da gelen paranın %25'i elde kaldı.") in said(
+        facts(story=month(out="30000", saving="10000"))
     )
 
 
@@ -199,10 +195,10 @@ def test_the_best_of_the_closed_months_comes_before_its_verdict():
             "Ekim 2026'da gelen paranın şimdilik yalnızca %6'sı elde kaldı.",
         ),
         (
-            month(out="30000", saving="10000", closed=False),
+            month(out="40000", closed=False),
             Situation.THIN,
             Mood.WARNING,
-            "Ekim 2026'da gelen paranın şimdilik hepsi harcandı ya da ayrıldı.",
+            "Ekim 2026'da gelen paranın şimdilik hepsi harcandı.",
         ),
         (
             month(out="45000", closed=False),
@@ -214,16 +210,13 @@ def test_the_best_of_the_closed_months_comes_before_its_verdict():
             month(out="41000", saving="4500", closed=False),
             Situation.OVERSPENT,
             Mood.CRITICAL,
-            "Ekim 2026'da giden ve birikime ayrılan para, şimdiden gelen paradan fazla.",
+            "Ekim 2026'da giden para, şimdiden gelen paradan fazla.",
         ),
         (
             month(out="36000", saving="4500", closed=False),
-            Situation.THIN,
-            Mood.WARNING,
-            (
-                "Ekim 2026'da gelen paranın şimdilik hepsi harcandı ya da birikime ayrıldı; birikime hesaplardaki "
-                "paradan da eklendi."
-            ),
+            Situation.GOOD,
+            Mood.GOOD,
+            "Ekim 2026'da gelen paranın şimdilik %10'u elde kaldı.",
         ),
         (
             month(income="0", out="0", closed=False),
@@ -235,8 +228,8 @@ def test_the_best_of_the_closed_months_comes_before_its_verdict():
 )
 def test_a_month_still_waiting_for_documents_says_its_verdict_for_now(story, situation, mood, reason):
     """Its card statements' last days may still add spending: what is left is so far, what went out beyond the money
-    in already did."""
-    assert said(facts(story=story))[0] == (situation, mood, reason)
+    in already did. A month that saved says so too, among the good news."""
+    assert (situation, mood, reason) in said(facts(story=story))
 
 
 def test_a_month_still_open_is_never_the_best_one():
@@ -253,7 +246,10 @@ def test_a_month_still_open_is_never_the_best_one():
         (
             Negative(1, True, True),
             Mood.CRITICAL,
-            "Öngörüye göre Türk lirası hesaplarınızın toplamı yarın eksiye düşecek.",
+            (
+                "Öngörüye göre Türk lirası hesaplarınızın toplamı yarın eksiye düşecek; döviz ve yatırımlarınız da bunu "
+                "karşılamıyor."
+            ),
         ),
         (Negative(40, False, False), Mood.WARNING, "Öngörüye göre hesaplarınızdan biri 40 gün sonra eksiye düşecek."),
     ],
@@ -265,26 +261,10 @@ def test_a_forecast_below_zero_comes_before_everything(negative, mood, reason):
     assert {s.quote.id for s in choose(facts(negative=negative), TODAY)} == set(LINES[Situation.GOING_NEGATIVE])
 
 
-def test_a_total_the_foreign_currency_covers_says_why_and_what_to_do_without_alarm():
-    covered = Negative(38, True, False, covered=True, income=False)
-    assert said(facts(negative=covered))[0] == (
-        Situation.GOING_NEGATIVE,
-        Mood.WARNING,
-        (
-            "Öngörüye göre Türk lirası hesaplarınızın toplamı 38 gün sonra eksiye düşecek, çünkü bu hesaplara düzenli "
-            "gelir görünmüyor. Döviz ve yatırımlarınız bunu karşılıyor: o güne kadar bir kısmını Türk lirasına "
-            "çevirmeniz yeter."
-        ),
-    )
-    soon = Negative(2, True, True, covered=True, income=True)  # within the week, but the money is there
-    assert said(facts(negative=soon))[0] == (
-        Situation.GOING_NEGATIVE,
-        Mood.WARNING,
-        (
-            "Öngörüye göre Türk lirası hesaplarınızın toplamı 2 gün sonra eksiye düşecek. Döviz ve yatırımlarınız bunu "
-            "karşılıyor: o güne kadar bir kısmını Türk lirasına çevirmeniz yeter."
-        ),
-    )
+def test_a_total_the_foreign_currency_covers_is_no_situation_at_all():
+    # Savings and foreign currency are money in hand (the user's words, 2026-11-30): the dashboard raises no alert for
+    # a TL total they cover (Forecast.alarms), so İplikçi Nedim says what else stands.
+    assert [s for s, _, _ in said(facts(story=month(), negative=None))] == [Situation.GOOD]
 
 
 def test_debts_larger_than_the_money_are_a_wedding_on_borrowed_means():
@@ -310,7 +290,7 @@ def test_a_foreign_income_savings_an_income_a_price_rise_and_fees_follow_the_ver
         (Situation.FOREIGN_INCOME, Mood.GOOD, "Ekim 2026'da döviz hesabınıza gelir girdi."),
         (Situation.SAVING, Mood.GOOD, "Ekim 2026'da birikime ya da yatırıma para ayrıldı."),
         (Situation.INCOME_ARRIVED, Mood.GOOD, "2 gün önce geliriniz hesaba geçti."),
-        (Situation.GOOD, Mood.GOOD, "Ekim 2026'da gelen paranın %46'sı elde kaldı."),  # what was saved is not left
+        (Situation.GOOD, Mood.GOOD, "Ekim 2026'da gelen paranın %49'u elde kaldı."),  # what was saved is left too
         (Situation.PRICE_RISE, Mood.WARNING, "Son 45 günde 2 düzenli ödemenizin tutarı arttı."),
         (Situation.FEES, Mood.WARNING, "Ekim 2026'da bankalara faiz ve ücret ödendi."),
     ]

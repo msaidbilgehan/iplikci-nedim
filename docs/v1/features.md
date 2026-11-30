@@ -313,25 +313,31 @@ G7 · Çekirdek
       yalındır. Süren ay oklarda yoktur; hikâye onu yalnızca henüz biten bir ay yokken anlatır.
     - Biten ama geliri henüz bilinmeyen bir ay (hesap dökümleri ayın yarısını kapsamıyor) neden anlatılmadığını bir
       cümleyle söyler: o aya kadar gelen belgelere göre ne harcandığı ve o ayın Ay sonu sayfasına giden bağlantı.
-    - Giden harcama, kişilere gönderilen para ve ödenen kredi anaparasıdır; birikim (BES, döviz, altın, vadeli hesap,
-      yatırım) ayrıca gösterilir. Kalan, Ay sonu'nun kalanıdır: gelenden giden ve birikim düşülür (v0.9.9, kullanıcının
-      isteğiyle; önceden yalnızca harcama düşülüyordu ve Ay sonu'yla ayrışabiliyordu).
+    - Giden harcama, kişilere gönderilen para ve ödenen kredi anaparasıdır. Kalan, Ay sonu'nun kalanıdır: gelenden
+      giden düşülür (v0.9.9, kullanıcının isteğiyle; önceden yalnızca harcama düşülüyordu ve Ay sonu'yla
+      ayrışabiliyordu). Birikim (BES, döviz, altın, vadeli hesap, yatırım) Kalan'ın içindedir ve ondan sonra ayrıca
+      gösterilir: birikim ve döviz de eldeki paradır (kullanıcının sözü, 2026-11-30; v1.1.6'ya dek birikim de
+      düşülüyordu ve gelirinin çoğunu dövize ve vadeliye ayıran bir ay neredeyse hiçbir şey kalmamış gibi
+      görünüyordu).
     - Birikim, ayda birikime net giden paradır ([yorum kuralları](../domain/interpretation.md), "Birikim"): BES ve
       yatırımlar, TL ile alınan döviz ve altın, döviz, altın, vadeli ve yatırım hesaplarına giren para (dövizle gelen
       gelir de, hesapta kaldıkça). Altında parçaları yazar ("Bireysel Emeklilik (BES): 1.000,00 TL", "Döviz:
       12.500,00 TL"), her biri o ayın kendi satırlarına götürür; ters yöne giden parça bunu söyler ("Vadeli hesap:
       2.000,00 TL çıktı"). v1.0.10'a dek yalnızca BES ve yatırım türü sayılıyordu; kullanıcı yazının döviz ve altını
       söyleyip saymadığını gördü.
-    - Birikimden para kullanılan ayda (bozdurulan döviz, vadeliden çekilen) figür "Birikimden kullanılan" olur, Kalan
-      onu da içerir; hüküm gelirin bıraktığını onsuz söyler ve "birikimden X kullanıldı" diye ekler.
-    - Hüküm birikimi de söyler: "Gelen paranın %12'si birikime gitti, %16'sı elinizde kaldı." Gelir gideni karşıladığı
-      hâlde birikim gelirin bıraktığını aşarsa hüküm uyarıdır, kritik değil: para harcanmadı, birikime gitti.
+    - Birikimden para kullanılan ayda (bozdurulan döviz, vadeliden çekilen) figür "Birikimden kullanılan" olur; o para
+      gelir değildir, Kalan'a bir şey eklemez; hüküm "birikimden X kullanıldı" diye ekler.
+    - Hüküm birikimi de söyler: "Gelen paranın %28'i elinizde kaldı; %12'si birikime gitti." Birikime ayrılan,
+      ayın bıraktığını aşarsa hüküm "birikime bundan da fazlası ayrıldı, farkı hesaplarınızdaki paradan geldi" der.
   - Son belgelere göre hesaplardaki para, neye dayandığıyla: kart borçları düşülünce, bakiyesi bilinmeyen hesaplar.
-  - Aylara göre gelen (yeşil, çizginin üstünde), giden (turuncu, altında) ve birikim (mavi, altında; birikimden
-    kullanılan ayda üstünde; varsa) çubukları; kapanmamış aylar soluk. Gideni işlemlerine götürür (harcama, kişilere
-    gönderilen, kredi anaparası), birikimi birikim satırlarına (İşlemler'in `saving` süzgeci); ayın adı ya da sütunun
-    boş yeri ayın bütün işlemlerine. "Kapanan N ayın M'sinde gelen para gideni geçti" gelen ile gideni karşılaştırır:
-    birikime ayrılan para gitmiş sayılmaz.
+  - Aylara göre gelen (yeşil, çizginin üstünde) ve giden (turuncu, altında) çubukları; sütunun üstündeki sayı Kalan'dır
+    (gelen eksi giden). Birikim (varsa) sütunun yanında kendi mavi çubuğudur, sıfırdan yukarı (birikimden kullanılan
+    ayda aşağı); sütunun toplamına girmez, Kalan'ın bir parçasıdır. Tablo görünümünde Kalan'dan sonra gelir. v1.1.6'ya
+    dek birikim giden gibi çizginin altına yığılıyordu; kullanıcı birikimin eksi göründüğünü söyledi (2026-11-30).
+    Kapanmamış aylar soluk. Gideni işlemlerine götürür (harcama, kişilere gönderilen, kredi anaparası), birikimi
+    birikim satırlarına (İşlemler'in `saving` süzgeci); ayın adı ya da sütunun boş yeri ayın bütün işlemlerine.
+    "Kapanan N ayın M'sinde gelen para gideni geçti" gelen ile gideni karşılaştırır: birikime ayrılan para gitmiş
+    sayılmaz.
     - Kapanmamış bir ayın sütununun üstünde durumu yazar: ekstrelerini bekleyen ay "bekliyor" ve kapanacağı gün
       ("~20.11", son beklenen kartın kesimi), süren ay "sürüyor", belgesi eksik ay "eksik", bakılması gereken ay
       "kontrol". Grafiğin altında her kapanmamış ayın bir cümlesi ve işlemlerine bağlantısı vardır: "Ekim 2026 eksik
@@ -345,11 +351,15 @@ G7 · Çekirdek
     - Neyi saydığı tutarlarıyla yazılır: TL hesaplar; döviz ve yatırımlar bugünkü kurla değerleriyle "bu çizgide yok"
       diye, fiyatı belgelerde olmayanlar (altın) ve belgesi hiç gelmemiş hesaplar da. Çizginin her gün neden indiği de
       söylenir: tipik bir aydaki kart ödemeleri ve başka harcamalar, hangi aylardan oldukları ile.
-    - "Yalnız TL hesaplar" ya da "Döviz ve yatırımlarla": ikincisi döviz ve yatırımları bugünkü değerleriyle çizgiye
-      ekler, değişmez sayar; döviz hesaplarına beklenen düzenli geliri de geldiği günden itibaren bugünkü kurla ekler
-      (v1.0.12); seçim hatırlanır. TL hesaplar eksiye düşüp döviz ve yatırım varken cümle, onlardan bir
-      kısmının bozdurulabileceğini söyler. Kullanıcının isteği (2026-11-16): öngörü yalnızca belgedeki TL'den
-      başlayıp her gün inerken elindeki paranın daha fazla olduğunu görüyordu.
+    - "Döviz ve yatırımlarla" (v1.1.6'dan beri varsayılan) ya da "Yalnız TL hesaplar": ilki döviz ve yatırımları
+      bugünkü değerleriyle çizgiye ekler, değişmez sayar; döviz hesaplarına beklenen düzenli geliri de geldiği günden
+      itibaren bugünkü kurla ekler (v1.0.12); seçim hatırlanır. Kullanıcının isteği (2026-11-16): öngörü yalnızca
+      belgedeki TL'den başlayıp her gün inerken elindeki paranın daha fazla olduğunu görüyordu.
+    - Kırmızı "Dikkat" yalnızca eldeki para (TL hesaplar, döviz ve yatırımlar, onlara gelecek gelir) eksiye düşerse
+      çıkar, iki görünümde de. Yalnız TL hesaplar eksiye inip gerisi karşılıyorsa cümle sakindir: "Yalnız TL
+      hesaplarınız 03.12.2026'da eksiye iniyor (…): o güne kadar dövizinizin bir kısmını TL hesabınıza aktarmanız
+      yeter." v1.1.6'ya dek bu da kırmızı "Dikkat" idi; kullanıcı birikim ve dövizin de eldeki para olduğunu, uyarının
+      olmaması gerektiğini söyledi (2026-11-30).
   - "Ne yapmalısınız?": açık uyarılar düzeyi sözle yazılarak, ardından Değerlendirme'nin önerilen adımları (en çok
     dört); bekleyen işlerin sayısı Yapılacaklar'a götürür.
   - Her grafiğin üstünde nasıl okunacağını anlatan bir cümle vardır; her grafiğin tablo görünümü de vardır.
