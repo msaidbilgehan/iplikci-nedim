@@ -5,6 +5,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
+// The filters' toggle ("Süzgeçler", "Süzgeçler (1 etkin)"), never the empty list's "Süzgeçleri sıfırla": a named
+// period runs from the service's today, so the rows it keeps change as the calendar moves.
+const FILTERS = /^Süzgeçler(?: \(.*\))?$/;
+
 const MERCHANT = "Ornek Kahve";
 const SETTLES = { timeout: 20_000 }; // the service analyses again after a correction; the screen asks again meanwhile
 
@@ -62,7 +66,7 @@ test("dönem aramanın yanında seçilir; yön ve tutar süzgeçlerde, hepsi eri
   await expect(page.getByRole("status", { name: "Yükleniyor…" })).toHaveCount(0, { timeout: 15_000 });
   await page.getByLabel("Dönem", { exact: true }).selectOption({ label: "Son 3 ay" });
   await expect(page).toHaveURL(/\/islemler\?period=last_3_months$/);
-  await page.getByRole("button", { name: /^Süzgeçler/ }).click();
+  await page.getByRole("button", { name: FILTERS }).click();
   await page.getByLabel("Yön", { exact: true }).selectOption({ label: "Yalnızca çıkan para" });
   await expect(page).toHaveURL(/direction=out/);
   const least = page.getByLabel("En az (TL)", { exact: true });
@@ -83,7 +87,7 @@ test("bir süzgecin seçenekleri kısa bir pencerede ekranın içinde kalır, ka
   await page.setViewportSize({ width: 1280, height: 640 });
   await page.goto("/islemler?period=last_month&kind=income");
   await expect(page.getByRole("status", { name: "Yükleniyor…" })).toHaveCount(0, { timeout: 15_000 });
-  await page.getByRole("button", { name: /^Süzgeçler/ }).click();
+  await page.getByRole("button", { name: FILTERS }).click();
   await page.getByRole("button", { name: /^Tür:/ }).click();
   const kinds = page.getByRole("dialog", { name: "Tür" });
   await expect(kinds).toBeVisible();
