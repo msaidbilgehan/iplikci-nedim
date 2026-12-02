@@ -4,6 +4,26 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.0] — 2026-12-03 — Altının değeri ve kartta duran alacak
+
+### Eklenenler
+
+- Altın hesabınızın TL değeri artık görünüyor. Gram altının fiyatı, Polonya Merkez Bankası'nın (NBP) her iş günü
+  yayımladığı altın fiyatından günün dolar kuruyla TL'ye çevrilerek alınır. TCMB ve ECB altın fiyatı yayımlamıyor;
+  TCMB'nin veri servisindeki gram altın serisi de aylık ortalama ve iki ay geriden geliyor.
+  - Net varlık, Hesaplar, Şu an, hesap sayfası ve Döviz altını bu fiyatla sayar. Döviz'de alış maliyetiniz ve aradaki
+    fark da görünür; net varlığınızın gram altın karşılığı da artık yazar.
+  - Fiyat piyasa fiyatıdır: banka altınınızı alırken biraz daha az öder.
+  - Program NBP'ye yalnızca altın hesabınız varsa bağlanır ve yalnızca tarih aralığını gönderir. Fiyat henüz
+    alınmadıysa altın gramıyla ve maliyetiyle görünür, toplamlara girmez.
+
+### Düzeltilenler
+
+- Ekstresi alacaklı kesilen ("Dönem Alacağınız") ya da borcundan fazla ödenen bir kart sıfır görünüyordu: kartta
+  duran paranız net varlığa girmiyordu. Artık bu alacak varlık sayılır. Hesaplar'da kart grubunda, net varlıkta ve
+  Döviz'de görünür; Şu an ve hesap sayfası "kartta alacağınız …" der. Kesimden sonraki harcamalar sonraki ekstreyle bu
+  alacaktan düşer.
+
 ## [1.1.6] — 2026-11-30 — Birikim ve döviz de eldeki para
 
 ### Değişenler

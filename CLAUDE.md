@@ -607,6 +607,19 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     forecast spreads warned of "below zero today". The
     Pano's "Önümüzdeki 30 gün" opens on "Döviz ve yatırımlarla" (`lib/preferences.DEFAULT_HOLDINGS`) and is red only
     when that line goes below zero; a TL shortfall it covers is a calm sentence on when to convert.
+- v1.2.0 (2026-12-03, K34, ADR-0026): the user's status check found two holdings every total dropped.
+  - A card whose statement closed in credit ("Dönem Alacağınız", read since v1.1.5) or that was paid past what it
+    asked held the user's money at zero. `now.Card.credit` stands beside `debt` (both never below zero); the net worth
+    (`app.holdings.worth`), Hesaplar's card group, Döviz's holdings and `insights.holdings` count it as an asset; Şu an
+    and the account page say "kartta alacağınız …".
+  - Gold had no price: no rate provider gives gold, and EVDS's `TP.MK.KUL.YTL` is a monthly average two months late.
+    `fx.nbp` asks Narodowy Bank Polski (`api.nbp.pl`, new host) for a gram's złoty price and the dollar's złoty rate,
+    only while the data holds a gold account (`app.fx.gold_start`): 93 days a request from a week before, never past
+    UTC's today (Warsaw answers a span that ends on its tomorrow with 400). A gram's TL price is the złoty price over
+    the dollar's złoty rate times the rate book's dollar of the day, kept in `fx_rates` as `GR` from `nbp`
+    (`RateSource.NBP`); `[fx] providers` gains `nbp`, on by default. `balance_rate` values gold like a currency: Şu
+    an, Döviz (value, cost and gain), the account page, the net worth in grams and `now.cover` count it; without a
+    price it says "altın fiyatı henüz alınmadı". The spread leaves gold out.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
@@ -633,12 +646,12 @@ The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with n
 | Document | What it holds |
 |---|---|
 | `docs/README.md` | Map of the docs and reading order |
-| `docs/v1/requirements.md` | Requirements G1–G13, the user's decisions K1–K29, product principles |
+| `docs/v1/requirements.md` | Requirements G1–G13, the user's decisions K1–K34, product principles |
 | `docs/v1/architecture.md` | Target architecture: modules, data model, data dir, API, MCP, security, NFRs |
 | `docs/v1/features.md` | Feature specs with acceptance criteria and the MVP parity checklist |
 | `docs/v1/roadmap.md` | Phases 0–8 and the 1.0 release, exit criteria, MVP module mapping, first-session steps |
 | `docs/v1/migration.md` | What V1 took from the MVP, the MVP archive, how V1 builds its own history |
-| `docs/adr/` | Decision records 0001–0025 |
+| `docs/adr/` | Decision records 0001–0026 |
 | `docs/yayin.md` | How a version is released, the signing key, the workflow's secrets, the Chrome Web Store |
 | `docs/domain/` | Bank formats and traps, ledger, categorization and interpretation rules |
 
@@ -663,10 +676,10 @@ The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with n
   extension). The CLI is for developers and power users. Instructions written for the user (README, help, messages,
   chat) never require a terminal; when the MVP needs a command, offer to run it for the user.
 - **Network:** only the connections ADR-0009 lists (IMAP read-only, SMTP to the user's own address, the Telegram Bot
-  API, exchange rates from TCMB/ECB/Frankfurter, optional EVDS, GitHub's releases per ADR-0022), all through the
-  `egress` module. The browser extension talks only to `mail.google.com`, Gmail's attachment server
-  `mail-attachment.googleusercontent.com` (where "Download original" leads) and 127.0.0.1, with read-only requests
-  (ADR-0016). No telemetry, no external fonts or scripts. A new outbound host needs a new ADR.
+  API, exchange rates from TCMB/ECB/Frankfurter, optional EVDS, the gold price from NBP per ADR-0026, GitHub's
+  releases per ADR-0022), all through the `egress` module. The browser extension talks only to `mail.google.com`,
+  Gmail's attachment server `mail-attachment.googleusercontent.com` (where "Download original" leads) and 127.0.0.1,
+  with read-only requests (ADR-0016). No telemetry, no external fonts or scripts. A new outbound host needs a new ADR.
 - **E-mail:**
   - Read-only: `EXAMINE` and `BODY.PEEK[]`; nothing is flagged, moved or deleted.
   - Trust: the sender domain is on an allowlist and the topmost `Authentication-Results` shows DMARC pass for the From
@@ -776,6 +789,7 @@ guide). v1.1.0 added `sync` (`clock`, `state`, `library` the folder's layout, `p
 `app/sync` (rounds, turning on and off, senders, status), `app/shared` (each shared kind's own value and how a winner
 is put in place), `storage/sync`, `api/routes/sync` and `cli/sync`; in `web/`, `components/settings/SyncCard`.
 v1.1.3 added `storage/closures` (the accounts the user closed); in `web/`, `components/accounts/ClosingForm`.
+v1.2.0 added `fx/nbp` (the price of a gram of gold, ADR-0026).
 The rest keeps the MVP's flat layout (`analysis`, `insights`, `month_end`, `report` with its `templates`, …) until the
 phases in the roadmap's MVP module table move it. Next to them: `fakes` (the fake document builders and every
 reader's specimens, shared with the tests and the demo), `demo` (the demo data folder), `baseline` (the verification

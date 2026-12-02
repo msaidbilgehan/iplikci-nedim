@@ -11,6 +11,16 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-03 (80) — Altının değeri ve kartta duran alacak (v1.2.0):
+  - [ADR-0026](adr/0026-gold-price-nbp.md) ve [K34](v1/requirements.md#kararlar): gram altının fiyatı Polonya Merkez
+    Bankası'nın (NBP) açık API'sinden alınır; [ADR-0009](adr/0009-network-egress-policy.md)'un izin listesine
+    `api.nbp.pl` girdi.
+  - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Varlıklar ve borçlar": altın NBP'nin fiyatıyla
+    değerlenir; alacaklı kesilen ya da borcundan fazla ödenen kartın alacağı varlıktır.
+  - [Özellikler](v1/features.md), F12; [mimari](v1/architecture.md) §15.
+  - Kullanıcı finansal durum kontrolünde altının neden fiyatsız göründüğünü sordu; aynı kontrolde kartta duran
+    alacağın hiçbir toplama girmediği görüldü.
+
 - 2026-11-30 (79) — Birikim ve döviz de eldeki para (v1.1.6):
   - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Toplamlar": Kalan gelen eksi gidendir, birikim onun
     içindedir. "Eksiye düşen hesap": TL hesapların toplamı ancak döviz ve yatırımlar da karşılamıyorsa uyarıdır.
