@@ -413,7 +413,12 @@ def holding_page(ds: Dataset, account: str, balance: now.Balance | None) -> Hold
     value = balance.value if balance is not None else None
     gain = value - cost if value is not None and cost is not None else None
     if gold:
-        note = "Altının güncel fiyatı belgelerde yok: TL değeri ve kazancı bilinmiyor."
+        note = (
+            "TL değeri NBP'nin gram altın fiyatıyla (ADR-0026): piyasa fiyatıdır, banka altını alırken biraz daha az "
+            "öder."
+            if value is not None
+            else "Altının fiyatı henüz alınmadı: TL değeri ve kazancı bilinmiyor."
+        )
         if cost is not None:
             note += " Maliyet, aynı bankanın TL hesaplarından altın alımına ödenenler (satışlar düşülerek)."
     else:

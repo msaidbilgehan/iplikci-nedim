@@ -6,9 +6,9 @@ The MVP's rules hold (docs/domain/interpretation.md, "Varlıklar ve borçlar"), 
 (app.now), so the dashboard's net worth, the Accounts screen's totals and this screen tell the same numbers. A foreign
 balance is valued at the providers' newest rate (architecture §15): an asset at the forex buying rate, a debt at the
 selling rate; the net worth is told in EUR and USD at their selling rate, what buying them would cost. Without the
-network only the documents' own rates are used (the newest, its day written). Gold has no price in the documents: it
-shows its grams and the TL paid for it, never a guessed value. What was paid for a foreign currency is not shown: the
-documents do not tie a purchase in TL to the currency it bought.
+network only the documents' own rates are used (the newest, its day written). Gold is valued at NBP's price of a gram
+(ADR-0026), beside its grams and the TL paid for it; without that price it has no TL value, never a guessed one. What
+was paid for a foreign currency is not shown: the documents do not tie a purchase in TL to the currency it bought.
 """
 
 from dataclasses import dataclass, field
@@ -61,6 +61,11 @@ __all__ = [
 ]
 
 CURRENCIES = ("EUR", "USD", now.GOLD)  # the net worth in other units besides TL (F12): gram gold last
+# How gold is valued (ADR-0026), said where it is.
+GOLD_PRICED = (
+    "Altın, NBP'nin (Polonya Merkez Bankası) gram altın fiyatıyla, günün dolar kuru üzerinden değerlenir: piyasa "
+    "fiyatıdır, banka altını alırken biraz daha az öder."
+)
 HISTORY_DAYS = 90  # the providers' quotes a rate's history shows: the 90 days up to the currency's newest
 ZERO = Decimal(0)
 
@@ -162,7 +167,7 @@ class CurrencyRates:
 @dataclass(frozen=True, slots=True)
 class Rates:
     currencies: list[CurrencyRates]  # by currency code
-    missing: list[str]  # the currencies held that no provider or document gives a rate for; and gold, which has none
+    missing: list[str]  # the currencies held that no provider or document gives a rate for; gold before NBP's price
     note: str
 
 
@@ -180,14 +185,14 @@ def _day(d: date) -> str:
 
 def _no_rate(ds: Dataset, currency: str) -> str:
     """Why a currency has no TL value: no document prints its rate, nor did a provider give one."""
+    if currency == now.GOLD:
+        return now.NO_GOLD_PRICE
     if not ds.book:  # no provider rate at all: the network was never reached
         return f"belgelerde {currency} kuru yok"
     return f"{currency} kuru yok: TCMB ya da ECB vermedi, belgelerde de yazmıyor"
 
 
 def _in_currency(ds: Dataset, total: Decimal, currency: str) -> InCurrency:
-    if currency == now.GOLD:
-        return InCurrency(currency, None, None, None, None, "gram altının TL fiyatı belgelerde yok")
     quote = ds.book.newest(currency)
     if quote is not None:
         # The net worth in a currency is what it would buy of it, and buying a currency costs its selling rate.
@@ -210,8 +215,7 @@ def worth(ds: Dataset, balances: list[now.Balance], cards: list[now.Card], unkno
         if b.value is not None:
             parts.append(Part(b.account, b.value, b.certainty))
             continue
-        why = "güncel altın fiyatı belgelerde yok" if b.currency == now.GOLD else _no_rate(ds, b.currency)
-        left.append(now.Unknown(b.account, f"{_amount(b.balance, b.currency)}; {why}"))
+        left.append(now.Unknown(b.account, f"{_amount(b.balance, b.currency)}; {_no_rate(ds, b.currency)}"))
     # A card in credit holds the user's money: an asset, as a balance is (now.Card.credit).
     parts += [Part(c.account, (c.credit or ZERO) - c.debt, c.certainty) for c in cards if c.debt is not None]
     parts.sort(key=lambda p: -abs(p.value))
@@ -316,10 +320,12 @@ def holdings(a: Analysis, today: date) -> Holdings:
         )
     else:
         rated = "Kurlar belgelerdeki döviz işlemlerinden, en yenisiyle: TCMB ya da ECB kuru henüz alınmadı."
-    note = (
-        f"{rated} Altının fiyatı belgelerde yazmadığından TL değeri yok; dövizin alış maliyeti belgelerden "
-        "eşleştirilemediği için kur farkı gösterilmiyor."
-    )
+    gold = [h for h in found if h.currency == now.GOLD]
+    if gold and all(h.value is not None for h in gold):
+        rated += f" {GOLD_PRICED}"
+    elif gold:
+        rated += " Altının fiyatı henüz alınmadı (NBP): TL değeri yok."
+    note = f"{rated} Dövizin alış maliyeti belgelerden eşleştirilemediği için kur farkı gösterilmiyor."
     return Holdings(today, worth(ds, balances, cards, [*unknown, *without]), found, _spread(found), note)
 
 
@@ -367,6 +373,8 @@ def rates(a: Analysis) -> Rates:
             f"belgelerindeki en yeni kur kullanılır. Tarihçede TCMB ve ECB kurlarının son {HISTORY_DAYS} günü ve "
             "belgelerdeki bütün kurlar var."
         )
+        if any(c.currency == now.GOLD for c in found):
+            note += f" {GOLD_PRICED}"
     else:
         note = (
             "Kurlar bankaların belgelerindeki döviz alım-satım satırlarından: TCMB ya da ECB kuru henüz alınmadı. Ağ "

@@ -11,6 +11,8 @@ from .money import TOLERANCE, round_half_up
 
 # The lira as the models carry it (ADR-0006); labels.currency_label writes it as "TL".
 TRY = "TRY"
+# A gold account counts grams of gold (parsers.accounts); its TL price per gram is NBP's (fx.nbp, ADR-0026).
+GOLD = "GR"
 
 
 @dataclass

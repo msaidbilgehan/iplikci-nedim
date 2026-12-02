@@ -1,6 +1,6 @@
 """Fake answers of the exchange rate providers (architecture §15), laid out as the providers write them: TCMB's daily
 bulletin as XML, ECB's reference rates as XML and as the zip of their history, Frankfurter's JSON for the days and
-rates given, and EVDS's JSON of a monthly series such as TÜFE. The figures are made up. The tests and the demo data
+rates given, EVDS's JSON of a monthly series such as TÜFE, and NBP's JSON of its gold price and the dollar's rate. The figures are made up. The tests and the demo data
 folder read them through the providers' own readers (iplikci.fx), so nothing here needs the network.
 """
 
@@ -122,6 +122,21 @@ def evds_json(months: Mapping[str, str | None], series: str = "TP.TUKFIY2025.GEN
         written = "null" if value is None else f'"{value}"'
         items.append(f'{{"Tarih":"{year}-{int(number)}","{column}":{written},"UNIXTIME":{{"$numberLong":"0"}}}}')
     return f'{{"totalCount":{len(items)},"items":[{",".join(items)}]}}'.encode()
+
+
+def nbp_gold_json(days: Mapping[date, str]) -> bytes:
+    """NBP's gold prices for a span: złoty for a gram on each day given, the numbers written as given, oldest first."""
+    items = [f'{{"data":"{day.isoformat()}","cena":{price}}}' for day, price in sorted(days.items())]
+    return f"[{','.join(items)}]".encode()
+
+
+def nbp_dollar_json(days: Mapping[date, str]) -> bytes:
+    """NBP's table A middle rates of the dollar for a span: złoty for a dollar on each day given, oldest first."""
+    rates = [
+        f'{{"no":"{n:03d}/A/NBP/{day.year}","effectiveDate":"{day.isoformat()}","mid":{mid}}}'
+        for n, (day, mid) in enumerate(sorted(days.items()), start=1)
+    ]
+    return f'{{"table":"A","currency":"dolar amerykański","code":"USD","rates":[{",".join(rates)}]}}'.encode()
 
 
 # --- made-up rates that move a little from day to day -----------------------------------------------------------

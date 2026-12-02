@@ -106,7 +106,7 @@ describe("DashboardPage", () => {
     expect(within(units).getByText("31.10.2026 belgesindeki kurla")).toBeInTheDocument();
     expect(within(units).getByText("belgelerde USD kuru yok")).toBeInTheDocument();
     expect(within(units).getByText("Gram altın")).toBeInTheDocument();
-    expect(within(units).getByText("gram altının TL fiyatı belgelerde yok")).toBeInTheDocument();
+    expect(within(units).getByText("altın fiyatı henüz alınmadı")).toBeInTheDocument();
     expect(within(units).queryByText(/^0,00/)).not.toBeInTheDocument(); // never a zero for what is not known
     expect(within(worth).getByText("bakiyesi hiçbir belgede yazmıyor")).toBeInTheDocument();
   });

@@ -28,12 +28,11 @@ from decimal import Decimal
 from .analysis import Dataset, DatedRate, payments, printed_rate
 from .domain.codes import RateSource, TradeSide, TransactionKind
 from .domain.labels import format_amount, format_rate
-from .domain.models import TRY, Transaction
+from .domain.models import GOLD, TRY, Transaction
 from .domain.money import round_half_up
 from .fx.book import RateBook, to_tl
 from .insights import balance_rate, billed, complete_months, month_name, month_of, provider_rate_said, timeline
 
-GOLD = "GR"  # a gold account counts grams (parsers.accounts): no provider gives gold a rate
 WINDOW_MONTHS = 12  # the spread and the foreign income's rows look back a year (F12: "son 12 ayda")
 MOVE = Decimal("0.05")  # the move of the rate the sensitivity tells (F12: "EUR/TRY %5 düşerse")
 ZERO = Decimal(0)
@@ -272,6 +271,7 @@ def _income_rows(ds: Dataset) -> dict[str, list[Transaction]]:
     found: dict[str, list[Transaction]] = defaultdict(list)
     for t in payments(ds):
         account = ds.accounts.get(t.account)
+        # A gold account counts grams bought and sold: no income comes into it in a foreign currency.
         if account is None or account.currency in (TRY, GOLD) or t.reason.native is None:
             continue
         if t.kind == TransactionKind.INCOME and t.amount < 0:

@@ -87,3 +87,10 @@ GitHub'daki adresini (`github.com/<sürümler deposu>/releases/latest/download/<
 ([ADR-0024](0024-extension-leads-to-download.md)). İndirmeyi tarayıcı yapar. Eklenti GitHub'a istek yapmaz ve veri
 göndermez; programın orada olup olmadığına yalnızca 127.0.0.1:8643'ün sağlık denetimiyle bakar. Servisin kendisi bu
 yolda ağa çıkmaz.
+
+## Not (2026-12-03, ADR-0026)
+
+İzin listesine `api.nbp.pl` girdi (K34): gram altının fiyatı Polonya Merkez Bankası'nın (NBP) açık API'sinden,
+yalnızca tarih aralığıyla ve GET ile alınır (`/api/cenyzlota/…`, `/api/exchangerates/rates/a/usd/…`). Tablodaki
+"Enflasyon ve altın: TCMB EVDS" satırının altın kısmı böylece NBP'ye geçti: EVDS'nin gram altın serisi aylık ve iki
+ay gecikmelidir. NBP yalnızca verilerde bir altın hesabı varken sorulur.

@@ -14,7 +14,7 @@ from iplikci import egress
 from iplikci.domain.codes import RateSource
 from iplikci.fakes import fx as fake
 from iplikci.fakes.fx import TcmbRate
-from iplikci.fx import ecb, frankfurter, provider, tcmb
+from iplikci.fx import ecb, frankfurter, nbp, provider, tcmb
 from iplikci.fx.book import Quote
 from iplikci.fx.provider import ProviderError
 from iplikci.settings import config
@@ -220,3 +220,67 @@ def test_an_answer_frankfurter_would_not_give_is_an_error():
         frankfurter.parse(b'{"amount":1.0,"base":"USD","rates":{}}')
     with pytest.raises(ProviderError, match="biçimde"):
         frankfurter.parse(b'{"amount":1.0,"base":"EUR","rates":[]}')
+
+
+# --- NBP: the price of gold -----------------------------------------------------------------------------------
+
+
+def test_a_grams_price_is_its_zloty_price_over_the_dollars_zloty_rate_at_the_dollars_tl_rates():
+    prices = nbp.parse_gold(fake.nbp_gold_json({MONDAY: "500.00", FRIDAY: "503.71"}))
+    rates = nbp.parse_dollar(fake.nbp_dollar_json({MONDAY: "4.0000", FRIDAY: "4.0479"}))
+    assert (prices[MONDAY], rates[FRIDAY]) == (Decimal("500.00"), Decimal("4.0479"))  # exactly as written
+    found = nbp.grams(FRIDAY, MONDAY, prices, rates)
+    assert found is not None and (found.first, found.last) == (FRIDAY, MONDAY)
+    assert found.dollars == {MONDAY: Decimal("125.00000000"), FRIDAY: Decimal("124.43736258")}
+    # A gram is valued as the currencies are: at the dollar's TL buying and selling rates of its day, to the kuruş.
+    usd = Quote(MONDAY, "USD", Decimal("50.0000"), Decimal("50.0900"), RateSource.TCMB)
+    assert nbp.quote(MONDAY, found.dollars[MONDAY], usd) == Quote(
+        MONDAY, "GR", Decimal("6250.00"), Decimal("6261.25"), RateSource.NBP
+    )
+
+
+def test_a_span_without_a_price_on_a_day_had_none_published_that_day():
+    tuesday = date(2026, 11, 10)  # a holiday in Poland: no gold price, no dollar rate
+    prices = {MONDAY: Decimal(500), date(2026, 11, 12): Decimal(505)}
+    rates = {MONDAY: Decimal(4), date(2026, 11, 12): Decimal(4)}
+    found = nbp.grams(MONDAY, date(2026, 11, 13), prices, rates)
+    assert found is not None and (found.first, found.last) == (MONDAY, date(2026, 11, 12))
+    assert tuesday not in found.dollars and found.first <= tuesday <= found.last
+    assert nbp.grams(date(2026, 11, 13), date(2026, 11, 14), prices, rates) is None  # nothing of those days yet
+
+
+def test_gold_is_asked_93_days_at_a_time_from_a_week_before_and_a_404_is_a_span_without_prices(providers):
+    first, last = date(2026, 11, 2), date(2026, 11, 13)
+    providers.answers[(egress.NBP, nbp.gold_path(date(2026, 10, 26), last))] = (
+        200,
+        fake.nbp_gold_json({date(2026, 10, 30): "498.10", MONDAY: "500.00"}),
+    )
+    assert nbp.gold(first, last, SETTINGS) == {date(2026, 10, 30): Decimal("498.10"), MONDAY: Decimal("500.00")}
+    assert nbp.dollar(first, last, SETTINGS) == {}  # answered 404: no rate in those days
+    assert providers.paths(egress.NBP) == [
+        "/api/cenyzlota/2026-10-26/2026-11-13?format=json",
+        "/api/exchangerates/rates/a/usd/2026-10-26/2026-11-13?format=json",
+    ]
+    pieces = nbp.spans(date(2026, 1, 1), date(2026, 6, 30))
+    assert pieces == [
+        (date(2026, 1, 1), date(2026, 3, 27)),
+        (date(2026, 3, 28), date(2026, 6, 21)),
+        (date(2026, 6, 22), date(2026, 6, 30)),
+    ]
+    assert all((end - (start - nbp.LEAD)).days <= 92 for start, end in pieces)  # NBP's 93 days, both ends included
+
+
+def test_an_answer_nbp_would_not_give_is_an_error_never_a_span_without_prices(providers):
+    with pytest.raises(ProviderError, match="JSON değil"):
+        nbp.parse_gold(b"<html>hata</html>")
+    with pytest.raises(ProviderError, match="biçimde"):
+        nbp.parse_gold(b'{"data":"2026-11-09","cena":500}')
+    with pytest.raises(ProviderError, match="değer"):
+        nbp.parse_gold(b'[{"data":"2026-11-09","cena":0}]')
+    with pytest.raises(ProviderError, match="tarih"):
+        nbp.parse_gold(b'[{"data":"09.11.2026","cena":500}]')
+    with pytest.raises(ProviderError, match="doların"):
+        nbp.parse_dollar(b'{"table":"A","code":"EUR","rates":[]}')
+    providers.answers[(egress.NBP, nbp.gold_path(MONDAY - nbp.LEAD, MONDAY))] = (500, b"hata")
+    with pytest.raises(ProviderError, match="NBP 500"):
+        nbp.gold(MONDAY, MONDAY, SETTINGS)

@@ -56,7 +56,7 @@ describe("FxPage", () => {
     expect(within(summary).getByText("6.520,55 EUR")).toBeInTheDocument();
     expect(within(summary).getByText("TCMB 30.10.2026 döviz satış kuruyla")).toBeInTheDocument();
     expect(within(summary).getByText("belgelerde USD kuru yok")).toBeInTheDocument();
-    expect(within(summary).getByText("gram altının TL fiyatı belgelerde yok")).toBeInTheDocument();
+    expect(within(summary).getByText("altın fiyatı henüz alınmadı")).toBeInTheDocument();
     expect(within(summary).getByText("Garanti BBVA Vadesiz TL:")).toBeInTheDocument(); // left out of the total
   });
 
@@ -88,6 +88,30 @@ describe("FxPage", () => {
     expect(within(gold).getByText("12,50 gr altın")).toBeInTheDocument();
     expect(within(gold).getByText("Kuru bilinmiyor")).toBeInTheDocument();
     expect(within(assetRow("TEB Bonus ••4321")).getByText("borç")).toBeInTheDocument();
+  });
+
+  it("values gold at NBP's price of a gram, naming the price's source and day", async () => {
+    localStorage.setItem("iplikci.view", "detailed");
+    const holdings = HOLDINGS.holdings.map((h) =>
+      h.group === "gold"
+        ? {
+            ...h,
+            value: tl(7500000),
+            rate: "6000.00",
+            rate_day: "2026-12-02",
+            rate_source: "nbp" as const,
+            cost: tl(8000000),
+            gain: tl(-500000),
+          }
+        : h,
+    );
+    server.use(http.get("/api/holdings", () => HttpResponse.json({ ...HOLDINGS, holdings })));
+    renderScreen(<FxPage />);
+    await screen.findByRole("table", { name: /Varlıklar ve borçlar/ });
+    const gold = assetRow("VakıfBank Altın");
+    expect(within(gold).getByText("75.000,00 TL")).toBeInTheDocument();
+    expect(within(gold).getByText("6.000,00 TL")).toBeInTheDocument();
+    expect(within(gold).getByText("NBP'nin 02.12.2026 altın fiyatı")).toBeInTheDocument();
   });
 
   it("adds the rate with its source and day, the cost and the difference the rate made in the detailed view", async () => {

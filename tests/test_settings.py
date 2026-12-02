@@ -94,6 +94,8 @@ def test_a_missing_settings_file_means_the_defaults(tmp_path):
     assert s.server.port == config.DEFAULT_PORT
     assert s.identity.business_names == ()
     assert "teb.com.tr" in s.mail.bank_senders
+    # NBP last: the price of gold, asked only while a gold account is held (ADR-0026).
+    assert s.fx.providers == ("document", "tcmb", "frankfurter", "ecb", "nbp")
 
 
 def test_every_section_is_read(tmp_path):

@@ -142,14 +142,21 @@ nedenleri arasında sayılmaz.
     girdiğinin belgelerde olmadığını ekler.
   - Değerlendirme'nin "Faiz ödemeyi bırakın" adımı, ek hesap borcunu yazan belge en yeni belgeden eskiyse borcu
     "şu an" diye değil, o günün tarihiyle söyler: borç sonradan ödenmiş olabilir.
-- **Kartlar:** ekstre borcundan kesimden sonra yapılan ödemeler düşülür.
+- **Kartlar:** ekstre borcundan kesimden sonra yapılan ödemeler düşülür. Ekstresi alacaklı kesilen ("Dönem
+  Alacağınız") ya da borcundan fazla ödenen kart, alacağı kadar kullanıcının parasını tutar: bu alacak bir hesap
+  bakiyesi gibi varlıktır (`now.Card.credit`); kalan borç sıfırdır. Kesimden sonraki harcamalar, borca eklendikleri
+  gibi, sonraki ekstreyle alacaktan düşer.
 - **Döviz** (V1, [mimari §15](../v1/architecture.md#15-döviz))
   - Kur sağlayıcısının en yeni kuruyla (TCMB; ulaşılamadığı günlerde ECB): varlık döviz alış, borç (eksi bakiye) döviz
     satış kuruyla. Banka da dövizinizi alış kuruyla alır, borcunuzu satış kuruyla kapatır. Kurun günü ve kaynağı
     yazılır.
   - Kur sağlayıcısının o para birimi için kuru yoksa belgelerdeki en yeni kurla, tarihi yazılarak (MVP kuralı).
   - Net varlık EUR ve USD'ye en yeni döviz satış kuruyla çevrilir: o parayla döviz almak satış kuruna mal olur.
-- **Altın:** gram ve ödenen TL ile gösterilir; belgeler altın fiyatı taşımaz.
+- **Altın** (1.2.0, [ADR-0026](../adr/0026-gold-price-nbp.md)): gram, ödenen TL ve NBP'nin (Polonya Merkez Bankası)
+  gram altın fiyatıyla TL değeri. Fiyat, NBP'nin zlotı fiyatı ve doların zlotı kurundan bulunan gramın dolar değeri ×
+  o günün dolar kurudur (TCMB'nin alış ve satış kuru, yoksa referans kur). Altın varlıktır, alış tarafıyla
+  değerlenir; fiyat piyasa fiyatıdır, banka altını alırken biraz daha az öder. Fiyat alınmadıysa altın gram ve
+  maliyetiyle görünür, hiçbir toplama girmez; belgeler altın fiyatı taşımaz.
 - **Hisseler:** en yeni yatırım ekstresinin piyasa değeriyle, tarihi yazılarak.
 - **Eski belge:** en yeni belgesi en yeni ekstreden 180 günden eski olan bir bakiye TL değeri olmadan gösterilir ve
   hiçbir toplama girmez. Örnek: yalnızca açılış cüzdanından bilinen bir vadeli hesap.
@@ -315,8 +322,8 @@ nedenleri arasında sayılmaz.
   - Kart borçları; kalan taksitler (n/m etiketinden kalan × tutar); KMH (eksi bakiye) gösterilir.
   - Krediler, e-dekontlardaki taksit bilgisinden gösterilir; kalan anapara bilinmiyorsa "bilinmiyor" yazar.
 - **Çoklu para birimi:** varlıklar aynı günün kurlarıyla EUR, USD ve gram altın cinsinden de gösterilir. EUR ve USD
-  karşılığı kur sağlayıcısının en yeni döviz satış kuruyla hesaplanır (yukarıda, Varlıklar ve borçlar); gram altın,
-  ücretsiz ve güvenilir bir fiyat kaynağı doğrulanana dek gram ve maliyetiyle kalır.
+  karşılığı kur sağlayıcısının en yeni döviz satış kuruyla hesaplanır (yukarıda, Varlıklar ve borçlar); gram altın
+  karşılığı NBP'nin en yeni altın fiyatının satış tarafıyla (fiyat alınmadıysa gösterilmez).
 - **Enflasyondan arındırma** (V1+, `inflation.real_trend`): kullanıcı EVDS anahtarı girdiyse harcama eğiliminin iki
   dönemi (değerlendirmenin tam ayları, eğilimin seçtiği gibi) en yeni TÜFE'li ayın fiyatlarına taşınır:
   reel = harcama × TÜFE(taban ay) ÷ TÜFE(ay).

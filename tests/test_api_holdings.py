@@ -289,21 +289,55 @@ def test_a_card_in_credit_is_an_asset_among_the_holdings(ws):
     assert (found["worth"]["assets"], found["worth"]["debts"]) == (tl(4001440), tl(0))
 
 
-def test_gold_shows_its_grams_and_what_was_paid_for_it_never_a_guessed_value(trading_ws):
+def test_gold_without_nbps_price_shows_its_grams_and_what_was_paid_never_a_guessed_value(trading_ws):
     found = get(client_for(trading_ws), "/api/holdings")
     gold = next(h for h in found["holdings"] if h["account"]["id"] == GOLD)
     assert (gold["group"], gold["amount"], gold["value"], gold["gain"]) == ("gold", tl(200, "GR"), None, None)
     assert gold["cost"] == tl(600000)  # bought for 6.000 TL from the TL account of the same bank
     assert "alışta ödenen 6.000,00 TL" in gold["note"]
     assert next(h for h in found["holdings"] if h["account"]["id"] == TEB)["value"] == tl(2324000)
-    # Gold has no TL value: it is in the spread by its grams, out of the net worth with the reason why.
+    # No price of gold was fetched (NBP, ADR-0026): gold is in the spread by its grams, out of the net worth with the
+    # reason why.
     spread = {s["currency"]: s for s in found["spread"]}
     assert (spread["GR"]["amount"], spread["GR"]["value"], spread["GR"]["share"]) == (tl(200, "GR"), None, None)
     assert spread["TRY"]["share"] == 1.0
     [left] = found["worth"]["left_out"]
-    assert left["account"]["id"] == GOLD and "altın fiyatı belgelerde yok" in left["reason"]
+    assert (left["account"]["id"], left["reason"]) == (GOLD, "2,00 gr; altın fiyatı henüz alınmadı")
     euro, dollar, grams = found["worth"]["currencies"]
     # 23.240 TL at the newest rates the documents print.
     assert (euro["amount"], euro["rate"], euro["rate_day"]) == (tl(62811, "EUR"), "37.00", "2026-10-20")
     assert (dollar["amount"], dollar["rate"]) == (tl(68152, "USD"), "34.10")
-    assert (grams["amount"], grams["note"]) == (None, "gram altının TL fiyatı belgelerde yok")
+    assert (grams["amount"], grams["note"]) == (None, "altın fiyatı henüz alınmadı")
+
+
+def test_gold_is_valued_at_nbps_price_of_a_gram_beside_what_was_paid_for_it(trading_ws):
+    day = date(2026, 11, 2)
+    with trading_ws.db() as db:
+        price = Quote(day, "GR", Decimal("6250.00"), Decimal("6261.25"), RateSource.NBP)
+        fx_rates.put(db, day, RateSource.NBP, [price])
+    found = get(client_for(trading_ws), "/api/holdings")
+    gold = next(h for h in found["holdings"] if h["account"]["id"] == GOLD)
+    # 2 grams at the buying side of NBP's price, against the 6.000 TL paid for them.
+    assert (gold["value"], gold["cost"], gold["gain"]) == (tl(1250000), tl(600000), tl(650000))
+    assert (gold["rate"], gold["rate_day"], gold["rate_source"]) == ("6250.00", "2026-11-02", "nbp")
+    assert "gram fiyatı 6.250,00 TL (NBP 02.11.2026 altın fiyatı)" in gold["note"]
+    worth = found["worth"]
+    assert worth["left_out"] == [] and worth["total"] == tl(2324000 + 1250000)
+    *_, grams = worth["currencies"]
+    # The net worth in grams: what it would buy at the selling side.
+    assert (grams["amount"], grams["rate_source"], grams["note"]) == (
+        tl(571, "GR"),  # 35.740 TL / 6.261,25: 5,71 grams
+        "nbp",
+        "NBP 02.11.2026 altın fiyatıyla",
+    )
+    assert "NBP'nin (Polonya Merkez Bankası) gram altın fiyatıyla" in found["note"]
+    rates = get(client_for(trading_ws), "/api/fx")
+    assert "GR" not in rates["missing"]
+    listed = {c["currency"]: c for c in rates["currencies"]}
+    assert (listed["GR"]["newest"]["rate"], listed["GR"]["newest"]["source"]) == ("6250.00", "nbp")
+    page = get(client_for(trading_ws), f"/api/accounts/{GOLD}")
+    assert page["holding"]["note"].startswith("TL değeri NBP'nin gram altın fiyatıyla")
+    # Şu an tells the same value, and the forecast's money in hand counts it (now.cover).
+    balance = next(b for b in get(client_for(trading_ws), "/api/feed/now")["balances"] if b["account"]["id"] == GOLD)
+    assert (balance["value"], balance["rate_source"]) == (tl(1250000), "nbp")
+    assert balance["note"].endswith("gram fiyatı 6.250,00 TL (NBP 02.11.2026 altın fiyatı)")

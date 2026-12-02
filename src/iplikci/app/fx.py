@@ -13,6 +13,9 @@ the settings name no TCMB.
   itself stays unrecorded until its bulletin comes: before 15:30, today.xml holds the day before's.
 - When TCMB cannot be reached, the reference rates fill the days it left, once a run, kept under their own source;
   TCMB is asked again for its own days on a later run.
+- The price of gold comes from NBP (ADR-0026), and only while the data holds a gold account: its history from the
+  gold account's oldest day, then the days since its newest price, each in TL at the day's dollar rate of the rate
+  book (fx.nbp). A day the book has no dollar rate for yet is left for a later run.
 
 A provider's failure is recorded and logged at WARNING, shown on the System screen, never raised to one: everything
 else works without the network, with the documents' own rates.
@@ -22,13 +25,14 @@ import logging
 import time
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from datetime import time as clock
 from typing import Any
 
 from ..domain.codes import RateSource
-from ..fx import ecb, frankfurter, tcmb
-from ..fx.book import PREFERENCE, Quote
+from ..domain.models import GOLD
+from ..fx import ecb, frankfurter, nbp, tcmb
+from ..fx.book import PREFERENCE, Quote, RateBook
 from ..fx.provider import ProviderError, Span, weekdays
 from ..settings import config
 from ..storage import feed_state, fx_rates, jobs
@@ -45,6 +49,8 @@ __all__ = [
     "SourceDays",
     "describe",
     "fetch",
+    "gold",
+    "gold_start",
     "providers",
     "providers_of",
     "request",
@@ -129,7 +135,8 @@ class SourceDays:
 class RatesStatus:
     """Where the rates stand, for the System screen and `iplikci kurlar durum`."""
 
-    providers: tuple[RateSource, ...]  # the providers the settings let the program ask, in that order; () none
+    # The providers the settings let the program ask, in that order, NBP while the data holds gold; () none.
+    providers: tuple[RateSource, ...]
     sources: tuple[SourceDays, ...]  # those whose rates are kept, TCMB first
     days: int  # days with any provider's rates
     start: date | None  # the history's first day: the oldest the data covers; None without documents
@@ -151,6 +158,24 @@ def providers(settings: config.Settings) -> tuple[RateSource, ...]:
 def providers_of(ws: Workspace) -> tuple[RateSource, ...]:
     """providers() of ws's settings as the file says now."""
     return providers(config.load(ws.layout.settings))
+
+
+def gold(settings: config.Settings) -> bool:
+    """Whether the settings let the program ask NBP for the price of gold (ADR-0026)."""
+    return "nbp" in settings.fx.providers
+
+
+def gold_start(db: Database) -> date | None:
+    """The oldest day a gold account's data covers, no further back than NBP's first price; None without gold: NBP
+    is asked only for those who hold it."""
+    value = db.scalar(
+        "SELECT min(day) FROM ("
+        "SELECT min(nullif(start, '')) AS day FROM statements WHERE currency = ? "
+        "UNION ALL SELECT min(cut_date) FROM statements WHERE currency = ? "
+        "UNION ALL SELECT min(date) FROM transactions WHERE currency = ?)",
+        (GOLD, GOLD, GOLD),
+    )
+    return max(date.fromisoformat(str(value)), nbp.EARLIEST) if value else None
 
 
 def first_day(db: Database) -> date | None:
@@ -234,9 +259,12 @@ def fetch(
                 _from_reference(run, reference, left)  # once a run, for what TCMB left
         elif reference is not None:
             _from_reference(run, reference, _reference_days(db, reference, start, day))
+        since = gold_start(db) if gold(settings) else None
+        if since is not None:
+            _from_nbp(run, since if history else None)  # after the currencies: a gram is priced at their dollar
         if run.asked:
             feed_state.save(db, STATE, {"at": now(), "error": "; ".join(run.errors), "asked": run.asked})
-        found = _missing(db, asked[0], history_start(db), day) if asked else 0
+        found = _missing_all(db, settings, day)
     return Fetched(run.asked, run.stored, found, "; ".join(run.errors), run.more and not run.errors)
 
 
@@ -354,6 +382,61 @@ def _reference_spans(run: _Run, source: RateSource, start: date, end: date) -> I
             yield found
 
 
+def _from_nbp(run: _Run, start: date | None) -> None:
+    """NBP's price of gold for the days it was not asked for: from start with the history, else from the day after
+    its newest price (the last week when it gave none yet) to today. Each day's price is in TL at the rate book's
+    dollar of that day; a day the book has no dollar rate for yet is left for a later run, as is a day after the
+    newest price NBP published (today's, before it publishes)."""
+    asked = fx_rates.asked(run.db, RateSource.NBP)
+    if start is None:
+        newest = max((d for d, a in asked.items() if a.published), default=None)
+        start = newest + _DAY if newest is not None else run.today - _RECENT
+    # NBP answers a span that ends after its own today, Warsaw's, with 400 ("Błędny zakres dat"): from midnight in
+    # Istanbul Warsaw still has the day before. Warsaw is never behind UTC, so no day after UTC's is asked.
+    until = min(run.today, utc_today())
+    due = [d for d in weekdays(max(start, nbp.EARLIEST), until) if d not in asked]
+    if not due:
+        return
+    book = RateBook(q for q in fx_rates.every(run.db) if q.currency == nbp.DOLLAR)
+    try:
+        for first, last in nbp.spans(due[0], due[-1]):
+            if not any(first <= d <= last for d in due):
+                continue
+            if run.spent():
+                run.more = True
+                return
+            run.request()
+            prices = nbp.gold(first, last, run.settings)
+            if not prices:
+                continue
+            run.request()
+            found = nbp.grams(first, last, prices, nbp.dollar(first, last, run.settings))
+            if found is None:
+                continue
+            for day in (d for d in due if found.first <= d <= found.last):
+                dollars = found.dollars.get(day)
+                if dollars is None:
+                    run.keep(day, RateSource.NBP, ())  # no price that day: a Polish holiday
+                elif (usd := book.on(nbp.DOLLAR, day)) is not None:
+                    run.keep(day, RateSource.NBP, (nbp.quote(day, dollars, usd),))
+    except ProviderError as exc:
+        run.failed(RateSource.NBP, exc)
+
+
+def utc_today() -> date:
+    """Today in UTC: the newest day NBP may be asked for (_from_nbp)."""
+    return datetime.now(UTC).date()
+
+
+def _missing_all(db: Database, settings: config.Settings, today: date) -> int:
+    """The business days of the history not asked for yet: the first currency provider's, and NBP's of the gold."""
+    asked = providers(settings)
+    found = _missing(db, asked[0], history_start(db), today) if asked else 0
+    if gold(settings):
+        found += _missing(db, RateSource.NBP, gold_start(db), today)
+    return found
+
+
 def _missing(db: Database, source: RateSource, start: date | None, today: date) -> int:
     """The business days from start to yesterday the provider was not asked for yet."""
     if start is None or start >= today:
@@ -380,9 +463,9 @@ def request(ws: Workspace, history: bool = False) -> None:
 def request_missing(ws: Workspace, today: date | None = None) -> bool:
     """At the service's start: queue the history's fetch when its first provider was not asked for a day of it yet;
     whether it was queued."""
-    asked = providers(config.load(ws.layout.settings))
+    settings = config.load(ws.layout.settings)
     with ws.db() as db:
-        if not asked or not _missing(db, asked[0], history_start(db), today or date.today()):
+        if not _missing_all(db, settings, today or date.today()):
             return False
         return jobs.add(db, FETCH_JOB, {"history": True}) is not None
 
@@ -393,6 +476,7 @@ _NEWEST = {
     RateSource.TCMB: "TCMB'nin son bülteni",
     RateSource.ECB: "ECB'nin son kuru",
     RateSource.FRANKFURTER: "Frankfurter'in son kuru",
+    RateSource.NBP: "NBP'nin son altın fiyatı",
 }
 
 
@@ -402,7 +486,8 @@ def status(ws: Workspace, today: date | None = None) -> RatesStatus:
 
 
 def status_of(db: Database, settings: config.Settings, today: date) -> RatesStatus:
-    asked = providers(settings)
+    # NBP is asked only while the data holds gold: listed only then.
+    asked = providers(settings) + ((RateSource.NBP,) if gold(settings) and gold_start(db) is not None else ())
     kept = {
         RateSource(r["source"]): SourceDays(RateSource(r["source"]), date.fromisoformat(r["newest"]), int(r["days"]))
         for r in db.rows("SELECT source, max(day) AS newest, count(DISTINCT day) AS days FROM fx_rates GROUP BY 1")
@@ -410,7 +495,7 @@ def status_of(db: Database, settings: config.Settings, today: date) -> RatesStat
     sources = tuple(kept[s] for s in PREFERENCE if s in kept)
     days = int(db.scalar("SELECT count(DISTINCT day) FROM fx_rates") or 0)
     start = history_start(db)
-    missing = _missing(db, asked[0], start, today) if asked else 0
+    missing = _missing_all(db, settings, today)
     state: dict[str, Any] = feed_state.load(db, STATE) or {}
     found = RatesStatus(asked, sources, days, start, missing, str(state.get("at", "")), str(state.get("error", "")), "")
     return replace(found, summary=describe(found))

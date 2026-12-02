@@ -93,8 +93,9 @@ class Notify:
 @dataclass(frozen=True, slots=True)
 class Fx:
     # TCMB first; when it cannot be reached, ECB's reference rates, through Frankfurter before ECB's own server, whose
-    # certificate chain the bundle Python verifies with does not complete (ADR-0009's note).
-    providers: tuple[str, ...] = ("document", "tcmb", "frankfurter", "ecb")
+    # certificate chain the bundle Python verifies with does not complete (ADR-0009's note). NBP gives the price of a
+    # gram of gold, asked only while a gold account is held (ADR-0026).
+    providers: tuple[str, ...] = ("document", "tcmb", "frankfurter", "ecb", "nbp")
     # TÜFE from EVDS with the user's key (F12's V1+ part): set when the key is kept, so a data folder without one
     # never reads the keychain for it — a throwaway service, the tests' and the demo's, among them.
     evds: bool = False
@@ -284,7 +285,7 @@ def _chat(where: str, value: Any) -> int:
 
 
 def _providers(where: str, value: Any) -> tuple[str, ...]:
-    known = ("document", "tcmb", "ecb", "frankfurter")
+    known = ("document", "tcmb", "ecb", "frankfurter", "nbp")
     if not isinstance(value, list) or not value or not all(p in known for p in value):  # pyright: ignore[reportUnknownVariableType] - TOML value checked here
         raise SettingsError(f"{where} şunlardan oluşan bir liste olmalı: {', '.join(known)}")
     return tuple(str(p) for p in value)  # pyright: ignore[reportUnknownArgumentType, reportUnknownVariableType] - checked above

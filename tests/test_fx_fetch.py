@@ -18,7 +18,7 @@ from iplikci.cli import service as service_cli
 from iplikci.domain.codes import RateSource
 from iplikci.fakes import Move, teb
 from iplikci.fakes import fx as fake
-from iplikci.fx import ecb, frankfurter, tcmb
+from iplikci.fx import ecb, frankfurter, nbp, tcmb
 from iplikci.fx.book import RateBook
 from iplikci.fx.provider import weekdays
 from iplikci.service import client, instance
@@ -398,3 +398,105 @@ def test_the_service_status_has_a_line_for_the_rates_unless_the_service_is_older
     lines = service_cli._system_lines({"rates": {"summary": "TCMB'nin son bülteni 02.11.2026"}}, ws)
     assert "Kurlar: TCMB'nin son bülteni 02.11.2026" in lines
     assert not [line for line in service_cli._system_lines({}, ws) if line.startswith("Kurlar")]
+
+
+# --- the price of gold (ADR-0026) ------------------------------------------------------------------------
+
+GOLD_ACCOUNT = "987654321"
+
+
+@pytest.fixture
+def holding_gold(covered) -> Workspace:
+    """covered with a TEB gold account of the same days, which bought 2 grams on the Friday."""
+    rows = teb.running_rows([Move(FRIDAY, "ALTIN ALIŞ", Decimal(2))])
+    add(
+        covered,
+        "altin.xls",
+        teb.account_export(rows, number=GOLD_ACCOUNT, period="29/10/2026 - 02/11/2026", kind="Altın GR"),
+    )
+    return covered
+
+
+def nbp_publish(providers, first: date, last: date, prices: dict[date, str], dollar: str = "4.0000") -> None:
+    """NBP's answers for first..last as a run asks for them (from a week before): the gold prices given, and the
+    dollar's rate on the same days."""
+    providers.answers[(egress.NBP, nbp.gold_path(first - nbp.LEAD, last))] = (200, fake.nbp_gold_json(prices))
+    rates = {day: dollar for day in prices}
+    providers.answers[(egress.NBP, nbp.dollar_path(first - nbp.LEAD, last))] = (200, fake.nbp_dollar_json(rates))
+
+
+def test_gold_is_priced_from_nbp_at_the_dollars_tl_rate_of_its_day(holding_gold, providers, pauses):
+    publish(providers, FRIDAY, MONDAY, today=TUESDAY)
+    # Republic Day is a Polish business day; Tuesday's gold price is not out yet when the run asks.
+    nbp_publish(providers, REPUBLIC_DAY, TUESDAY, {REPUBLIC_DAY: "498.00", FRIDAY: "500.00", MONDAY: "505.00"})
+    done = fx.fetch(holding_gold, history=True, today=TUESDAY)
+    assert done.error == "" and providers.paths(egress.NBP) == [
+        "/api/cenyzlota/2026-10-22/2026-11-03?format=json",
+        "/api/exchangerates/rates/a/usd/2026-10-22/2026-11-03?format=json",
+    ]
+    # Republic Day waits: TCMB published no bulletin that day nor in the week before it, so its dollar is not known.
+    assert asked_days(holding_gold, RateSource.NBP) == {FRIDAY: True, MONDAY: True}
+    gram = book(holding_gold).on("GR", MONDAY)
+    usd = book(holding_gold).on("USD", MONDAY)
+    assert gram is not None and usd is not None and gram.source is RateSource.NBP
+    # 505 złoty a gram over 4 złoty a dollar: 126,25 dollars, at TCMB's buying and selling rates of the day.
+    assert (gram.buying, gram.selling) == (
+        (Decimal("126.25") * usd.buying).quantize(Decimal("0.01")),
+        (Decimal("126.25") * usd.selling).quantize(Decimal("0.01")),
+    )
+    status = fx.status(holding_gold, TUESDAY)
+    assert status.providers == (RateSource.TCMB, RateSource.FRANKFURTER, RateSource.NBP)
+    assert fx.SourceDays(RateSource.NBP, MONDAY, 2) in status.sources
+    assert "NBP'nin son altın fiyatı 02.11.2026" in status.summary
+
+
+def test_the_days_run_asks_nbp_for_the_days_since_its_newest_price(holding_gold, providers, pauses):
+    publish(providers, FRIDAY, MONDAY, today=TUESDAY)
+    nbp_publish(providers, REPUBLIC_DAY, TUESDAY, {FRIDAY: "500.00", MONDAY: "505.00"})
+    fx.fetch(holding_gold, history=True, today=TUESDAY)
+    wednesday = date(2026, 11, 4)
+    publish(providers, today=wednesday)
+    nbp_publish(providers, TUESDAY, wednesday, {MONDAY: "505.00", TUESDAY: "507.00", wednesday: "506.00"})
+    providers.asked.clear()
+    fx.fetch(holding_gold, today=wednesday)
+    assert providers.paths(egress.NBP)[0] == "/api/cenyzlota/2026-10-27/2026-11-04?format=json"
+    assert asked_days(holding_gold, RateSource.NBP)[wednesday] is True
+
+
+def test_nbp_is_asked_only_by_those_who_hold_gold_and_never_when_the_settings_leave_it_out(
+    covered, holding_gold, providers, pauses
+):
+    publish(providers, FRIDAY, MONDAY, today=TUESDAY)
+    providers_are(holding_gold, "document", "tcmb", "frankfurter", "ecb")
+    fx.fetch(holding_gold, history=True, today=TUESDAY)
+    assert providers.paths(egress.NBP) == []
+    assert RateSource.NBP not in fx.status(holding_gold, TUESDAY).providers
+
+
+def test_no_gold_account_asks_nbp_nothing(covered, providers, pauses):
+    publish(providers, FRIDAY, MONDAY, today=TUESDAY)
+    fx.fetch(covered, history=True, today=TUESDAY)
+    assert providers.paths(egress.NBP) == [] and RateSource.NBP not in fx.status(covered, TUESDAY).providers
+
+
+def test_when_nbp_cannot_be_reached_the_currencies_still_come_and_the_error_is_kept(holding_gold, providers, pauses):
+    publish(providers, FRIDAY, MONDAY, today=TUESDAY)
+    providers.down.add(egress.NBP)
+    done = fx.fetch(holding_gold, history=True, today=TUESDAY)
+    assert "NBP" in done.error and "ulaşılamadı" in done.error
+    assert asked_days(holding_gold) == {REPUBLIC_DAY: False, FRIDAY: True, MONDAY: True, TUESDAY: True}
+    assert asked_days(holding_gold, RateSource.NBP) == {}
+    assert done.missing == 3  # the gold's three weekdays to Monday, asked again on a later run
+
+
+def test_after_midnight_in_istanbul_nbp_is_not_asked_for_a_day_warsaw_has_not_reached(
+    holding_gold, providers, pauses, monkeypatch
+):
+    # 00:30 on Tuesday in Istanbul is Monday evening in UTC and in Warsaw: NBP would answer a span ending on Tuesday
+    # with 400, so the run asks up to Monday and leaves Tuesday for a later run.
+    monkeypatch.setattr(fx, "utc_today", lambda: MONDAY)
+    publish(providers, FRIDAY, MONDAY, today=TUESDAY)
+    nbp_publish(providers, REPUBLIC_DAY, MONDAY, {FRIDAY: "500.00", MONDAY: "505.00"})
+    done = fx.fetch(holding_gold, history=True, today=TUESDAY)
+    assert done.error == "" and providers.paths(egress.NBP)[0] == "/api/cenyzlota/2026-10-22/2026-11-02?format=json"
+    assert asked_days(holding_gold, RateSource.NBP) == {FRIDAY: True, MONDAY: True}

@@ -1893,10 +1893,10 @@ export interface RateDaysOut {
 
 /**
  * Where a TL rate comes from (F12, architecture §15). A row's own rate always comes first; then TCMB's bulletin of the
- * day; ECB's reference rate, or Frankfurter's copy of it, when TCMB could not be reached. Without the network the
- * documents' own rates are used.
+ * day; ECB's reference rate, or Frankfurter's copy of it, when TCMB could not be reached. Gold's price per gram is
+ * NBP's (ADR-0026). Without the network the documents' own rates are used.
  */
-export type RateSource = "document" | "tcmb" | "ecb" | "frankfurter";
+export type RateSource = "document" | "tcmb" | "ecb" | "frankfurter" | "nbp";
 
 export interface RatesFetchIn {
   history?: boolean;

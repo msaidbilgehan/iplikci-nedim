@@ -121,9 +121,9 @@ gösterir ve onayınızı bekler. Claude bağlantısı ekranı nasıl bağlanaca
 - Belgeleriniz ve verileriniz bilgisayarınızdan çıkmaz; her gece yedeği alınır. Hiçbir belge kalıcı olarak silinmez.
   İsterseniz bir kopyası kendi Google Drive'ınıza gider (aşağıda).
 - Banka şifrenizi ya da Gmail şifrenizi hiç istemez.
-- İnternete yalnızca banka e-postalarını okumak (yalnızca okur), döviz kurlarını TCMB'den almak, isterseniz
-  Telegram'a bildirim göndermek ve yeni sürüm olup olmadığına bakmak için çıkar. Kullanımınızla ilgili hiçbir bilgi
-  toplamaz.
+- İnternete yalnızca banka e-postalarını okumak (yalnızca okur), döviz kurlarını TCMB'den almak, altın hesabınız
+  varsa gram altının fiyatını Polonya Merkez Bankası'ndan (NBP) almak, isterseniz Telegram'a bildirim göndermek ve yeni
+  sürüm olup olmadığına bakmak için çıkar. Kullanımınızla ilgili hiçbir bilgi toplamaz.
 - Yalnızca kişisel paranızla ilgilenir: şirket kartları, ticari hesaplar ve bordro okunmaz.
 
 ## Google Drive'da yedek, birden çok bilgisayar (isteğe bağlı)

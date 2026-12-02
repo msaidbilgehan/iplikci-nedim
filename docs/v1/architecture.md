@@ -191,7 +191,7 @@ Python paketi `iplikci`, `src/iplikci/` altındadır:
 | `categorize` | Kural katmanları, eşleştirme, gereklilik, kural dosyasını doğrulayarak düzenleme. |
 | `insights` | Bulgular, düzenli ve dönemsel ödemeler, alışkanlıklar, tahmin, varlıklar, nakit akışı öngörüsü. |
 | `month_end` | Ay kapanışı. |
-| `fx` | Kur sağlayıcıları, kur seçimi, enflasyon serileri. |
+| `fx` | Kur sağlayıcıları, kur seçimi, enflasyon serileri, gram altının fiyatı (`nbp`, ADR-0026). |
 | `feed` | Olay kaydı, anlık görüntü farkı, SSE yayını. |
 | `notify` | Bildirim kural motoru, kanallar, teslim kaydı. |
 | `jobs` | İş kuyruğu, zamanlayıcı, işçiler. |
@@ -582,7 +582,8 @@ Ayrıntılar [ADR-0010](../adr/0010-notification-channels.md)'un uygulama notund
 | Belgedeki kur | o işlemin kendisi | bankanın uyguladığı gerçek kur; her zaman önce gelir |
 | TCMB günlük kurları | belgede kur yoksa; varlık değerleme; makas karşılaştırması | resmî, ücretsiz, anahtarsız; iş günleri öğleden sonra yayımlanır |
 | ECB ya da Frankfurter | TCMB'ye ulaşılamazsa | EUR bazlı, TRY dahil |
-| TCMB EVDS (isteğe bağlı) | TÜFE (enflasyondan arındırma), altın | ücretsiz kayıt ve API anahtarı gerekir |
+| TCMB EVDS (isteğe bağlı) | TÜFE (enflasyondan arındırma) | ücretsiz kayıt ve API anahtarı gerekir |
+| NBP (Polonya Merkez Bankası) | gram altının fiyatı (1.2.0, ADR-0026) | resmî, ücretsiz, anahtarsız; yalnızca altın hesabı varken sorulur |
 
 - Kurlar `fx_rates`'te tarihçeli saklanır. Hafta sonu ve tatil için önceki iş gününün kuru kullanılır.
 - Kurulumda verinin kapsadığı tarihler için geçmiş kurlar bir kez çekilir; sonra her iş günü 16:30'dan sonra çekilir.
@@ -591,7 +592,7 @@ Ayrıntılar [ADR-0010](../adr/0010-notification-channels.md)'un uygulama notund
   - Kur makası, işlemin yönüne uygun TCMB kuruyla karşılaştırılır. Örneğin kullanıcı EUR bozduruyorsa banka kuru,
     TCMB döviz alış kuruyla karşılaştırılır.
 - Ağ yoksa belgedeki kurlar kullanılır; ekranda kurun tarihi yazar.
-- Altın fiyatı için ücretsiz ve güvenilir bir kaynak doğrulanana dek altın, gram ve maliyetiyle gösterilir.
+- Altın, NBP'nin gram fiyatıyla değerlenir (aşağıda, 1.2.0); fiyat alınmadıysa gram ve maliyetiyle gösterilir.
 
 **Aşama 8'de uygulanan (2026-11-03)**
 
@@ -622,6 +623,21 @@ Ayrıntılar [ADR-0010](../adr/0010-notification-channels.md)'un uygulama notund
     TÜFE'yi taşımaz; anahtar onu yeniden getirir.
   - En yeni ay, ayın endeksinin sonraki ayın 3'ünde çıktığı takvime göre gelmiş olması gerekenden eskiyse durum
     `behind` der (`prices.behind`): seri durmuş olabilir, Ayarlar bunu söyler.
+
+**Altının fiyatı (1.2.0, 2026-12-03, K34, [ADR-0026](../adr/0026-gold-price-nbp.md))**
+
+- `fx.nbp`, `api.nbp.pl`'den 1000/1000 ayar 1 g altının zlotı fiyatını (`/api/cenyzlota/…`) ve aynı günlerin dolar
+  kurunu (A tablosu, `/api/exchangerates/rates/a/usd/…`) alır. İstek en çok 93 gün kapsar ve bir hafta önceden başlar;
+  fiyatsız aralık 404'tür; bitişi Varşova'nın bugününden sonra olan istek 400 alır, bu yüzden UTC'nin bugününden sonraki
+  gün istenmez.
+- Gramın TL fiyatı = zlotı fiyatı ÷ doların zlotı kuru × defterdeki o günün dolar kuru (alış ve satış), kuruşa
+  yuvarlanır; `fx_rates`'e `GR` birimi ve `nbp` kaynağıyla yazılır. Defterde dolar kuru olmayan gün sonraki çekime
+  kalır; Polonya tatili fiyatsız gün olarak işaretlenir.
+- Yalnızca verilerde bir altın hesabı varken sorulur (`app.fx.gold_start`): geçmiş altın hesabının en eski gününden,
+  sonra her gün `fx.rates` işiyle. `[fx] providers` listesinde `nbp` yoksa sorulmaz; Sistem ekranının kur kartı NBP'yi
+  yalnızca altın varken sayar.
+- Değerleme `insights.balance_rate`'ten geçer: altın bir para birimi gibi alış tarafıyla değerlenir; net varlığın gram
+  karşılığı satış tarafıyla. Kur makası altını kapsamaz.
 
 ## 16. API
 
@@ -916,7 +932,7 @@ telegram_chat = 0                   # eşleştirmenin yazdığı sohbet; 0: eşl
 telegram_documents = true           # eşleşen sohbetin bota gönderdiği belgeler arşive alınır (ADR-0021)
 
 [fx]
-providers = ["document", "tcmb", "frankfurter", "ecb"]
+providers = ["document", "tcmb", "frankfurter", "ecb", "nbp"]  # nbp: gram altının fiyatı (ADR-0026)
 evds = false                        # EVDS anahtarı Ayarlar'da girilince true; anahtarın kendisi anahtar zincirinde
 
 [privacy]

@@ -169,7 +169,7 @@ def test_the_net_worth_adds_up_what_stands_now_and_names_what_has_no_value(demo_
         "TCMB 13.11.2026 döviz satış kuruyla",
     )
     assert (dollar["amount"], dollar["rate_source"]) == ({"minor": 344932, "currency": "USD"}, "tcmb")
-    assert (gold["currency"], gold["amount"], gold["note"]) == ("GR", None, "gram altının TL fiyatı belgelerde yok")
+    assert (gold["currency"], gold["amount"], gold["note"]) == ("GR", None, "altın fiyatı henüz alınmadı")
     assert worth["say"] == "Net varlığınız 173.419,62 TL; 1 hesabın TL değeri bilinmediği için toplama girmedi."
     assert worth["link"] == link("accounts")
 

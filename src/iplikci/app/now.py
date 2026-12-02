@@ -18,7 +18,7 @@ from .. import month_end
 from ..analysis import Dataset, DatedRate, start_of, statement_periods
 from ..domain.codes import CARD_TYPES, DEFAULT_EXPENSE_KINDS, AccountType, Certainty, RateSource
 from ..domain.labels import format_amount, format_rate
-from ..domain.models import TRY, Statement, Transaction
+from ..domain.models import GOLD, TRY, Statement, Transaction
 from ..domain.money import round_half_up
 from ..forecast import STALE_DAYS, Forecast
 from ..fx.book import to_tl
@@ -58,7 +58,8 @@ __all__ = [
 ]
 
 UPCOMING_DAYS = 14  # the days "Yaklaşanlar" looks at, today the first (F05)
-GOLD = "GR"  # gold accounts count grams (parsers.accounts)
+# Why a gold account has no TL value: NBP's price was not fetched yet, or the settings name no NBP (ADR-0026).
+NO_GOLD_PRICE = "altın fiyatı henüz alınmadı"
 ZERO = Decimal(0)
 # The order the balances are listed in: cash first, what moves with a rate or a market after.
 _ORDER = (
@@ -220,9 +221,11 @@ def newest_rate(ds: Dataset, currency: str) -> tuple[date, Decimal] | None:
 
 def rate_text(r: DatedRate, debt: bool = False) -> str:
     """A balance's rate and where it comes from, as the notes write it: "37,00 (20.10.2026 belgesinden)", "36,4521
-    (TCMB 03.11.2026 döviz alış kuru)"."""
+    (TCMB 03.11.2026 döviz alış kuru)", a gram of gold's "6.000,00 TL (NBP 02.12.2026 altın fiyatı)"."""
     if r.source is RateSource.DOCUMENT:
         return f"{format_amount(r.rate)} ({_day(r.day)} belgesinden)"
+    if r.source is RateSource.NBP:
+        return f"{_amount(r.rate, TRY)} ({provider_rate_said(r, debt)})"
     return f"{format_rate(r.rate)} ({provider_rate_said(r, debt)})"
 
 
@@ -264,7 +267,7 @@ def _balance(ds: Dataset, account: str, newest: date | None) -> Balance | Unknow
     if newest is not None and (newest - start.on).days > STALE_DAYS:
         return Unknown(account, f"son bakiye {_day(start.on)} tarihli; bugünkü bakiyesi belgelerde yok")
     currency = found.currency
-    rate = balance_rate(ds, currency, start.balance) if currency not in (TRY, GOLD) else None
+    rate = balance_rate(ds, currency, start.balance) if currency != TRY else None
     value = start.balance if currency == TRY else to_tl(start.balance, rate.rate) if rate else None
     where = "banka bildiriminde" if start.notice else "dökümünde"
     note = f"{_day(start.on)} {where} {_amount(start.stated, currency)}"
@@ -286,7 +289,7 @@ def _balance(ds: Dataset, account: str, newest: date | None) -> Balance | Unknow
     else:
         note += gone
     if currency == GOLD:
-        note += "; güncel altın fiyatı belgelerde yok"
+        note += f"; gram fiyatı {rate_text(rate)}" if rate else f"; {NO_GOLD_PRICE}"
     elif currency != TRY:
         note += f"; kur {rate_text(rate, start.balance < 0)}" if rate else "; kur bulunamadı"
     if sent := sent_after_note(ds, account, start.through):

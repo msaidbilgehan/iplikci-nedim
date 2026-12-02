@@ -54,7 +54,7 @@ from .domain.codes import (
     TransactionKind,
 )
 from .domain.labels import MONTHS, RATE_SOURCE, SAVING_PART, format_amount, format_rate
-from .domain.models import TRY, Account, DeclaredIncome, Transaction
+from .domain.models import GOLD, TRY, Account, DeclaredIncome, Transaction
 from .domain.money import CENT, round_half_up, to_decimal
 from .domain.text import fold
 
@@ -1086,7 +1086,8 @@ def salary_timing(income: list[Series], window: list[str]) -> tuple[list[str], l
 
 # --- balances -------------------------------------------------------------------------------
 
-SAVINGS = ("nakit", "vadeli", "doviz", "yatirim")  # holdings valued in TL that count as savings; gold counts at cost
+# Holdings valued in TL that count as savings; gold counts at its price where one is known, else at what it cost.
+SAVINGS = ("nakit", "vadeli", "doviz", "yatirim")
 
 
 @dataclass
@@ -1098,7 +1099,7 @@ class Holding:
     value: Decimal | None  # in TL; None when no rate is known
     as_of: date
     note: str = ""
-    cost: Decimal = ZERO  # TL paid for gold; its market price is not in the documents
+    cost: Decimal = ZERO  # TL paid for gold, from the documents; its price today is NBP's (value)
     # In TL: money that came in which no document tells yet (analysis.untold_in); the balance is zero for it.
     untold: Decimal = ZERO
 
@@ -1120,9 +1121,17 @@ def balance_rate(ds: Dataset, currency: str, amount: Decimal) -> DatedRate | Non
 
 def provider_rate_said(r: DatedRate, selling: bool = False) -> str:
     """A provider's rate as the notes name it: "TCMB 03.11.2026 döviz alış kuru"; ECB's and Frankfurter's one rate
-    a day stands for both sides: "ECB 03.11.2026 referans kuru"."""
+    a day stands for both sides: "ECB 03.11.2026 referans kuru"; NBP's is a gram of gold's price: "NBP 02.12.2026
+    altın fiyatı"."""
+    if r.source is RateSource.NBP:
+        return f"{RATE_SOURCE[r.source]} {_day(r.day)} altın fiyatı"
     side = ("döviz satış" if selling else "döviz alış") if r.source is RateSource.TCMB else "referans"
     return f"{RATE_SOURCE[r.source]} {_day(r.day)} {side} kuru"
+
+
+def _rate_origin(r: DatedRate) -> str:
+    """Where a rate comes from, as a note names it: "02.12.2026 belgesinden", "NBP 02.12.2026 altın fiyatı"."""
+    return f"{_day(r.day)} belgesinden" if r.source is RateSource.DOCUMENT else provider_rate_said(r)
 
 
 def _rate_note(r: DatedRate, debt: bool) -> str:
@@ -1312,10 +1321,16 @@ def holdings(ds: Dataset) -> list[Holding]:
                 ),
                 ZERO,
             )
-            note = (
-                f"alışta ödenen {tl(paid)}; güncel fiyat belgelerde yok" if paid >= 1 else "güncel fiyat belgelerde yok"
+            # At NBP's price of a gram (ADR-0026), else the newest a document prints; without either, at cost.
+            rate = balance_rate(ds, GOLD, s.total)
+            priced = (
+                f"gram fiyatı {format_amount(rate.rate)} TL ({_rate_origin(rate)})"
+                if rate
+                else "altın fiyatı henüz alınmadı"
             )
-            h = Holding(a.label, "altin", "gr", s.total, None, s.cut_date, note, max(ZERO, paid))
+            note = f"alışta ödenen {tl(paid)}; {priced}" if paid >= 1 else priced
+            value = round_half_up(s.total * rate.rate) if rate else None
+            h = Holding(a.label, "altin", "gr", s.total, value, s.cut_date, note, max(ZERO, paid))
         elif a.currency != TRY:
             start = start_of(ds, account)
             if start is not None and start.notice:
@@ -1506,7 +1521,8 @@ def interpret(ds: Dataset) -> Insights:
     held = holdings(ds)
     ins = Insights(tl_, series, income, habits(ds, tl_, series), trend(ds, tl_, in_series), flow(ds, tl_), held)
     ins.periodic = periodic_payments(ds, tl_, series)
-    savings = sum((h.value or ZERO for h in held if h.kind in SAVINGS), ZERO) + sum((h.cost for h in held), ZERO)
+    savings = sum((h.value or ZERO for h in held if h.kind in SAVINGS), ZERO)
+    savings += sum((h.value if h.value is not None else h.cost for h in held if h.kind == "altin"), ZERO)
     # Money in no document tells yet came from where the documents still count it, most likely another own account:
     # it is taken off, so it is not saved twice and a transfer between own accounts adds nothing.
     savings -= sum((h.untold for h in held), ZERO)
@@ -1827,7 +1843,10 @@ def _position_finding(c: _Context) -> None:
     for h in held:
         if h.kind == "altin" and h.amount > GOLD_DUST:
             grams = f"{h.amount:.2f}".replace(".", ",")
-            parts.append(f"altın {grams} gr" + (f" (alışta {tl(h.cost)} ödendi)" if h.cost else ""))
+            said = ([f"bugün {tl(h.value)}"] if h.value is not None else []) + (
+                [f"alışta {tl(h.cost)} ödendi"] if h.cost else []
+            )
+            parts.append(f"altın {grams} gr" + (f" ({'; '.join(said)})" if said else ""))
         elif h.kind == "yatirim" and h.value:
             parts.append(f"hisse senedi {tl(h.value)} ({_day(h.as_of)} piyasa değeri)")
     text = f"{_day(c.ins.timeline.as_of)} itibarıyla " + ", ".join(parts) + f"; ek hesap ve kart borcu {tl(c.debts)}. "

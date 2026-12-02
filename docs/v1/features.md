@@ -550,6 +550,16 @@ G8 · Çekirdek (enflasyon V1+)
 - **Kur makası:** son 12 ayda ödenen fark ve ilgili işlemler.
 - **Döviz geliri:** TL karşılığı, bozdurma zamanları, kur duyarlılığı (örnek: "EUR/TRY %5 düşerse").
 - **V1+:** enflasyondan arındırılmış karşılaştırma (EVDS anahtarıyla).
+- **Altın ve kart alacağı (1.2.0, 2026-12-03, K34, ADR-0026)**
+  - Gram altın NBP'nin (Polonya Merkez Bankası) altın fiyatıyla, günün dolar kuru üzerinden TL'ye çevrilerek
+    değerlenir; yalnızca verilerde bir altın hesabı varken sorulur. Fiyat alınmadıysa altın gramıyla ve alış
+    maliyetiyle görünür, toplamlara girmez ve nedeni "altın fiyatı henüz alınmadı" diye yazar.
+  - Değer, alış maliyeti ve kazanç Döviz'de, hesap sayfasında ve Şu an'da görünür; net varlık, Hesaplar ve öngörünün
+    eldeki parası altını sayar. Ekranlar fiyatın piyasa fiyatı olduğunu, bankanın altını alırken biraz daha az
+    ödediğini söyler.
+  - Ekstresi alacaklı kesilen ya da borcundan fazla ödenen kartın alacağı varlıktır: net varlıkta, Hesaplar'ın kart
+    grubunda ve Döviz'de varlık sayılır; Şu an ve hesap sayfası "kartta alacağınız …" der (kalan borç sıfır).
+    Kesimden sonraki harcamalar sonraki ekstreyle gelir ve alacaktan düşer.
 - **Aşama 8'de uygulanan (2026-11-03)**
   - Kurlar TCMB'den her gün 16:30'da; geçmişleri verinin kapsadığı günler için bir kez. TCMB'ye ulaşılamayan günler
     ECB'nin referans kurlarıyla (Frankfurter üzerinden) dolar. Ağ yokken belgelerdeki kurlar kullanılır (test edilir).

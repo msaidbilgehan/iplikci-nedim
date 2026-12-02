@@ -54,8 +54,8 @@ def https(monkeypatch) -> type[FakeHttps]:
 
 def test_the_rate_providers_and_evds_are_on_the_allowlist_and_evds_old_address_not():
     hosts = egress.allowed_hosts(SETTINGS)
-    assert {egress.TCMB, egress.ECB, egress.FRANKFURTER, egress.EVDS} <= hosts
-    assert (egress.TCMB, egress.EVDS) == ("www.tcmb.gov.tr", "evds3.tcmb.gov.tr")
+    assert {egress.TCMB, egress.ECB, egress.FRANKFURTER, egress.EVDS, egress.NBP} <= hosts
+    assert (egress.TCMB, egress.EVDS, egress.NBP) == ("www.tcmb.gov.tr", "evds3.tcmb.gov.tr", "api.nbp.pl")
     assert "evds2.tcmb.gov.tr" not in hosts  # it only redirects to evds3, and a redirect is never followed
 
 

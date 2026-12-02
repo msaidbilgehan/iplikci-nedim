@@ -1,6 +1,7 @@
 """The only way out (ADR-0009). Every connection the program opens to another computer is made here, to a host on
 the allowlist: the mail servers the user set up, the Telegram Bot API, the exchange rate providers, TCMB's EVDS for
-the consumer price index, and GitHub, where the program's own releases are (ADR-0022). A connection anywhere else is
+the consumer price index, NBP for the price of gold (ADR-0026), and GitHub, where the program's own releases are
+(ADR-0022). A connection anywhere else is
 refused before it leaves. 127.0.0.1 is no egress: the command line and the browser extension talk to the service
 there."""
 
@@ -26,12 +27,14 @@ ECB = "www.ecb.europa.eu"  # the euro reference rates, when TCMB cannot be reach
 FRANKFURTER = "api.frankfurter.dev"  # the same reference rates as JSON
 # TÜFE for the spending in real terms, asked only with the user's own EVDS key (ADR-0009; evds2 redirects here).
 EVDS = "evds3.tcmb.gov.tr"
+# The price of a gram of gold, for the gold accounts (ADR-0026): Narodowy Bank Polski's, asked with days only, by GET.
+NBP = "api.nbp.pl"
 # The program's releases (ADR-0022): the signed manifest and the update files, by GET only. github.com answers a
 # release's file with a redirect to its file servers, and only a download follows one, to these.
 GITHUB = "github.com"
 GITHUB_FILES: frozenset[str] = frozenset({"release-assets.githubusercontent.com", "objects.githubusercontent.com"})
 # ADR-0009's fixed hosts.
-FIXED_HOSTS: frozenset[str] = frozenset({TELEGRAM, TCMB, ECB, FRANKFURTER, EVDS, GITHUB, *GITHUB_FILES})
+FIXED_HOSTS: frozenset[str] = frozenset({TELEGRAM, TCMB, ECB, FRANKFURTER, EVDS, NBP, GITHUB, *GITHUB_FILES})
 # An answer larger than this is cut: the services asked answer in a few kilobytes, ECB's whole history in 642 KB.
 # A caller that fetches a file (a document sent to the Telegram bot) names its own limit.
 ANSWER_LIMIT = 1 << 20

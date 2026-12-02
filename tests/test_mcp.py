@@ -744,13 +744,13 @@ def test_the_foreign_income_is_told_at_todays_rate_with_its_sensitivity(ws):
     assert "EUR/TRY %5 düşerse aylık gelir 3.600,00 TL azalır" in sensitivity["say"]
 
 
-def test_the_net_worth_is_told_in_other_units_and_gold_shows_its_grams_never_a_guessed_value(trading):
+def test_the_net_worth_is_told_in_other_units_and_gold_without_a_price_shows_its_grams_only(trading):
     found, _ = call(trading, "net_worth")
     euro, dollar, grams = found["netWorth"]["inOtherUnits"]
     assert (euro["amount"], euro["rate"], euro["rateDay"]) == (628.11, 37.0, "2026-10-20")  # 23.240 TL
     assert (dollar["amount"], grams["amount"]) == (681.52, None)
     [left] = found["netWorth"]["leftOut"]
-    assert "altın fiyatı belgelerde yok" in left["reason"]
+    assert left["reason"] == "2,00 gr; altın fiyatı henüz alınmadı"  # NBP's price was not fetched (ADR-0026)
     gold = next(h for h in found["holdings"] if h["currency"] == "GR")
     assert (gold["group"], gold["amount"], gold["valueTL"], gold["cost"]) == ("gold", 2.0, None, 6000.0)
 

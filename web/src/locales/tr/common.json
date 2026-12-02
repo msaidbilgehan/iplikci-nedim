@@ -69,13 +69,15 @@
       "document": "{{day}} belgesindeki kur",
       "tcmb": "TCMB'nin {{day}} kuru",
       "ecb": "ECB'nin {{day}} referans kuru",
-      "frankfurter": "ECB'nin {{day}} referans kuru (Frankfurter'dan)"
+      "frankfurter": "ECB'nin {{day}} referans kuru (Frankfurter'dan)",
+      "nbp": "NBP'nin {{day}} altın fiyatı"
     },
     "by": {
       "document": "{{day}} belgesindeki kurla",
       "tcmb": "TCMB'nin {{day}} kuruyla",
       "ecb": "ECB'nin {{day}} referans kuruyla",
-      "frankfurter": "ECB'nin {{day}} referans kuruyla (Frankfurter'dan)"
+      "frankfurter": "ECB'nin {{day}} referans kuruyla (Frankfurter'dan)",
+      "nbp": "NBP'nin {{day}} altın fiyatıyla"
     }
   },
   "untold": {

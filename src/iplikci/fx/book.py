@@ -1,9 +1,9 @@
 """The exchange rates the providers publish, as the analysis reads them: by currency and day (architecture §15).
 
 TCMB publishes its forex buying and selling rates on business days; ECB, and Frankfurter, which copies ECB, publish
-one reference rate a day, and it stands for both sides. On a day with more than one, TCMB's comes first. A day
-without a bulletin (a weekend, a holiday) takes the latest one before it, at most a week back: an older one says
-nothing of that day.
+one reference rate a day, and it stands for both sides. On a day with more than one, TCMB's comes first. Gold (GR) is
+a unit like a currency here: NBP's price of a gram in TL (fx.nbp). A day without a bulletin (a weekend, a holiday)
+takes the latest one before it, at most a week back: an older one says nothing of that day.
 
 Every conversion between a currency and TL is rounded here and nowhere else: to the kuruş, halves away from zero, as
 banks round (domain.money).
@@ -19,8 +19,9 @@ from ..domain.codes import RateSource
 from ..domain.money import round_half_up
 
 LOOKBACK = timedelta(days=7)  # how far back a day without a bulletin looks for one
-# On a day with more than one rate, the first of these is taken: the Central Bank's own over the reference rate.
-PREFERENCE = (RateSource.TCMB, RateSource.ECB, RateSource.FRANKFURTER)
+# On a day with more than one rate, the first of these is taken: the Central Bank's own over the reference rate. NBP
+# gives gold alone, which no other provider does (fx.nbp).
+PREFERENCE = (RateSource.TCMB, RateSource.ECB, RateSource.FRANKFURTER, RateSource.NBP)
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,7 +29,7 @@ class Quote:
     """One currency's rates on one day, in TL for one unit."""
 
     day: date  # the bulletin's own day
-    currency: str  # its ISO code: USD, EUR, GBP, …
+    currency: str  # its ISO code: USD, EUR, GBP, …; GR for a gram of gold
     buying: Decimal  # what a bank pays for one unit: assets are valued at it
     selling: Decimal  # what a bank asks for one unit: debts are valued at it
     source: RateSource

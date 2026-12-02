@@ -391,6 +391,7 @@ RATE_SOURCE: dict[RateSource, str] = {
     RateSource.TCMB: "TCMB",
     RateSource.ECB: "ECB",
     RateSource.FRANKFURTER: "Frankfurter (ECB)",
+    RateSource.NBP: "NBP",
 }
 
 TRADE_SIDE: dict[TradeSide, str] = {

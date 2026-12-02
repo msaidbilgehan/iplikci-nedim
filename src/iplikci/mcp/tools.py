@@ -2495,7 +2495,7 @@ TOOLS = (
         "bakiyesi (kendi para biriminde, sıfırın altı borç) ve TL değeri, hangi güne kadar bildiği ve neye "
         "dayandığı, kullanıcının verdiği ad (alias), belgelerinin nereye kadar geldiği (son belge, sonraki "
         "ekstrenin beklenen günü, gecikti mi, eksik aylar) ve bu ayın girişi ve çıkışı. Kapanmış ya da artık "
-        "izlenmeyen hesaplar ayrı listelenir; onlar ve TL değeri bilinmeyenler (altın, kuru olmayan döviz) "
+        "izlenmeyen hesaplar ayrı listelenir; onlar ve TL değeri bilinmeyenler (fiyatı alınmamış altın, kuru olmayan döviz) "
         "toplamlara girmez. untold: belgelerde görünen bakiyesinden fazlasını ödeyen hesaba önce girmiş olması gereken "
         "ama hiçbir belgede olmayan para; hesabın bakiyesi o yüzden sıfırdır, toplam onu düşer.",
         _schema(),
@@ -2505,11 +2505,12 @@ TOOLS = (
         "net_worth",
         "Net varlık",
         "Net varlık: varlıklar eksi borçlar TL olarak ve EUR, USD, gram altın karşılığı (EUR ve USD kur "
-        "sağlayıcısının, TCMB ya da ECB, en yeni döviz satış kuruyla, yoksa belgelerdeki en yeni kurla; kurun günü ve "
-        "kaynağıyla); her varlık ve borç (sıfırın altı borç), değeri, kuru (döviz varlık alış, döviz borç satış "
+        "sağlayıcısının, TCMB ya da ECB, en yeni döviz satış kuruyla, yoksa belgelerdeki en yeni kurla; gram altın "
+        "NBP'nin altın fiyatıyla; kurun günü ve kaynağıyla); her varlık ve borç (sıfırın altı borç; borcundan fazla "
+        "ödenen kartın alacağı varlıktır), değeri, kuru (döviz varlık alış, döviz borç satış "
         "kuruyla), kurun günü ve kaynağı (rateSource) ve belgelerin söylediği yerde maliyeti; varlıkların para "
         "birimlerine dağılımı (share: TL değeri olanların içindeki payı); TL değeri olmadığı için toplama girmeyenler, "
-        "nedenleriyle. Altının fiyatı belgelerde yazmadığından TL değeri verilmez. untold: belgelerde görünen "
+        "nedenleriyle. Altın NBP'nin gram fiyatıyla değerlenir, fiyat henüz alınmadıysa TL değeri yoktur. untold: belgelerde görünen "
         "bakiyesinden fazlasını ödeyen hesaba önce girmiş olması gereken ama hiçbir belgede olmayan para; büyük "
         "olasılıkla başka bir hesaptan geldi ve o hesap belgelerde hâlâ eski bakiyesiyle sayılıyor, toplam onu düşer.",
         _schema(),
@@ -2519,7 +2520,7 @@ TOOLS = (
         "fx_rates",
         "Döviz kurları, kur makası ve döviz geliri",
         "Döviz kurları, kur makası ve döviz geliri. currencies: para birimi başına en yeni kur, kur sağlayıcısının "
-        "(TCMB; ulaşılamadığı günlerde ECB) ya da onun vermediği birimde belgelerdeki (bankaların döviz alım-satım "
+        "(TCMB; ulaşılamadığı günlerde ECB; gram altının, GR, NBP) ya da onun vermediği birimde belgelerdeki (bankaların döviz alım-satım "
         "satırları); source kaynağı, buying ve selling sağlayıcının alış ve satış kuru (ekranlar döviz varlığı alış, "
         "borcu satış kuruyla değerler), tarihçe sağlayıcıların son 90 günü ve belgelerdeki bütün kurlar, her biri günü "
         "ve kaynağıyla. missing: hesabı olup kuru hiçbir yerde olmayan para birimleri. spread (kur makası): son 12 ayda "
@@ -2533,8 +2534,9 @@ TOOLS = (
         _schema(
             currency={
                 "type": "string",
-                "pattern": "[A-Za-z]{3}",
-                "description": "yalnızca bu para biriminin kurları ve geliri (ör. EUR); kur makası hep bütün işlemlerle",
+                "pattern": "[A-Za-z]{3}|[Gg][Rr]",
+                "description": "yalnızca bu para biriminin kurları ve geliri (ör. EUR; gram altın GR); kur makası hep "
+                "bütün işlemlerle",
             },
             history={
                 "type": "integer",

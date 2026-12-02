@@ -452,8 +452,8 @@ def overview(ws: Workspace, a: Analysis, today: date) -> Overview:
     untold = now.untold(list(known.balances.values()))
     note = (
         "Bakiyeler hesapların son belgelerinden, sonraki dekont ve bildirimlerle; kart borçları son ekstreden, "
-        "kesimden sonraki ödemeler düşülerek. TL değeri bilinmeyenler (altın, kuru olmayan döviz) ve kapanmış "
-        "hesaplar toplamlara girmez."
+        "kesimden sonraki ödemeler düşülerek (borcundan fazla ödenen kart alacaklıdır, alacağı varlık sayılır). TL "
+        "değeri bilinmeyenler (fiyatı alınmamış altın, kuru olmayan döviz) ve kapanmış hesaplar toplamlara girmez."
     )
     if untold:
         note += f" {now.UNTOLD_NOTE}"
