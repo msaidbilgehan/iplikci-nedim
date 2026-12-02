@@ -38,8 +38,10 @@
       "limit": "Limit",
       "paid": "Kesimden sonra ödenen",
       "debt": "Kalan borç",
+      "credit": "Kartta alacağınız",
       "dueShort": "son ödeme {{day}}",
       "debtShort": "kalan borç {{amount}}",
+      "creditShort": "kartta alacağınız {{amount}}",
       "minimumShort": "asgari {{amount}}"
     },
     "pace": {

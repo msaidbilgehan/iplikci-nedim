@@ -212,7 +212,8 @@ def worth(ds: Dataset, balances: list[now.Balance], cards: list[now.Card], unkno
             continue
         why = "güncel altın fiyatı belgelerde yok" if b.currency == now.GOLD else _no_rate(ds, b.currency)
         left.append(now.Unknown(b.account, f"{_amount(b.balance, b.currency)}; {why}"))
-    parts += [Part(c.account, -c.debt, c.certainty) for c in cards if c.debt is not None]
+    # A card in credit holds the user's money: an asset, as a balance is (now.Card.credit).
+    parts += [Part(c.account, (c.credit or ZERO) - c.debt, c.certainty) for c in cards if c.debt is not None]
     parts.sort(key=lambda p: -abs(p.value))
     untold = now.untold(balances)
     assets = sum((p.value for p in parts if p.value > 0), ZERO)
@@ -221,7 +222,8 @@ def worth(ds: Dataset, balances: list[now.Balance], cards: list[now.Card], unkno
     provisional = any(p.certainty == Certainty.PROVISIONAL for p in parts)
     note = (
         "Hesapların son belgelerindeki bakiyeler, sonraki dekont ve bildirimlerle; kart borçları son ekstreden, "
-        "kesimden sonraki ödemeler düşülerek. Değeri bilinmeyenler toplama girmedi."
+        "kesimden sonraki ödemeler düşülerek (borcundan fazla ödenen kart alacaklıdır, alacağı varlık sayılır). "
+        "Değeri bilinmeyenler toplama girmedi."
     )
     if untold:
         note += f" {UNTOLD_NOTE}"
@@ -264,13 +266,14 @@ def _holding(ds: Dataset, b: now.Balance) -> Holding:
     )
 
 
-def _debt(card: now.Card, debt: Decimal) -> Holding:
+def _card(card: now.Card, amount: Decimal) -> Holding:
+    """A card's debt (amount below zero), or the user's money it holds (above zero: now.Card.credit)."""
     return Holding(
         account=card.account,
         group=AccountGroup.CARDS,
         currency=TRY,
-        amount=-debt,
-        value=-debt,
+        amount=amount,
+        value=amount,
         rate=None,
         rate_day=None,
         rate_source=None,
@@ -302,7 +305,8 @@ def holdings(a: Analysis, today: date) -> Holdings:
     balances, unknown = now.balances(a)
     cards, without = now.cards(a)
     found = [_holding(ds, b) for b in balances]
-    found += [_debt(c, c.debt) for c in cards if c.debt is not None and c.debt > 0]
+    found += [_card(c, -c.debt) for c in cards if c.debt is not None and c.debt > 0]
+    found += [_card(c, c.credit) for c in cards if c.credit is not None and c.credit > 0]
     found.sort(key=lambda h: (h.amount < 0, h.value is None, -abs(h.value if h.value is not None else ZERO)))
     if ds.book:
         rated = (

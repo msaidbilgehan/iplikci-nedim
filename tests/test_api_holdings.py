@@ -18,7 +18,7 @@ from iplikci.fakes import Move, garanti, teb
 from iplikci.fx.book import Quote
 from iplikci.storage import fx_rates
 
-from conftest import add
+from conftest import add, card_in_credit
 
 TOKEN = "deneme-belirteci"
 BASE = "http://127.0.0.1:8643"
@@ -276,6 +276,17 @@ def test_the_holdings_add_up_to_the_dashboards_net_worth(demo_client):
     [lira] = found["spread"]
     assert (lira["currency"], lira["amount"], lira["value"], lira["share"]) == ("TRY", tl(17872460), tl(17872460), 1.0)
     assert {a["id"] for a in lira["accounts"]} == {TEB, "garanti-yatirim-1234567-101"}
+
+
+def test_a_card_in_credit_is_an_asset_among_the_holdings(ws):
+    card_in_credit(ws)
+    found = get(client_for(ws), "/api/holdings")
+    # The money the card holds is listed with what is held, never as a debt.
+    assert [(h["account"]["id"], h["group"], h["amount"], h["value"]) for h in found["holdings"]] == [
+        ("garanti-1234567", "current", tl(3737960), tl(3737960)),
+        ("garanti-1234", "cards", tl(263480), tl(263480)),
+    ]
+    assert (found["worth"]["assets"], found["worth"]["debts"]) == (tl(4001440), tl(0))
 
 
 def test_gold_shows_its_grams_and_what_was_paid_for_it_never_a_guessed_value(trading_ws):

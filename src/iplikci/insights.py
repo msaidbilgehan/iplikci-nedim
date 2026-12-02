@@ -1291,8 +1291,12 @@ def holdings(ds: Dataset) -> list[Holding]:
             continue  # the user closed it: it holds nothing any more
         if not s.is_account:
             paid = paid_after(ds, account, s.cut_date)
-            owed = max(ZERO, s.total - paid)
+            # Below zero, the card holds the user's money: a statement in credit, or paid beyond what it asked. That
+            # is an asset, as an account's balance is (app.now.Card.credit).
+            owed = s.total - paid
             note = f"{_day(s.cut_date)} ekstresi {tl(s.total)}" + (f"; sonra {tl(paid)} ödendi" if paid >= 1 else "")
+            if owed < 0:
+                note += f"; kartta {tl(-owed)} alacağınız var"
             h = Holding(a.label, "kart", TRY, -owed, -owed, s.cut_date, note)
         elif a.type == AccountType.BROKERAGE:
             h = _stocks(a.label, s)

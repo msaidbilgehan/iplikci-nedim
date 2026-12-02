@@ -1073,6 +1073,7 @@ export const NOW: Now = {
       limit: tl(5000000),
       paid: tl(200000),
       debt: tl(700000),
+      credit: tl(0),
       last: {
         start: "2026-09-29",
         end: "2026-10-28",

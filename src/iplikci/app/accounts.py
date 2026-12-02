@@ -360,7 +360,8 @@ def _balance(
     if (card := known.cards.get(account)) is not None:
         if card.debt is None:
             return None, None, card.cut, card.certainty, f"banka kartı: borç taşımaz; {card.note}"
-        return -card.debt, -card.debt, _card_day(ds, card), card.certainty, card.note
+        held = (card.credit or ZERO) - card.debt  # in credit: the user's money the card holds (now.Card.credit)
+        return held, held, _card_day(ds, card), card.certainty, card.note
     if (b := known.balances.get(account)) is not None:
         return b.balance, b.value, b.through, b.certainty, b.note
     if found.type == AccountType.BROKERAGE:

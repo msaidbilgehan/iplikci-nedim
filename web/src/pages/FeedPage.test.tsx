@@ -61,6 +61,24 @@ describe("FeedPage: what stands now", () => {
     ).toBeInTheDocument();
   });
 
+  it("says what a card paid past its debt holds instead of a debt of nothing", async () => {
+    const [card] = NOW.cards;
+    const paid = {
+      ...card!,
+      total: { minor: -163480, currency: "TRY" },
+      due: null,
+      minimum: null,
+      debt: { minor: 0, currency: "TRY" },
+      credit: { minor: 263480, currency: "TRY" },
+    };
+    server.use(http.get("/api/feed/now", () => HttpResponse.json({ ...NOW, cards: [paid] })));
+    renderScreen(<FeedPage />, { path: NOW_TAB });
+    const cards = await section("Kartlar");
+    expect(within(cards).getByText("Kartların son ekstrelerinden ödenecek borç kalmadı.")).toBeInTheDocument();
+    expect(within(cards).getByText("kartta alacağınız 2.634,80 TL")).toBeInTheDocument();
+    expect(within(cards).queryByText(/kalan borç/)).not.toBeInTheDocument();
+  });
+
   it("puts the month so far beside the typical month's same days, with what they rest on", async () => {
     renderScreen(<FeedPage />, { path: NOW_TAB });
     const pace = await section("Ay içi tempo");

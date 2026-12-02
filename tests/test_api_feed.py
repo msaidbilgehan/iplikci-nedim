@@ -15,7 +15,7 @@ from iplikci.app.workspace import Busy, Workspace
 from iplikci.fakes import HOLDER, Move, garanti, teb
 from iplikci.storage import events
 
-from conftest import add
+from conftest import add, card_in_credit
 
 TOKEN = "deneme-belirteci"
 BASE = "http://127.0.0.1:8643"
@@ -359,13 +359,35 @@ def test_a_card_shows_its_statement_what_it_still_asks_and_the_period_it_is_in(g
         tl(4500000),
     )
     # The list paid 3.250 TL on 10 October, after the cut: the statement still asks the rest.
-    assert (card["paid"], card["debt"], card["certainty"]) == (tl(325000), tl(63489), "confirmed")
+    assert (card["paid"], card["debt"], card["credit"], card["certainty"]) == (
+        tl(325000),
+        tl(63489),
+        tl(0),
+        "confirmed",
+    )
     assert card["last"] == {"start": "2026-09-06", "end": "2026-10-05", "spent": tl(288489), "rows": 11}
     # The period it is in ends on the next cut the statement prints.
     assert card["current"] == {"start": "2026-10-06", "end": "2026-11-04", "spent": tl(0), "rows": 0}
     assert card["note"] == (
         "05.10.2026 ekstresi 3.884,89 TL; sonra 3.250,00 TL ödendi; bu dönemin harcamaları 04.11.2026 kesimli "
         "ekstreyle gelir"
+    )
+
+
+def test_a_card_paid_past_its_debt_holds_the_users_money_and_owes_nothing(ws):
+    card_in_credit(ws)
+    [card] = client_for(ws).get("/api/feed/now", headers=bearer()).json()["cards"]
+    # The statement closed 1.634,80 TL in credit and 1.000 TL more was paid after its cut: nothing is owed, and the
+    # card holds 2.634,80 TL, which the purchases after the cut take from when the next statement comes.
+    assert (card["total"], card["paid"], card["debt"], card["credit"]) == (
+        tl(-163480),
+        tl(100000),
+        tl(0),
+        tl(263480),
+    )
+    assert card["note"] == (
+        "24.10.2026 ekstresi -1.634,80 TL; sonra 1.000,00 TL ödendi; kartta 2.634,80 TL alacağınız var, sonraki "
+        "harcamalardan düşülür; bu dönemin harcamaları 04.12.2026 kesimli ekstreyle gelir"
     )
 
 

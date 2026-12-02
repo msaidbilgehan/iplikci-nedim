@@ -13,6 +13,7 @@ from iplikci.analysis import Start
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
 from iplikci.app import background, backup, bridge, intake, now, outlook, todos
+from iplikci.app.analysis import analyze
 from iplikci.app.mail import IMAP
 from iplikci.app.reading import FORMAT_ALARM
 from iplikci.app.workspace import Busy, Workspace
@@ -24,7 +25,7 @@ from iplikci.storage import events
 from iplikci.storage import mail as mail_store
 from iplikci.storage.documents import Source
 
-from conftest import add
+from conftest import add, card_in_credit
 
 TOKEN = "deneme-belirteci"
 BASE = "http://127.0.0.1:8643"
@@ -179,6 +180,18 @@ def test_a_cards_debt_counts_against_the_net_worth(garanti_ws):
     assert (worth["assets"], worth["debts"], worth["total"]) == (tl(2394670), tl(63489), tl(2331181))
     assert [(p["account"]["id"], p["value"]) for p in worth["parts"]] == [(CURRENT, tl(2394670)), (CARD, tl(-63489))]
     assert worth["say"] == "Net varlığınız 23.311,81 TL."
+
+
+def test_a_card_in_credit_counts_as_an_asset_in_the_net_worth(ws):
+    card_in_credit(ws)
+    worth = board(ws)["net_worth"]
+    # The list's closing balance and the 2.634,80 TL the card holds: no debt at all.
+    assert (worth["assets"], worth["debts"], worth["total"]) == (tl(4001440), tl(0), tl(4001440))
+    assert [(p["account"]["id"], p["value"]) for p in worth["parts"]] == [(CURRENT, tl(3737960)), (CARD, tl(263480))]
+    # The interpretation's holdings (the report, MCP's accounts) count it alike.
+    [card] = [h for h in analyze(ws, today=date(2026, 11, 5)).insights.holdings if h.kind == "kart"]
+    assert (card.amount, card.value) == (Decimal("2634.80"), Decimal("2634.80"))
+    assert card.note == "24.10.2026 ekstresi −1.635 TL; sonra 1.000 TL ödendi; kartta 2.635 TL alacağınız var"
 
 
 def test_the_net_worth_is_told_in_a_currency_at_the_newest_rate_the_documents_print(ws):

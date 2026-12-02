@@ -17,7 +17,7 @@ from iplikci.app.workspace import Busy, Workspace
 from iplikci.fakes import CardRow, CardTerms, Move, garanti, isbank, teb
 from iplikci.storage import aliases, audit, closures
 
-from conftest import add
+from conftest import add, card_in_credit
 
 TOKEN = "deneme-belirteci"
 BASE = "http://127.0.0.1:8643"
@@ -141,6 +141,16 @@ def test_the_open_accounts_come_in_their_groups_with_assets_and_debts_apart(gara
         "credit_card",
     )
     assert found["closed"] == []
+
+
+def test_a_card_in_credit_is_listed_with_the_assets_of_its_group(ws):
+    card_in_credit(ws)
+    found = get(client_for(ws), "/api/accounts")
+    cards = next(g for g in found["groups"] if g["group"] == "cards")
+    assert (cards["assets"], cards["debts"], cards["total"]) == (tl(263480), tl(0), tl(263480))
+    [card] = cards["accounts"]
+    assert (card["balance"], card["value"]) == (tl(263480), tl(263480))
+    assert (found["assets"], found["debts"], found["total"]) == (tl(4001440), tl(0), tl(4001440))
 
 
 def test_an_account_shows_its_balance_its_newest_document_and_this_months_money(garanti_ws):

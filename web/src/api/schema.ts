@@ -1656,6 +1656,7 @@ export interface NowCardOut {
   limit: MoneyOut | null;
   paid: MoneyOut;
   debt: MoneyOut | null;
+  credit: MoneyOut | null;
   last: CardPeriodOut;
   current: CardPeriodOut;
   certainty: Certainty;

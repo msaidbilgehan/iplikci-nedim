@@ -215,12 +215,22 @@ function CardsCard({ cards, today }: { cards: NowCard[]; today: string }) {
 
 const CALENDAR = { screen: "calendar", id: "", query: {} } as const;
 
-/** A card's period so far and what it owes, in a line or two (also an account page's card, F07). */
+/** The user's money a card holds (a statement in credit, or more paid than it asked); null when it holds none. */
+function inCredit(card: NowCard): NowCard["credit"] {
+  return card.credit !== null && card.credit.minor > 0 ? card.credit : null;
+}
+
+/** A card's period so far and what it owes or holds, in a line or two (also an account page's card, F07). */
 export function CardSummary({ card }: { card: NowCard }) {
   const { t } = useTranslation("feed");
+  const credit = inCredit(card);
   const owing = [
     card.due ? t("now.cards.dueShort", { day: formatDay(card.due) }) : "",
-    card.debt ? t("now.cards.debtShort", { amount: formatMoney(card.debt) }) : "",
+    credit
+      ? t("now.cards.creditShort", { amount: formatMoney(credit) })
+      : card.debt
+        ? t("now.cards.debtShort", { amount: formatMoney(card.debt) })
+        : "",
     card.minimum ? t("now.cards.minimumShort", { amount: formatMoney(card.minimum) }) : "",
   ].filter(Boolean);
   return (
@@ -277,7 +287,10 @@ export function CardFacts({ card }: { card: NowCard }) {
   if (credit) {
     rows.push(["paid", t("now.cards.paid"), formatMoney(card.paid)]);
   }
-  if (card.debt) {
+  const held = inCredit(card);
+  if (held) {
+    rows.push(["credit", t("now.cards.credit"), <Money value={held} certainty={card.certainty} />]);
+  } else if (card.debt) {
     rows.push(["debt", t("now.cards.debt"), <Money value={card.debt} certainty={card.certainty} />]);
   }
   return (

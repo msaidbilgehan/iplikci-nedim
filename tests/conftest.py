@@ -9,6 +9,7 @@ fetches exchange rates puts its own provider answers in place of egress.https_ge
 import imaplib
 import re
 from datetime import date
+from decimal import Decimal
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -16,11 +17,11 @@ import pytest
 
 from iplikci import egress
 from iplikci.api import context as api_context
-from iplikci.app import extension, intake
+from iplikci.app import background, extension, intake
 from iplikci.app import mail as mail_app
 from iplikci.app.workspace import Workspace
 from iplikci.domain.codes import SourceKind
-from iplikci.fakes import teb
+from iplikci.fakes import Move, garanti, teb
 from iplikci.notify import channels
 from iplikci.parsers.common import set_business_names
 from iplikci.service import dialog, manager
@@ -148,6 +149,28 @@ def add(ws: Workspace, name: str, data: bytes | str, folder: str = "Bankalar") -
     blob = data.encode() if isinstance(data, str) else data
     incoming = intake.Incoming(name, blob, Source(SourceKind.IMPORT, name, folder))
     return intake.apply(ws, intake.plan_documents(ws, [incoming]))
+
+
+def card_in_credit(ws: Workspace) -> None:
+    """The Garanti current account's October list and the Bonus statement of 24 October it pays, closed in the
+    holder's favour (Dönem Alacağınız 1.634,80 TL); the list pays 1.000 TL more on the card on the 28th, after the
+    cut: the card holds 2.634,80 TL of the holder's money. The list ends at 37.379,60 TL."""
+    pay = "KRE.KART BORC ODEME 1234"
+    moves = [
+        Move(date(2026, 10, 1), "MAAŞ ÖDEMESİ ÖRNEK İŞVEREN A.Ş.", Decimal(40000)),
+        Move(date(2026, 10, 9), pay, Decimal("-120.40")),
+        Move(date(2026, 10, 20), pay, Decimal(-2500)),
+        Move(date(2026, 10, 28), pay, Decimal(-1000)),
+    ]
+    add(ws, "ekim.xls", garanti.account_xls(moves))
+    statement = garanti.bonus_statement(
+        garanti.BONUS_CREDIT_PAGES,
+        cut=date(2026, 10, 24),
+        previous=garanti.BONUS_CREDIT_PREVIOUS,
+        terms=garanti.BONUS_CREDIT_TERMS,
+    )
+    add(ws, "ekstre.pdf", statement)
+    background.refresh(ws, date(2026, 11, 5))
 
 
 # --- e-mail -------------------------------------------------------------------------------------------
