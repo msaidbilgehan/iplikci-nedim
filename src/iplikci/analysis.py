@@ -872,9 +872,9 @@ def sent_after(ds: Dataset, account: str, day: date) -> list[tuple[Transaction, 
     return found
 
 
-# A deposit cannot have earned more than this a year since its newest balance: how far a transfer out of it may go
-# beyond that balance (drawn).
-_MOST_INTEREST = Decimal("0.6")
+# A deposit earns no more than this a year: how far a transfer out of it may go beyond its newest balance (drawn), and
+# the most an interest posting may pay for the balances that earned it (forecast.earned).
+MOST_INTEREST = Decimal("0.6")
 # A balance older than this, before a transfer, says too little about the day to tell where the transfer came from.
 _DRAWN_WITHIN = 31
 
@@ -896,7 +896,7 @@ def drawn(ds: Dataset) -> dict[str, list[Transaction]]:
     sides, so the receiving side names itself, not the sender. When one and only one other account at that bank, in
     that currency, whose balance is known only from before the transfer (within _DRAWN_WITHIN days), could have paid it,
     the money left that account and its balance no longer holds it (start_of). An account pays no more than its balance:
-    a deposit also what it may have earned since (_MOST_INTEREST), an overdraft nothing beyond it, as its credit line
+    a deposit also what it may have earned since (MOST_INTEREST), an overdraft nothing beyond it, as its credit line
     is not known. The larger transfers of a day are placed first, and each leaves its account that much less."""
     rows = sorted(
         (
@@ -927,7 +927,7 @@ def drawn(ds: Dataset) -> dict[str, list[Transaction]]:
                 continue
             balance = left.setdefault(key, start.balance)
             days = (t.date - start.through).days
-            earned = balance * _MOST_INTEREST * days / 365 if a.type is AccountType.DEPOSIT and balance > 0 else 0
+            earned = balance * MOST_INTEREST * days / 365 if a.type is AccountType.DEPOSIT and balance > 0 else 0
             if balance + earned >= -t.amount:
                 fits.append(key)
         if len(fits) == 1:

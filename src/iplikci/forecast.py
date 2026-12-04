@@ -23,7 +23,7 @@ from decimal import Decimal
 from itertools import pairwise
 from statistics import median
 
-from .analysis import Dataset, Start, start_of, whole
+from .analysis import MOST_INTEREST, Dataset, Start, start_of, whole
 from .domain.codes import CARD_TYPES, AccountType, PaymentKind, TransactionKind
 from .domain.labels import format_amount
 from .domain.models import TRY, Account, Transaction
@@ -523,8 +523,9 @@ _UNCOUNTED_NAMED = 3  # the payers named by name; the rest are counted
 
 def _uncounted(ds: Dataset, ins: Insights, today: date) -> str:
     """The income of the last _UNCOUNTED_DAYS the forecast does not expect again, by payer, the most first: no
-    running series made of it, or one that ended. A deposit's interest is counted (earned); "" for none. The user can
-    say an income comes every month (`_düzenli_gelir`): a salary that just started has no series yet."""
+    running series made of it, or one that ended. A deposit's interest is counted (earned), not money that came into
+    it from someone; "" for none. The user can say an income comes every month (`_düzenli_gelir`): a salary that just
+    started has no series yet."""
     since = today - timedelta(days=_UNCOUNTED_DAYS - 1)
     running = {fold(s.merchant) for s in ins.income if s.running}
     ended = {fold(s.merchant) for s in ins.income if not s.running} | set(ds.ended)
@@ -537,7 +538,7 @@ def _uncounted(ds: Dataset, ins: Insights, today: date) -> str:
             or t.amount >= 0
             or not since <= t.date <= today
             or account is None
-            or account.type == AccountType.DEPOSIT
+            or (account.type == AccountType.DEPOSIT and _posted_interest(t))
             or fold(t.merchant or t.description) in running
         ):
             continue
@@ -564,6 +565,18 @@ _INTEREST_LEAST = 3  # and of this many days at least
 # A posting that pays a fifth more or less for each TL than the postings after it was paid at another rate: banks
 # change a deposit's rate (a new customer's rate ends, the policy rate moves), and the rows tell it only by their size.
 _RATE_CHANGE = Decimal("0.2")
+# The most a TL of a deposit earns in a day. A posting that pays more for the balances it is found to pay for pays for
+# more than the documents show (a term's interest paid at its end, days a missing list leaves out): it tells no rate.
+_MOST_A_DAY = MOST_INTEREST / 365
+
+
+def _posted_interest(t: Transaction) -> bool:
+    """Whether a row is interest a bank posted: income as its document reads it (the interest, the tax withheld from
+    it). Money that came in from someone, or from an own account whose other side no document shows, is income the
+    ledger worked out of a transfer (reason.transfer): it is no interest, whatever account it came into. Until v1.2.1
+    every income row of a deposit was its interest, and a transfer into it, taken for a day's interest, made the
+    forecast grow by a third a day."""
+    return t.kind == TransactionKind.INCOME and t.reason.transfer is None
 
 
 @dataclass(frozen=True)
@@ -603,10 +616,11 @@ def _postings(rows: Sequence[Transaction], interest: Mapping[date, Decimal], sta
 
 
 def earned(ds: Dataset, account: str, start: Start) -> Earned | None:
-    """What a deposit earns, from its documents: its interest rows (the income on it, the tax withheld from it counted
-    in) of the last _INTEREST_DAYS up to the day its newest balance is of, over the balances that earned them, at the
-    rate the newest postings tell: older postings count only while they were paid at the same rate (_RATE_CHANGE), so
-    a rate that fell (or rose) is the one carried on. None for any other account, or before _INTEREST_LEAST days of
+    """What a deposit earns, from its documents: its interest rows (the interest the bank posted on it, the tax
+    withheld from it counted in: _posted_interest) of the last _INTEREST_DAYS up to the day its newest balance is of,
+    over the balances that earned them, at the rate the newest postings tell: older postings count only while they were
+    paid at the same rate (_RATE_CHANGE), so a rate that fell (or rose) is the one carried on. A posting that pays more
+    than a deposit earns (_MOST_A_DAY) tells no rate. None for any other account, or before _INTEREST_LEAST days of
     interest rows."""
     found = ds.accounts.get(account)
     if found is None or found.type != AccountType.DEPOSIT:
@@ -616,11 +630,11 @@ def earned(ds: Dataset, account: str, start: Start) -> Earned | None:
     since = until - timedelta(days=_INTEREST_DAYS - 1)
     interest: dict[date, Decimal] = defaultdict(Decimal)
     for t in rows:
-        if t.kind == TransactionKind.INCOME and t.date >= since:
+        if _posted_interest(t) and t.date >= since:
             interest[t.date] -= t.amount
     if sum(interest.values(), ZERO) <= 0 or (until - min(interest)).days + 1 < _INTEREST_LEAST:
         return None
-    postings = [p for p in _postings(rows, interest, start) if p.base > 0]
+    postings = [p for p in _postings(rows, interest, start) if 0 < p.base and p.interest <= p.base * _MOST_A_DAY]
     run: list[_Posting] = []
     while postings:
         now = postings[-1]

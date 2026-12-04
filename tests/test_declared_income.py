@@ -16,8 +16,9 @@ from iplikci.domain.codes import (
     PaymentKind,
     RateSource,
     TransactionKind,
+    TransferStep,
 )
-from iplikci.domain.models import Account, DeclaredIncome, Statement, Transaction
+from iplikci.domain.models import Account, DeclaredIncome, Reason, Statement, Transaction
 from iplikci.feed import news
 from iplikci.forecast import forecast
 from iplikci.fx.book import Quote, RateBook
@@ -184,6 +185,56 @@ def test_a_posting_for_a_weekend_is_no_change_of_rate():
     deposit = next(a for a in forecast(ds, interpret(ds), TODAY, []).accounts if a.account == DEPOSIT.id)
     assert deposit.earned is not None and deposit.earned.before is None
     assert deposit.earned.first == date(2026, 11, 11)
+
+
+def test_money_that_came_into_a_deposit_from_someone_is_no_interest():
+    # 25.000 TL from someone on the list's last day is income the ledger worked out of a transfer: taken for that day's
+    # interest it was half the balance a day, and the forecast grew by that much every day until v1.2.1. The rate is the
+    # interest rows', and the forecast names the money among the income it does not expect again.
+    ds = dataset()
+    gift = row(date(2026, 11, 20), "Örnek Akraba", "-25000.00", DEPOSIT)
+    gift.reason = Reason(transfer=TransferStep.INCOME)
+    ds.transactions.append(gift)
+    ds.statements[2] = account_list(DEPOSIT, date(2026, 11, 10), date(2026, 11, 20), "75200")
+    fc = forecast(ds, interpret(ds), TODAY, [])
+    deposit = next(a for a in fc.accounts if a.account == DEPOSIT.id)
+    assert deposit.earned is not None and deposit.earned.rate == Decimal(200) / Decimal(500900)
+    assert (deposit.earned.total, deposit.earned.before) == (Decimal(200), None)
+    assert round(deposit.earned.daily, 2) == Decimal("30.03")  # 75.200 TL at about %14,6 a year
+    assert deposit.days[0] == (TODAY, Decimal("75290.11"))  # three days after the list's 20 November, compounded
+    assert fc.notes[-1].startswith(
+        "Son 90 günde (26.08.2026–23.11.2026) gelen ama öngörünün yeniden beklemediği gelirler: Örnek Yazılım Ltd "
+        "100.050,00 TL, Örnek Akraba 25.000,00 TL, Örnek Kişi 2.000,00 TL."
+    )
+
+
+def test_a_posting_that_pays_more_than_a_deposit_earns_tells_no_rate():
+    # A term deposit pays its interest at the term's end: over the balance of the day before, 1.500 TL on 50.000 TL
+    # would be more than ten times the year's money a day. It tells no rate, and the forecast carries the balance on
+    # as it is instead of multiplying it.
+    ds = dataset()
+    ds.transactions = [t for t in ds.transactions if t.account != DEPOSIT.id] + [
+        row(date(2026, 11, 12), "vade sonu faiz", "-1500.00", DEPOSIT)
+    ]
+    ds.statements[2] = account_list(DEPOSIT, date(2026, 11, 10), date(2026, 11, 20), "51500")
+    fc = forecast(ds, interpret(ds), TODAY, [])
+    deposit = next(a for a in fc.accounts if a.account == DEPOSIT.id)
+    assert deposit.earned is None and not fc.earns_interest
+    assert {balance for _, balance in deposit.days} == {Decimal(51500)}
+    # Beside the daily rows, such a posting is passed over and the rate is theirs.
+    ds = dataset()
+    ds.transactions = [t for t in ds.transactions if t.account != DEPOSIT.id] + [
+        *INTEREST[:-1],
+        row(date(2026, 11, 20), "vade sonu faiz", "-1500.00", DEPOSIT),
+    ]
+    ds.statements[2] = account_list(DEPOSIT, date(2026, 11, 10), date(2026, 11, 20), "51680")
+    deposit = next(a for a in forecast(ds, interpret(ds), TODAY, []).accounts if a.account == DEPOSIT.id)
+    assert deposit.earned is not None and deposit.earned.rate == Decimal(180) / Decimal(450720)
+    assert (deposit.earned.first, deposit.earned.total, deposit.earned.before) == (
+        date(2026, 11, 11),
+        Decimal(180),
+        None,
+    )
 
 
 def test_the_forecast_names_the_income_it_does_not_expect_again():

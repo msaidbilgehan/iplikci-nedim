@@ -270,6 +270,15 @@ nedenleri arasında sayılmaz.
       sonu bakiyelerinin toplamına bölünür. Banka faizi her iş günü işler; her işlenen faiz bir önceki işlenen günden
       o güne kadarki günlerin bakiyesinindir (pazartesininki cuma, cumartesi ve pazarın). Bakiyeler belgenin yazdığı
       bakiyeden geriye, satırlarla bulunur. Belgenin son gününe kadar henüz işlenmemiş faizin günleri sayılmaz.
+    - Faiz satırı, bankanın işlediği faizdir: belgenin kendisinin gelir diye okuduğu satır (faiz ve ondan kesilen
+      vergi). Birinden gelen para ya da öbür tarafı henüz hiçbir belgede görünmeyen bir aktarma, hesap defterinin
+      aktarmadan çıkardığı gelirdir; vadeli hesaba girse de faiz değildir. Öngörünün "yeniden beklenmeyen gelirler"
+      notu onu yazar.
+    - Bir mevduatın bir yılda kazanabileceğinden (yüzde 60) fazlasını işlediği günlerin bakiyesine ödeyen bir faiz
+      satırı oran söylemez: belgelerin göstermediği günlerin ya da bakiyenin faizidir (vade sonunda bir kerede ödenen
+      faiz, eksik bir dökümün günleri). Oran öbür satırlardan çıkar; başka satır yoksa faiz eklenmez. v1.2.1'e dek
+      vadeli hesaptaki her gelir faiz sayılıyordu: kendi hesabından gelen bir aktarma bir günün faizi sanılınca oran
+      yılda binlerce yüzdeye çıktı ve öngörü her gün katlanarak büyüdü.
     - Banka oranı değiştirebilir (yeni müşteri oranının bitmesi, politika faizi). Bu yüzden oran son 30 günün
       ortalaması değildir: en yeni işlenen faizden geriye, TL başına aynı oranda (beşte bir farkla) işlenmiş günler
       alınır. Daha eski günler başka bir oranla işlenmişse not oranın hangi gün değiştiğini ve önceki oranı yazar.
