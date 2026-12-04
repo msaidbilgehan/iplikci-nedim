@@ -11,6 +11,14 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-04 (81) — Vadeli hesaba gelen aktarma faiz sayılmıyor (v1.2.1):
+  - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Nakit akışı öngörüsü": vadeli hesabın faizi yalnızca
+    bankanın işlediği faiz satırlarıdır; bir mevduatın bir yılda kazanabileceğinden fazlasını ödeyen satır oran
+    söylemez.
+  - [Banka biçimleri](domain/bank-formats.md), İş Bankası: hesaplar arası aktarmanın paranın girdiği tarafı
+    ("HESAPTAN") da öbür hesabı ve sahibini yazar; hesap numarası açıklamada şubesiyle yazılır.
+  - Kullanıcı Pano'daki 30 günlük öngörünün yüz milyonlarca liraya çıktığını gördü ve hata mı diye sordu.
+
 - 2026-12-03 (80) — Altının değeri ve kartta duran alacak (v1.2.0):
   - [ADR-0026](adr/0026-gold-price-nbp.md) ve [K34](v1/requirements.md#kararlar): gram altının fiyatı Polonya Merkez
     Bankası'nın (NBP) açık API'sinden alınır; [ADR-0009](adr/0009-network-egress-policy.md)'un izin listesine

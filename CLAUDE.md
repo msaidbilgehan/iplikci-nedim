@@ -620,6 +620,19 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     (`RateSource.NBP`); `[fx] providers` gains `nbp`, on by default. `balance_rate` values gold like a currency: Şu
     an, Döviz (value, cost and gain), the account page, the net worth in grams and `now.cover` count it; without a
     price it says "altın fiyatı henüz alınmadı". The spread leaves gold out.
+- v1.2.1 (2026-12-04): the user saw the Pano's 30 days rise to hundreds of millions of TL and asked whether it was a
+  bug.
+  - İş Bankası's summary names the other account and its holder on both sides of a transfer between two of its
+    accounts: "… HESABA <AD SOYAD> Hesaplar Arası Akt" where the money left, "… HESAPTAN <AD SOYAD> Hesaplar Arası A"
+    where it came in. `isbank.account_xls` (v6, `_other_holder`) reads the second side too. Until then that side was
+    an open row: income whenever the other account's summary did not show the day yet, a transfer into a deposit
+    the month's income. `analysis.Own.mentions_own_account` knows a number printed after its branch
+    ("1234/0123456", `_AFTER_BRANCH`).
+  - `forecast.earned` takes a deposit's interest from the rows its bank posted (`_posted_interest`: income without a
+    `reason.transfer`); `_uncounted` names money that came into a deposit from someone. A posting that pays more
+    than `analysis.MOST_INTEREST` a year for the balances it is found to pay for tells no rate (`_MOST_A_DAY`): a
+    term's interest paid at its end, days a missing list leaves out. Until then the transfer was a day's interest
+    on the balance before it, a rate of thousands of percent a year added every day.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

@@ -4,6 +4,20 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.1] — 2026-12-04 — Vadeli hesaba gelen aktarma faiz sayılmıyor
+
+### Düzeltilenler
+
+- Pano'daki "Önümüzdeki 30 gün" grafiği birkaç haftada yüz milyonlarca liraya çıkabiliyordu. Vadeli hesaba gelen
+  bir aktarma o günün faizi sanılıyordu. Öngörü bu oranla her gün bakiyeye faiz ekleyince çizgi katlanarak
+  büyüyordu. Artık yalnızca bankanın işlediği faiz satırları faiz sayılır. Bir mevduatın bir yılda kazanabileceğinden
+  fazlasını ödeyen bir satırdan da oran çıkarılmaz; vade sonunda bir kerede ödenen faiz de böyledir.
+- İş Bankası hesap özetinde, bankadaki iki hesabınız arasındaki aktarmanın paranın girdiği tarafı ("… HESAPTAN <ad
+  soyad> Hesaplar Arası …") artık adınızla okunur. Öbür hesabın özeti henüz gelmemişse bu para gelir sayılıyor ve
+  ayın gelirini şişiriyordu. Artık kendi hesaplarınız arasındaki aktarmadır. Şubesiyle yazılan hesap numarası
+  ("1234/0123456") da kendi hesabınız olarak tanınır.
+- Birinden vadeli hesabınıza gelen para, öngörünün "yeniden beklenmeyen gelirler" notunda artık görünür.
+
 ## [1.2.0] — 2026-12-03 — Altının değeri ve kartta duran alacak
 
 ### Eklenenler
