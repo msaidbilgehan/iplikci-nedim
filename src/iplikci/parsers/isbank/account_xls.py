@@ -1,9 +1,9 @@
 """İş Bankası account summaries ("Hesap Özeti", XLS).
 
 A FAST, EFT or havale row names the other side first ("<AD SOYAD>*<açıklama>*…"). A transfer between two accounts at
-the bank ("Para Transferi") names the account it went to and its holder: "1234/0123456 HESABA <AD SOYAD> Hesaplar
-Arası Akt"; the user's own name there makes it a transfer between own accounts, whether or not a document of the other
-account has come.
+the bank ("Para Transferi") names the other account and its holder on both sides: "1234/0123456 HESABA <AD SOYAD>
+Hesaplar Arası Akt" where it left, "1234/0123456 HESAPTAN <AD SOYAD> Hesaplar Arası A…" where it came in. The user's
+own name there makes it a transfer between own accounts, whether or not a document of the other account has come.
 
 A period without a movement prints no row at all: blank rows down to the footnote ("(*) Çekilen tutar …") and the
 balance at the time the summary was made ("Mevcut Bakiye", "Belge Düzenleme Tarihi") above the table. Such a list is
@@ -28,16 +28,20 @@ from ..sheet import cells, key_values, to_date, to_number
 
 ID = "isbank.account_xls"
 FOOTNOTE = "(*)"  # the bank's note under the table: "(*) Çekilen tutar '-' ile gösterilmiştir."
+# The word before the holder of the other account in a transfer between two accounts at the bank: the one the money
+# went to ("HESABA"), on the side it left; the one it came from ("HESAPTAN"), on the side it came in.
+_OTHER_ACCOUNT = ("HESABA", "HESAPTAN")
 
 
-def _receiver(desc: str) -> str:
-    """Whom a transfer between two accounts at the bank went to: the words between "HESABA" and "Hesaplar Arası"; ""
-    for any other text."""
+def _other_holder(desc: str) -> str:
+    """Whom a transfer between two accounts at the bank went to or came from: the words between "HESABA" or
+    "HESAPTAN" and "Hesaplar Arası"; "" for any other text. Until v6 only the side the money left was read, so the side
+    it came in, its other side not in yet, was income."""
     words = desc.split()
     folded = [fold(w) for w in words]
-    if "HESABA" not in folded:
+    start = next((i + 1 for i, word in enumerate(folded) if word in _OTHER_ACCOUNT), None)
+    if start is None:
         return ""
-    start = folded.index("HESABA") + 1
     end = next((j for j in range(start, len(folded) - 1) if folded[j : j + 2] == ["HESAPLAR", "ARASI"]), start)
     return " ".join(words[start:end])
 
@@ -88,7 +92,7 @@ def read(doc: SourceDocument) -> ParseResult:
         desc = " ".join(str(v).strip() for v in r[desc_start:desc_end] if str(v).strip())
         label = str(r[col["İşlem Tipi"]]).strip()
         named = label in ("FAST", "EFT", "Havale") and "*" in desc
-        counterparty = desc.split("*")[0].strip() if named else _receiver(desc)
+        counterparty = desc.split("*")[0].strip() if named else _other_holder(desc)
         moves.append(Movement(d, desc, amount, to_number(r[col["Bakiye"]]), label, counterparty, doc.row_ref(i)))
     start, end = period_of(info.get("Sorgulama Kriterleri", ""))
     empty = not moves and _blank_table(rows[header + 1 :])
@@ -102,7 +106,7 @@ def read(doc: SourceDocument) -> ParseResult:
 
 class AccountXls:
     id = ID
-    version = 5
+    version = 6
     bank = "İş Bankası"
     name = "İş Bankası hesap özeti (XLS)"
     document_type = DocumentKind.ACCOUNT_STATEMENT

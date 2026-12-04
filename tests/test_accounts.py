@@ -226,6 +226,15 @@ def test_isbank_account_xls_names_whom_a_transfer_between_accounts_at_the_bank_w
     assert (by_amount[Decimal(15000)].counterparty, by_amount[Decimal(100)].counterparty) == ("VELİ ÖRNEKSOY", "")
 
 
+def test_isbank_account_xls_names_whom_a_transfer_between_accounts_at_the_bank_came_from():
+    # The side the money came in names the account it left and its holder, the text cut at its column's width:
+    # "1234/0123456 HESAPTAN <AD SOYAD> Hesaplar Arası A".
+    [s] = _read("HesapOzeti.xls", isbank.deposit_xls()).statements
+    came = next(t for t in s.transactions if t.amount == Decimal(-30000))
+    assert (came.counterparty, came.kind) == (HOLDER, TransactionKind.TRANSFER_CANDIDATE)
+    assert all(t.counterparty == "" for t in s.transactions if t is not came)  # the interest and its tax name nobody
+
+
 def test_vakifbank_account_xlsx_names_the_employer_and_the_other_side_of_a_transfer():
     r = _read("HesapHareketleri.xlsx", vakifbank.account_xlsx())
     [s] = r.statements

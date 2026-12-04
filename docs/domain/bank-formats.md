@@ -218,10 +218,15 @@ de yoktur.
 - IBAN şube (4) ve hesap (7) haneleriyle biter.
 - Para birimi `Mevcut Bakiye`'den gelir.
 - FAST, EFT ve havale açıklamaları `AD*` ile başlar.
-- Bankadaki iki hesap arası aktarma (`İşlem Tipi` "Para Transferi") gittiği hesabı ve sahibini yazar: "1234/0123456
-  HESABA <AD SOYAD> Hesaplar Arası Akt". Karşı taraf, `HESABA` ile "Hesaplar Arası" arasındaki addır. Ad
-  kullanıcınınsa öbür hesabın belgesi gelmemiş olsa da aktarma kendi hesaplar arasıdır (v0.9.17'ye dek ad okunmuyor,
-  aktarma kişilere gönderilen sayılıyordu).
+- Bankadaki iki hesap arası aktarma (`İşlem Tipi` "Para Transferi") iki tarafta da öbür hesabı ve sahibini yazar:
+  paranın çıktığı tarafta "1234/0123456 HESABA <AD SOYAD> Hesaplar Arası Akt", girdiği tarafta "1234/0123456
+  HESAPTAN <AD SOYAD> Hesaplar Arası A" (metin sütunun genişliğinde kesilir). Karşı taraf, `HESABA` ya da `HESAPTAN`
+  ile "Hesaplar Arası" arasındaki addır. Ad kullanıcınınsa öbür hesabın belgesi gelmemiş olsa da aktarma kendi
+  hesaplar arasıdır. v0.9.17'ye dek ad hiç okunmuyor, aktarma kişilere gönderilen sayılıyordu. v1.2.1'e (okuyucunun
+  6. sürümü) dek yalnızca çıkan tarafın adı okunuyordu: girdiği tarafın öbür hesabının dökümü henüz gelmemişse para
+  gelir sayılıyordu (vadeli hesapta bir günün faizi de sanılıyordu).
+- Hesap numarası şubesiyle yazılır: açıklamada "1234/0123456", hesabın kendi numarası "1234-0123456". Hesap defteri
+  kendi hesap numaranızı bu yazımda da tanır.
 - Hareketsiz bir dönemin özeti tabloya satır basmaz: başlığın altında birkaç boş satır, sonra dipnot ("(*) Çekilen
   tutar '-' ile gösterilmiştir."). Bakiyeyi yalnızca tablonun üstündeki "Mevcut Bakiye" yazar; o, özetin hazırlandığı
   andaki bakiyedir ("Belge Düzenleme Tarihi: 31.10.2026 - 10:30:00"). Dönem o güne kadar sürüyorsa liste o bakiyeyle

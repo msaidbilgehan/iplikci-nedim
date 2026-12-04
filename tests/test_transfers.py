@@ -9,6 +9,8 @@ from iplikci.analysis import Own, _rates, _resolve_transfers, _to_tl, build
 from iplikci.categorize import Categorizer
 from iplikci.domain.codes import AccountType, CategoryReason, TransactionKind, TransferStep
 from iplikci.domain.models import Account, ParseResult, Statement, Transaction
+from iplikci.fakes import isbank
+from iplikci.parsers import parse_document
 from iplikci.parsers.contract import Document
 
 from conftest import PEOPLE_RULES
@@ -70,6 +72,39 @@ def test_own_names_and_numbers():
     assert not own.is_self("Ayşe Soyadoğlu")
     assert own.mentions_own_account("222333444 no.lu hesaba gönderilmiştir 0111222333")
     assert not own.mentions_own_account("Fatura no 55512345")
+
+
+def test_an_account_number_printed_after_its_branch_is_the_users_own():
+    # İş Bankası numbers its accounts "1234-0654321" and prints the other account of a transfer between two of them
+    # after its branch: "1234/0654321 HESAPTAN …". Without the user's name, the number tells it is their own.
+    accounts = {
+        "isbank-1234-0654321": Account(
+            "isbank-1234-0654321",
+            "İş Bankası Vadesiz TL 1234-0654321",
+            "İş Bankası",
+            AccountType.CURRENT,
+            number="1234-0654321",
+        )
+    }
+    own = Own([], accounts)
+    assert own.mentions_own_account("1234/0654321 HESAPTAN ÖRNEK İSİM SOYADOĞLU Hesaplar Arası A")
+    assert not own.mentions_own_account("1234/0765432 HESAPTAN AYŞE SOYADOĞLU Hesaplar Arası A")  # someone else's
+    assert not own.mentions_own_account("04/12/2026 tarihli fatura")  # a date is no account number
+
+
+def test_money_from_an_own_account_at_the_bank_is_moved_before_that_accounts_summary_comes(cat):
+    # Only the deposit's summary is in: the row that brought its money names the user as the holder of the account it
+    # left, so it is an own transfer, not income. It was income until the reader read that side's name (v1.2.1), and
+    # the forecast took it for a day's interest.
+    doc = Document("vadeli.xls", "test", isbank.deposit_xls(), "sha-vadeli")
+    ds = build([(doc, parse_document(doc), None)], cat, {})
+    came = next(t for t in ds.transactions if t.amount == Decimal(-30000))
+    assert (came.kind, came.reason.transfer, came.reason.pair) == (
+        TransactionKind.OWN_TRANSFER,
+        TransferStep.OWN_NAME,
+        "",
+    )
+    assert [t.kind for t in ds.transactions if t is not came] == [TransactionKind.INCOME] * 2  # interest, its tax
 
 
 def test_a_masked_name_is_the_users_when_every_word_starts_as_shown():

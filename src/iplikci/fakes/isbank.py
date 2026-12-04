@@ -191,8 +191,10 @@ def account_xls(
     return xls_file("Hesap Özeti", head + rows[::-1] + [list(row) for row in below])
 
 
+# The side a transfer between two accounts at the bank came in names the account it left and its holder; the bank cuts
+# the text at its column's width ("… Hesaplar Arası A").
 DEPOSIT_MOVES: tuple[tuple[Move, str], ...] = (
-    (Move(date(2026, 11, 10), f"1234/0123456 HESAPTAN {HOLDER} Hesaplar Arası Akt", Decimal(30000)), "Para Transferi"),
+    (Move(date(2026, 11, 10), f"1234/0123456 HESAPTAN {HOLDER} Hesaplar Arası A", Decimal(30000)), "Para Transferi"),
     (Move(date(2026, 11, 12), "BRÜT FAİZ %30.00 ÜZERİNDEN 1 GÜN", Decimal("25.00")), "Faiz"),
     (Move(date(2026, 11, 12), "BRÜT FAİZDEN %17.50 GELİR VERGİSİ STOPAJI", Decimal("-4.38")), "Vergi"),
 )

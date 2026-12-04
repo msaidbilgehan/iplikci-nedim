@@ -710,6 +710,10 @@ def masked_as(masked: str, name: str) -> bool:
     return all(w.startswith(s) for s, w in zip(shown, words, strict=True))
 
 
+# An account number a row prints after its branch ("1234/0123456", İş Bankası); a date ("04/12/2026") is none.
+_AFTER_BRANCH = re.compile(r"\d+[/-]\d{6,}")
+
+
 class Own:
     """The user's names and account numbers, to recognise transfers between own accounts."""
 
@@ -739,9 +743,12 @@ class Own:
         return bool(f) and any(f == n or f.startswith(n + " ") or f.endswith(" " + n) for n in self.names)
 
     def mentions_own_account(self, text: str) -> bool:
-        """TEB names the receiving account even on the receiving side
-        ("222333444 no.lu hesaba gönderilmiştir"), so the row's own number counts too."""
-        digits = {d.lstrip("0") for d in re.findall(r"\d{6,}", text)}
+        """Whether a row names one of the user's accounts by its number. TEB names the receiving account even on the
+        receiving side ("222333444 no.lu hesaba gönderilmiştir"), so the row's own number counts too. İş Bankası
+        prints the other account after its branch ("1234/0123456 HESAPTAN …"), as its accounts are numbered
+        ("1234-0123456")."""
+        printed = [*re.findall(r"\d{6,}", text), *_AFTER_BRANCH.findall(text)]
+        digits = {re.sub(r"\D", "", d).lstrip("0") for d in printed}
         own = {n.lstrip("0") for n in self.numbers}
         return any(d in own or any(d.endswith(n) for n in own) for d in digits)
 
