@@ -115,7 +115,8 @@ bilgisayarlarda kapatamamalı. Bu yüzden paylaşılmazlar.
   çöp kutusunda bir süre daha tutar). Kimse başka bir bilgisayarın alt klasörüne yazmaz.
 - Bir turda en çok 300 belge ya da 200 MB taşınır. İş kaldıysa bir sonraki tur iki saniye sonra gelir. Bütün bir
   arşivin ilk kopyası böylece başka bir işi bekletmeden sürer. Kullanıcı bir alt klasörü silerse, aslını tutan
-  bilgisayarlar onu yarım saat içinde kendi alt klasörlerine yeniden koyar.
+  öteki bilgisayarlar onu yarım saat içinde kendi alt klasörlerine koyar. Bir bilgisayar kendi koyduğu bir aslı
+  ikinci kez koymaz (2026-12-15'in notu, "Turlar"): eksikliği sorun olarak söyler, eşitleme yeniden açılınca koyar.
 
 ### Katılmak, geri yüklemek, başka bilgisayara taşınmak
 
@@ -163,6 +164,16 @@ bilgisayarlarda kapatamamalı. Bu yüzden paylaşılmazlar.
   söylenir; tur sessizce durmaz.
 - Bir dosya okunamazsa (Drive o an veremedi, yarım indi) sonraki turda yeniden okunur. Yalnızca okunabilen dosya,
   değişene dek yeniden okunmaz.
+- Not (2026-12-15, v1.2.2): ilk gerçek klasörde iki şey görüldü.
+  - Google Drive, uzantısı olmayan bir PDF aslının adına ".pdf" ekledi. Yarım saatte bir klasörü yeniden listeleyen
+    tur aslı bulamadı ve yeniden koydu. Drive her kopyayı "<özet> (n).pdf" diye sakladı: 12 günde her PDF'in yüzlerce
+    kopyası. Artık adı aslın özetiyle başlayan dosya o asıldır (`library.object_of`). Bir bilgisayar klasöre koyduğu
+    bir aslı (`PUT`) ikinci kez koymaz: aslı orada yoksa tur bunu sorun olarak söyler. Eşitleme yeniden açılınca
+    eksik asıllar bir kez daha konur.
+  - Drive bir süre kullanılmayan dosyaları yalnızca bulutta tutar. macOS, launchd'nin başlattığı bir programın
+    böyle bir dosyayı indirmesine izin vermez: okuma EDEADLK ("Resource deadlock avoided") ile biter. Klasörün
+    işaret dosyası buluta kalınca turlar dokuz gün durdu. Servis başlarken bu izni kendisi için açar
+    (`sync/cloud.allow_downloads`, `setiopolicy_np`); izin yoksa sorun "dosya yalnızca bulutta duruyor" der.
 
 ### Sürümler
 

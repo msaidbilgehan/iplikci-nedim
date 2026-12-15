@@ -45,7 +45,7 @@ from ..settings import config
 from ..storage import audit, documents, events
 from ..storage import sync as stored
 from ..storage.db import Database
-from ..sync import library, machine
+from ..sync import cloud, library, machine
 from ..sync import places as known_places
 from ..sync.clock import Clock, Stamp, StampError
 from ..sync.library import Device, LibraryError
@@ -74,6 +74,7 @@ SELF = "self"  # sync_state: this computer's id, its machine, the set of data it
 CLOCK = "clock"  # sync_state: the last stamp the clock gave or saw
 LAST = "last"  # sync_state: how the last round went
 PUBLISHED = "published"  # sync_state: the digest of the pieces the state file was last written with
+PUT = "put"  # sync_state: the originals this computer put into its part of the folder; never put there twice
 CATCH_UP = "catch_up"  # sync_state: channel → since when the notifications this computer took over are to be made
 FAILED = "sync.failed"  # the system event: the sync has not worked for FAILED_AFTER; told once a day
 
@@ -92,6 +93,11 @@ APPLIED = "sync.applied"
 RECEIVED = "document.received"  # the feed's event, as a document taken in here records it
 ARRIVALS_TOLD = 50  # more documents than this coming in one round are one event that counts them
 WAITING = "öteki bilgisayarların verileri bu bilgisayara henüz inmedi; katılmak için bekleniyor"
+LOST = (
+    "bu bilgisayarın klasöre koyduğu {count} belge orada artık yok (eşitleme uygulaması kaldırmış ya da adını "
+    "değiştirmiş olabilir); kopyaları çoğalmasın diye yeniden konmadı. Onları bilerek kaldırdıysanız eşitlemeyi "
+    "kapatıp yeniden açın"
+)
 
 
 class SyncError(Exception):
@@ -287,7 +293,7 @@ def turn_on(
     except LibraryError as exc:
         raise SyncError(str(exc)) from exc
     except OSError as exc:
-        raise SyncError(f"klasöre yazılamadı: {exc.strerror or exc}") from exc
+        raise SyncError(f"klasöre yazılamadı: {cloud.reason(exc)}") from exc
     at = _iso(datetime.now(UTC))
     with ws.db() as db:
         before = _me(db)
@@ -300,6 +306,7 @@ def turn_on(
         joining = before.joining if same and before is not None else not begins
         me = Me(device, fingerprint, library_id, before.since if same and before else at, joining)
         _save_me(db, me)
+        stored.save(db, PUT, None)  # turned on anew: an original missing from the folder goes there once more
         audit.record(db, actor, ON, device, began=begins)
     config.update(ws.layout.settings, "sync", {"folder": str(path), "name": name.strip() or None})
     _forget_files(ws)
@@ -307,7 +314,7 @@ def turn_on(
     try:
         _heartbeat(path, me, settings, tuple(channels), left=False)
     except OSError as exc:
-        raise SyncError(f"klasöre yazılamadı: {exc.strerror or exc}") from exc
+        raise SyncError(f"klasöre yazılamadı: {cloud.reason(exc)}") from exc
     channels_changed()
     return status(ws)
 
@@ -405,6 +412,7 @@ class Round:
     applied: dict[str, int] = field(default_factory=dict[str, int])
     fetched: int = 0  # originals brought into the archive
     published: int = 0  # originals put into this computer's part of the folder
+    lost: int = 0  # originals this computer put into the folder that are not there now; never put again
     problem: str = ""  # why it could not do its work (Turkish); "" when it could
 
 
@@ -421,6 +429,8 @@ class _Peers:
     in_folder: dict[str, Path] = field(default_factory=dict[str, Path])  # the originals the last listing found
     listed_at: float = -LISTING_KEPT  # time.monotonic() of the last listing
     removed: int = -1  # documents removed here the last round knew: this computer's copies of new ones leave
+    put: set[str] | None = None  # the originals this computer put into the folder (PUT), as the database said
+    put_by: tuple[str, str] = ("", "")  # the set of data and the computer's id put belongs to
 
     def listing(self, path: Path, fresh: bool = False) -> dict[str, Path]:
         """The folder's originals; listed again when asked, or when the last listing is older than LISTING_KEPT
@@ -489,7 +499,7 @@ def _round(ws: Workspace, channels: Callable[[], Sequence[str]], at: datetime) -
     except (Busy, sqlite3.OperationalError):
         applied = None  # a long reading holds the documents, or the database stayed busy: the next round merges
     except OSError as exc:
-        return _failed(ws, at, f"eşitleme klasörü okunamadı: {exc.strerror or exc}")
+        return _failed(ws, at, f"eşitleme klasörü okunamadı: {cloud.reason(exc)}")
     if applied is not None:
         result.applied = dict(applied.counts)
         result.refresh = applied.changes_numbers
@@ -503,7 +513,9 @@ def _round(ws: Workspace, channels: Callable[[], Sequence[str]], at: datetime) -
             _publish_state(ws, db, path, me)
         _heartbeat_if_due(ws, path, me, settings, ready, at)
     except OSError as exc:
-        return _failed(ws, at, f"eşitleme klasörüne yazılamadı: {exc.strerror or exc}")
+        return _failed(ws, at, f"eşitleme klasörüne yazılamadı: {cloud.reason(exc)}")
+    if result.lost:
+        problems.append(LOST.format(count=result.lost))
     result.problem = "; ".join(problems)
     _record(ws, at, result)
     return result
@@ -580,7 +592,7 @@ def _read_state(path: Path, me: Me) -> tuple[Published | None, str]:
     except FileNotFoundError:
         return None, ""
     except OSError as exc:
-        return None, f"durum dosyası okunamadı ({exc.strerror or exc})"
+        return None, f"durum dosyası okunamadı ({cloud.reason(exc)})"
     try:
         published = decode_state(data, shared.valid)
     except Newer as exc:
@@ -669,24 +681,51 @@ def _put_originals(ws: Workspace, path: Path, me: Me, peers: _Peers, result: Rou
                 peers.in_folder.pop(sha256, None)
         peers.removed = len(removed)
     local = [sha for sha in ws.vault.objects() if sha in winners and sha not in removed_here]
-    missing = [sha for sha in local if sha not in peers.listing(path)]
+    put = _put_here(ws, me, peers)
+    listed = peers.listing(path)
+    result.lost = sum(1 for sha in local if sha in put and sha not in listed)
+    missing = [sha for sha in local if sha not in listed and sha not in put]
     if not missing:
         return
     listing = peers.listing(path, fresh=True)
     budget = BYTES_PER_ROUND
-    for sha256 in missing:
-        if sha256 in listing:
-            continue
-        if result.published >= OBJECTS_PER_ROUND or budget <= 0:
-            result.more = True
-            return
-        try:
-            budget -= library.publish(path, me.device, sha256, ws.vault.path(sha256))
-        except ValueError:
-            log.error("an original no longer matches its name; it was not put into the sync folder")
-            continue
-        listing[sha256] = library.object_path(path, me.device, sha256)
-        result.published += 1
+    newly = 0
+    try:
+        for sha256 in missing:
+            if sha256 in listing:
+                continue
+            if result.published >= OBJECTS_PER_ROUND or budget <= 0:
+                result.more = True
+                return
+            try:
+                budget -= library.publish(path, me.device, sha256, ws.vault.path(sha256))
+            except ValueError:
+                log.error("an original no longer matches its name; it was not put into the sync folder")
+                continue
+            listing[sha256] = library.object_path(path, me.device, sha256)
+            put.add(sha256)
+            newly += 1
+            result.published += 1
+    finally:
+        if newly:
+            with ws.db() as db:
+                stored.save(db, PUT, {"library": me.library, "device": me.device, "objects": sorted(put)})
+
+
+def _put_here(ws: Workspace, me: Me, peers: _Peers) -> set[str]:
+    """The originals this computer put into its part of the folder of its set of data (PUT), read once a run. One of
+    them is never put there again: when it is gone, the sync service renamed or removed it, and a new copy would be
+    renamed or removed the same way (Google Drive made a copy a round of each PDF it had renamed)."""
+    if peers.put is not None and peers.put_by == (me.library, me.device):
+        return peers.put
+    with ws.db() as db:
+        found = stored.load(db, PUT)
+    value = cast(dict[str, Any], found) if isinstance(found, dict) else {}
+    objects = value.get("objects")
+    same = value.get("library") == me.library and value.get("device") == me.device
+    peers.put = {str(s) for s in cast(list[Any], objects)} if same and isinstance(objects, list) else set()
+    peers.put_by = (me.library, me.device)
+    return peers.put
 
 
 # --- merging -------------------------------------------------------------------------------------------------

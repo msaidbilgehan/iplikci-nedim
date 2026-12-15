@@ -26,6 +26,7 @@ from ..ingest.inbox import InboxWatcher
 from ..ingest.mail.idle import IdleWatcher
 from ..ingest.telegram import BotWatcher, Heard
 from ..jobs.worker import Worker
+from ..sync import cloud
 from ..sync.watcher import SyncWatcher
 from ..update.install import Kind
 from . import instance, logs
@@ -264,6 +265,7 @@ def run(ws: Workspace, announce: Callable[[str], None] = _say) -> int:
     try:
         with instance.held(ws.run, holder), logs.kept(ws.logs):
             log.info("service %s starting on port %d", __version__, ws.port)
+            cloud.allow_downloads()  # macOS: a sync folder's file kept in the cloud only comes down when read
             lifecycle.drop_stale_removal(ws)
             if lifecycle.apply_pending_restore(ws) is not None:
                 ws = Workspace.load(ws.home)  # the backup's settings: its port, its e-mail way, its names

@@ -10,6 +10,7 @@ from ..app.sync import SyncError
 from ..app.workspace import Workspace
 from ..domain.codes import Actor
 from ..service import client, instance
+from ..sync import cloud
 from .common import local_time, open_workspace
 
 CHANNEL_WORDS = {"telegram": "Telegram", "email": "e-posta"}
@@ -59,6 +60,7 @@ def sync_command(argv: list[str]) -> int:
         if args.komut == "simdi":
             if instance.current(ws.run) is not None:
                 return _wake(ws, "Servis eşitleme turunu başlattı; sonucu: iplikci esitleme durum")
+            cloud.allow_downloads()
             done = sync.run_round(ws, lambda: notify.external_ready(ws))
             print(f"Tur bitti: {done.fetched} belge geldi, {done.published} belge klasöre kondu.")
             if done.problem:

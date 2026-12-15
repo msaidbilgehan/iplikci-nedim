@@ -11,7 +11,9 @@
 Each file has one writer, so the sync service never meets two computers changing one file. A file is written beside
 its place under a name of its own and moved over it: a computer reading it gets the old file or the new one, never
 half (and one the sync service brought only halfway is refused by its reader and read again in the next round). The
-originals are named by their content and never change; a copy is checked against its name before it is used.
+originals are named by their content and never change; a copy is checked against its name before it is used. The
+sync service may add to an original's name (Google Drive gives a PDF its ".pdf"): the name still begins with the
+digest (object_of).
 """
 
 import hashlib
@@ -28,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from ..vault import trash
+from . import cloud
 
 MARKER = "iplikci-esitleme.json"
 README = "BENİOKU.txt"
@@ -96,7 +99,7 @@ def marker(folder: Path) -> str | None:
     except FileNotFoundError:
         return None
     except OSError as exc:
-        raise LibraryError(f"eşitleme klasörünün işareti okunamadı: {exc.strerror or exc}") from exc
+        raise LibraryError(f"eşitleme klasörünün işareti okunamadı: {cloud.reason(exc)}") from exc
     try:
         value: Any = json.loads(data.decode("utf-8"))
         library = value["library"]
@@ -215,8 +218,22 @@ def object_path(folder: Path, device: str, sha256: str) -> Path:
     return device_dir(folder, device) / OBJECTS / sha256[:2] / sha256
 
 
+def object_of(name: str) -> str | None:
+    """The sha256 of the original a file in the folder holds, by its name; None for any other file. A sync service
+    may rename what it keeps: Google Drive gives a PDF without an extension its ".pdf", and another file written under
+    a taken name "<name> (1).pdf". A name that begins with the digest and goes on with no other hex digit is that
+    original (a half-written one begins with a dot)."""
+    sha256 = name[:64]
+    if not _SHA256.fullmatch(sha256) or name.endswith(_WRITING):
+        return None
+    if len(name) > 64 and name[64] in "0123456789abcdef":
+        return None
+    return sha256
+
+
 def objects(folder: Path, device: str) -> dict[str, Path]:
-    """The originals a computer put in the folder, by sha256 (by their names; a copy is checked when it is used)."""
+    """The originals a computer put in the folder, by sha256 (by their names; a copy is checked when it is used): the
+    file under the digest alone where there is one, otherwise one the sync service renamed (object_of)."""
     root = device_dir(folder, device) / OBJECTS
     found: dict[str, Path] = {}
     try:
@@ -225,12 +242,13 @@ def objects(folder: Path, device: str) -> dict[str, Path]:
         return found
     for group in groups:
         try:
-            entries = list(group.iterdir())
+            entries = sorted(group.iterdir(), key=lambda p: (len(p.name), p.name))  # the digest alone first
         except OSError:
             continue
         for path in entries:
-            if _SHA256.fullmatch(path.name) and path.name.startswith(group.name):
-                found[path.name] = path
+            sha256 = object_of(path.name)
+            if sha256 is not None and sha256.startswith(group.name):
+                found.setdefault(sha256, path)
     return found
 
 

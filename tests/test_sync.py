@@ -1,9 +1,12 @@
 """The sync folder (ADR-0025, F22): two computers' data folders sharing one folder that a sync service would mirror.
 Each test's computers are data folders beside each other; the "Google Drive" is a plain folder."""
 
+import ctypes
+import errno
 import json
 import shutil
 import sqlite3
+import sys
 import tempfile
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -33,7 +36,7 @@ from iplikci.storage import (
 )
 from iplikci.storage import db as database
 from iplikci.storage import sync as stored
-from iplikci.sync import library, machine, places
+from iplikci.sync import cloud, library, machine, places
 from iplikci.sync.clock import Clock, Stamp
 from iplikci.sync.state import Entry, Kind, Published, StateError, decode, encode, merge
 
@@ -974,3 +977,98 @@ def test_a_settings_change_waits_when_the_file_changed_since_it_was_compared(a):
     assert config.load(a.layout.settings).notify.quiet_hours == "22:00-07:00"
     with pytest.raises(shared_module.Waits):
         shared_module.put_file(a, Kind.SETTING, "notify.quiet_hours", '"23:00-08:00"', expected="eski bir özet")
+
+
+# --- the sync service's own ways: renamed originals, files kept in the cloud only (2026-12-15) -----------------------
+
+SHA = "ab" * 32
+
+
+@pytest.mark.parametrize(
+    ("name", "sha"),
+    [
+        (SHA, SHA),
+        (f"{SHA}.pdf", SHA),  # Google Drive gives a PDF without an extension its ".pdf"
+        (f"{SHA} (12).pdf", SHA),  # and one more written under a taken name a number
+        (f"{SHA} (1)", SHA),
+        (f".{SHA[:12]}.k3j9.yaziliyor", None),  # half-written
+        (f"{SHA}.yaziliyor", None),
+        (f"{SHA}0", None),  # a longer digest is no original of ours
+        (SHA[:63], None),
+        ("BENİOKU.txt", None),
+    ],
+)
+def test_an_original_is_known_by_the_digest_its_name_begins_with(name, sha):
+    assert library.object_of(name) == sha
+
+
+def test_the_original_under_the_digest_alone_stands_for_its_renamed_copies(drive):
+    group = library.object_path(drive, "a1b2c3d4e5f6", SHA).parent
+    group.mkdir(parents=True)
+    for name in (f"{SHA} (1).pdf", f"{SHA}.pdf", f"{'ab' * 31}cd", f".{SHA[:12]}.x.yaziliyor"):
+        (group / name).write_bytes(b"x")
+    assert library.objects(drive, "a1b2c3d4e5f6") == {
+        SHA: group / f"{SHA}.pdf",
+        f"{'ab' * 31}cd": group / f"{'ab' * 31}cd",
+    }
+    (group / SHA).write_bytes(b"x")
+    assert library.objects(drive, "a1b2c3d4e5f6")[SHA] == group / SHA
+
+
+def test_an_original_the_sync_service_renamed_is_in_the_folder_and_never_put_there_again(a, b, drive):
+    # Google Drive renamed each PDF the rounds put into the folder; a round that listed the folder anew found the
+    # PDF missing and put it there once more, and Drive kept each copy as "<digest> (n).pdf": hundreds of copies of
+    # every PDF within days.
+    add(a, "ocak.xls", teb.account_export(JANUARY))
+    sync.turn_on(a, str(drive))
+    rounds(a)
+    [sha] = list(a.vault.objects())
+    put = library.object_path(drive, _device(a), sha)
+    put.rename(put.with_name(f"{sha}.pdf"))
+    for _ in range(3):
+        sync._peers.clear()  # a run that lists the folder anew, as after every restart of the service
+        rounds(a)
+    assert [p.name for p in put.parent.iterdir()] == [f"{sha}.pdf"]
+    assert sync.status(a).waiting_up == 0 and not sync.status(a).problem
+    sync.turn_on(b, str(drive))
+    rounds(b, a, b)
+    assert b.vault.has(sha)  # brought in from the renamed copy, checked against its digest
+
+
+def test_an_original_gone_from_the_folder_is_never_put_again_until_the_sync_is_turned_on_anew(a, drive, tmp_path):
+    add(a, "ocak.xls", teb.account_export(JANUARY))
+    sync.turn_on(a, str(drive))
+    rounds(a)
+    [sha] = list(a.vault.objects())
+    put = library.object_path(drive, _device(a), sha)
+    put.rename(tmp_path / "baska-bir-ad.pdf")  # renamed past knowing, or removed
+    for _ in range(2):
+        sync._peers.clear()
+        result = sync.run_round(a)
+        assert result.published == 0 and result.lost == 1 and "artık yok" in result.problem
+    assert not put.exists()
+    sync.turn_on(a, str(drive))  # the user turns it on again: the original goes there once more
+    rounds(a)
+    assert put.is_file() and not sync.status(a).problem
+
+
+def test_a_mark_kept_in_the_cloud_only_that_cannot_come_down_says_so(a, drive, monkeypatch):
+    sync.turn_on(a, str(drive))
+    read_bytes = Path.read_bytes
+
+    def refused(path: Path) -> bytes:
+        if path.name == library.MARKER:  # what macOS says to a program that may not bring a placeholder down
+            raise OSError(errno.EDEADLK, "Resource deadlock avoided")
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refused)
+    result = sync.run_round(a)
+    assert not result.ran and "işareti okunamadı: dosya yalnızca bulutta duruyor" in result.problem
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="macOS's placeholders of files kept in the cloud only")
+def test_the_service_may_bring_down_the_files_a_sync_service_keeps_in_the_cloud_only():
+    # launchd starts the service with the downloads turned off: reading a placeholder failed with EDEADLK.
+    assert cloud.allow_downloads()
+    libc = ctypes.CDLL(None)
+    assert libc.getiopolicy_np(3, 0) == 2  # IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, the process: ON
