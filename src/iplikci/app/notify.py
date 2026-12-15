@@ -131,13 +131,17 @@ class Rules:
 
 
 def load_rules(ws: Workspace) -> Rules:
+    """The user's rules, with the shipped ones of a set their file has not seen (rules.with_shipped), or the shipped
+    rules until the user changes one."""
     path = ws.layout.alert_rules
     if not path.exists():
         return Rules(list(DEFAULTS), own=False)
     try:
-        return Rules(alert_rules.parse(path.read_text(encoding="utf-8"), path.name), own=True)
+        text = path.read_text(encoding="utf-8")
+        found = alert_rules.parse(text, path.name)
     except (RulesError, OSError, UnicodeDecodeError) as exc:
         return Rules(list(DEFAULTS), own=True, problem=str(exc))
+    return Rules(alert_rules.with_shipped(found, alert_rules.shipped_seen(text)), own=True)
 
 
 def check_rules(ws: Workspace, found: Sequence[AlertRule]) -> str:

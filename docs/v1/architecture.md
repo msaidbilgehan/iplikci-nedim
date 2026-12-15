@@ -565,6 +565,13 @@ sorar:
 - yedek alınamadı,
 - eşitleme çalışmıyor (v1.1.0, ADR-0025).
 
+Kullanıcı bir kuralı değiştirince dosya onundur. Dosya gördüğü hazır kuralların sürümünü bir yorum satırında yazar
+(`# hazir_kurallar: 2`; `notify.rules.SHIPPED_MARK`). Sonradan gelen bir hazır kural (`SHIPPED_LATER`), dosyada
+aynı adda ya da aynı olayı izleyen bir kural yoksa kullanıcının kurallarına katılır (`with_shipped`) ve Bildirimler
+ekranında görünür. Dosya kaydedilince sayı güncellenir: kullanıcının sildiği hazır kural geri gelmez. 1.2.2'ye dek
+gelmiyordu: 1.1.0'dan önce yazılmış bir dosyada "eşitleme çalışmıyor" yoktu ve günlerce duran eşitleme yalnızca
+Pano'da görünüyordu.
+
 Aşama 5'te (2026-11-02) bunlara ay bitti ile tarayıcı eklentisinin iki uyarısı (bir gündür görünmüyor, Gmail sayfasını
 tanımadı) eklendi. Kurallar `notify` paketinde, teslimler `app.notify`'da ve `notifications` tablosundadır:
 - Bir kural `kosul`'da `gun`, `tutar` ve `metin`'i yalnızca olayı onları taşıyorsa kullanabilir.

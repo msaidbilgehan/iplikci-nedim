@@ -591,6 +591,37 @@ def test_saved_rules_keep_the_file_before_and_are_audited(ws):
         ]
 
 
+def _written_before_the_mark(rules: list[AlertRule]) -> str:
+    """The rule file as a version before 1.2.2 wrote it: no word of the shipped rules it had seen."""
+    text = alert_rules.dump(rules)
+    assert alert_rules.shipped_seen(text) == alert_rules.SHIPPED_SET
+    return "".join(line for line in text.splitlines(keepends=True) if alert_rules.SHIPPED_MARK not in line)
+
+
+def test_a_rule_shipped_after_the_users_own_file_joins_it_and_never_comes_back_once_removed(ws, desk):
+    # The user's file was written before "Eşitleme çalışmıyor" was shipped: a sync that stopped for days was told
+    # nowhere but on the Pano.
+    older = [r for r in DEFAULTS if r.event != E.SYNC_FAILED]
+    own = AlertRule("Son ödemeye 1 hafta", E.PAYMENT_DUE_SOON, Condition(days=7), note="Döviz bozdurun")
+    ws.layout.alert_rules.parent.mkdir(parents=True, exist_ok=True)
+    ws.layout.alert_rules.write_text(_written_before_the_mark([*older, own]), encoding="utf-8")
+    found = notify.load_rules(ws)
+    assert found.own and [r.name for r in found.rules] == [*(r.name for r in older), own.name, "Eşitleme çalışmıyor"]
+    started(ws)
+    happen(ws, E.SYNC_FAILED, "2026-12-07")
+    notify.run(ws, NOON)
+    assert [m.title for m in desk.got] == ["Eşitleme çalışmıyor"]
+    notify.save_rules(ws, [r for r in found.rules if r.event != E.SYNC_FAILED], Actor.USER)  # the user removes it
+    assert E.SYNC_FAILED not in {r.event for r in notify.load_rules(ws).rules}
+
+
+def test_a_users_own_rule_on_a_later_shipped_rules_event_keeps_that_one_away(ws):
+    mine = AlertRule("Drive durdu", E.SYNC_FAILED, channels=(Channel.TELEGRAM,))
+    ws.layout.alert_rules.parent.mkdir(parents=True, exist_ok=True)
+    ws.layout.alert_rules.write_text(_written_before_the_mark([mine]), encoding="utf-8")
+    assert notify.load_rules(ws).rules == [mine]
+
+
 def test_a_broken_rule_file_leaves_the_shipped_rules_in_place_and_says_why(ws):
     ws.layout.alert_rules.parent.mkdir(parents=True, exist_ok=True)
     ws.layout.alert_rules.write_text("- {ad: X, olay: yok}", encoding="utf-8")

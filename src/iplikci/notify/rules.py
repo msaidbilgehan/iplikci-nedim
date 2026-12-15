@@ -15,6 +15,7 @@ the notification there (app.notify). A file the program would not read is refuse
 """
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
@@ -113,6 +114,15 @@ DEFAULTS: tuple[AlertRule, ...] = (
     _rule("Eşitleme çalışmıyor", E.SYNC_FAILED),
 )
 
+# The shipped rules that came after a user's own file could be written, by the set they came with; every other one is
+# set 1. A file says the newest set it has seen (SHIPPED_MARK, which dump writes); one that says none was written
+# before set 2. Loading it, the rules of a newer set that the file has no rule of the same name or event for join it
+# (with_shipped): a rule the user removed after seeing it never comes back.
+SHIPPED_LATER: dict[str, int] = {"Eşitleme çalışmıyor": 2}
+SHIPPED_SET = max(SHIPPED_LATER.values())
+SHIPPED_MARK = "hazir_kurallar"
+_SHIPPED_SEEN = re.compile(rf"^#\s*{SHIPPED_MARK}:\s*(\d+)", re.MULTILINE)
+
 HEADER = """\
 # Bildirim kuralları (İplikçi Nedim). Her kural bir olayı izler; olay olunca bildirim, uygulamadaki bildirim
 # kutusuna ve seçilen kanallara gider. Bir olay için her kanala tek bildirim gider.
@@ -125,6 +135,9 @@ HEADER = """\
 #   sessiz_saat  false: sessiz saatte de hemen gider (yazılmazsa sessiz saatte özete kalır)
 #   acik      false: kural kapalı
 #   not       isteğe bağlı: kuralın her bildiriminin sonuna eklenen yazınız, ör. "EUR bozdurmayı unutmayın"
+#
+# Aşağıdaki sayıyı program yazar: dosyanın gördüğü hazır kuralların sürümü. Programla yeni bir hazır kural
+# gelince kurallarınıza katılır ve Bildirimler ekranında görünür; sildiğiniz bir hazır kural geri gelmez.
 """
 
 
@@ -163,6 +176,24 @@ def parse(text: str, name: str = "alerts.yaml") -> list[AlertRule]:
         seen.add(rule.key)
         rules.append(rule)
     return rules
+
+
+def shipped_seen(text: str) -> int:
+    """The newest set of shipped rules a file's text has seen (SHIPPED_MARK); 1 for a file that says none."""
+    found = _SHIPPED_SEEN.search(text)
+    return int(found.group(1)) if found else 1
+
+
+def with_shipped(rules: Sequence[AlertRule], seen: int) -> list[AlertRule]:
+    """A file's rules with the shipped ones of a newer set than it has seen, where it has no rule of the same name or
+    event: a rule the program began to ship later reaches a user who wrote their own rules before (until 1.2.2 it
+    did not, and a sync that had stopped for days was told to nobody)."""
+    names = {r.key for r in rules}
+    events = {r.event for r in rules}
+    newer = [
+        d for d in DEFAULTS if SHIPPED_LATER.get(d.name, 1) > seen and d.key not in names and d.event not in events
+    ]
+    return [*rules, *newer]
 
 
 def _read(item: Any, where: str) -> AlertRule:
@@ -278,7 +309,7 @@ def _quoted(text: str) -> str:
 
 def dump(rules: Sequence[AlertRule]) -> str:
     """The rules as the file writes them, after its explanation; parse(dump(rules)) gives them back."""
-    lines = [HEADER]
+    lines = [HEADER + f"# {SHIPPED_MARK}: {SHIPPED_SET}"]
     for rule in rules:
         lines.append(f"- ad: {_quoted(rule.name)}")
         lines.append(f"  olay: {rule.event}")
