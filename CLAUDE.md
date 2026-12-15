@@ -43,8 +43,9 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   - Non-bank bills and receipts (UBL-TR e-invoices so far) are kept and matched to the bank's rows, never counted
     (F14); the user adds non-bank senders on the System screen.
 - Phase 5 (notifications) turns the feed's events into notifications by the rules of `rules/alerts.yaml` (16 shipped
-  rules while the user has none of their own); the feed now also tells payments due soon, a balance going below zero,
-  missing payments, late income, price changes and large spending.
+  rules while the user has none of their own, 17 since v1.1.0; a later one joins a user's own file, v1.2.2); the feed
+  now also tells payments due soon, a balance going below zero, missing payments, late income, price changes and large
+  spending.
   - Channels: the in-app box, desktop (macOS and Linux; Windows comes with its check), Telegram (the user's own bot,
     its token only in the keychain and typed by the user) and e-mail to the user's own address (only with an IMAP
     app-password account).
@@ -633,6 +634,21 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     than `analysis.MOST_INTEREST` a year for the balances it is found to pay for tells no rate (`_MOST_A_DAY`): a
     term's interest paid at its end, days a missing list leaves out. Until then the transfer was a day's interest
     on the balance before it, a rate of thousands of percent a year added every day.
+- v1.2.2 (2026-12-15): the user asked how things stood. The sync had stood still since 6 December, Google Drive held
+  hundreds of copies of every PDF original, and no notification had said so.
+  - Google Drive gives an original without an extension its ".pdf". `app/sync._put_originals` put it into the folder
+    again whenever the listing was fresh (every 30 minutes, every restart), and Drive kept each copy as
+    "<sha256> (n).pdf". `library.object_of`: a name that begins with the digest is that original, the plain name first.
+    `PUT` (sync_state) holds the originals this computer put; one of them is never put again (`Round.lost`, the problem
+    `LOST`), and `turn_on` forgets the record.
+  - launchd starts the service with `IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES` off. Reading a file Drive keeps in the
+    cloud only failed with EDEADLK, and the marker stopped every round. `sync/cloud.allow_downloads` turns it on as
+    the service (or the CLI's own round) starts. `cloud.reason` says EDEADLK in Turkish.
+  - A user's `alerts.yaml` written before 1.1.0 had no "Eşitleme çalışmıyor". The file now says the newest set of
+    shipped rules it has seen (`# hazir_kurallar: 2`, `notify.rules.SHIPPED_MARK`). A shipped rule of a newer set
+    (`SHIPPED_LATER`) joins the loaded rules when none has its name or event (`with_shipped`). A saved file says the
+    newest set, so a rule the user removed stays away.
+  - The copies already in a Drive folder stay where they are. Removing them is the user's decision.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
@@ -803,6 +819,7 @@ guide). v1.1.0 added `sync` (`clock`, `state`, `library` the folder's layout, `p
 is put in place), `storage/sync`, `api/routes/sync` and `cli/sync`; in `web/`, `components/settings/SyncCard`.
 v1.1.3 added `storage/closures` (the accounts the user closed); in `web/`, `components/accounts/ClosingForm`.
 v1.2.0 added `fx/nbp` (the price of a gram of gold, ADR-0026).
+v1.2.2 added `sync/cloud` (the files a sync service keeps in the cloud only).
 The rest keeps the MVP's flat layout (`analysis`, `insights`, `month_end`, `report` with its `templates`, …) until the
 phases in the roadmap's MVP module table move it. Next to them: `fakes` (the fake document builders and every
 reader's specimens, shared with the tests and the demo), `demo` (the demo data folder), `baseline` (the verification

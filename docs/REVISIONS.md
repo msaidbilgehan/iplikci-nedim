@@ -11,6 +11,13 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-15 (82) — Eşitleme klasöründe çoğalan kopyalar (v1.2.2):
+  - [ADR-0025](adr/0025-sync-folder.md), "Belgeler" ve "Turlar": Drive'ın adını değiştirdiği asıllar, bir bilgisayarın
+    bir aslı ikinci kez koymaması ve yalnızca bulutta duran dosyalar (2026-12-15'in notu).
+  - [Mimari](v1/architecture.md) §14: sonradan gelen hazır kurallar kullanıcının kendi kurallarına katılır.
+  - Kullanıcı son durumu sordu. Eşitlemenin 6 Aralık'tan beri durduğu, Drive'da aynı belgelerin yüzlerce kopyası
+    biriktiği ve bunu hiçbir bildirimin söylemediği görüldü.
+
 - 2026-12-04 (81) — Vadeli hesaba gelen aktarma faiz sayılmıyor (v1.2.1):
   - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Nakit akışı öngörüsü": vadeli hesabın faizi yalnızca
     bankanın işlediği faiz satırlarıdır; bir mevduatın bir yılda kazanabileceğinden fazlasını ödeyen satır oran

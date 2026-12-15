@@ -4,6 +4,24 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.2] — 2026-12-15 — Eşitleme klasöründe çoğalan kopyalar
+
+### Düzeltilenler
+
+- Google Drive, eşitleme klasörüne konan PDF belgelerin adına ".pdf" ekliyordu. Program belgeyi eski adıyla
+  bulamayınca klasöre yeniden koyuyordu, Drive da her seferinde yeni bir kopya saklıyordu ("… (1).pdf",
+  "… (2).pdf"). Birkaç günde her PDF'in yüzlerce kopyası birikebiliyordu.
+  - Artık adı belgenin özetiyle başlayan dosya o belge sayılır.
+  - Program klasöre koyduğu bir belgeyi ikinci kez koymaz. Belge klasörden kaybolursa bunu Ayarlar'daki Eşitleme ve
+    yedek bölümünde söyler.
+  - Klasörde daha önce birikmiş kopyalar yerinde durur. Program onları belgenin kopyası sayar ve yenisini yapmaz.
+- Google Drive bir süre kullanılmayan dosyaları yalnızca bulutta tutar. macOS, arka planda çalışan servisin bu
+  dosyaları indirmesine izin vermiyordu. Eşitleme klasörünün işaret dosyası bulutta kalınca eşitleme durdu. Servis
+  artık bu dosyaları gerektiğinde indirir. İndiremezse Ayarlar "dosya yalnızca bulutta duruyor" der.
+- "Eşitleme çalışmıyor" bildirimi, bildirim kurallarını 1.1.0'dan önce değiştirmiş kullanıcılara hiç gitmiyordu.
+  Programla sonradan gelen hazır kurallar artık kendi kurallarınıza da katılır ve Bildirimler ekranında görünür.
+  Sildiğiniz bir hazır kural geri gelmez.
+
 ## [1.2.1] — 2026-12-04 — Vadeli hesaba gelen aktarma faiz sayılmıyor
 
 ### Düzeltilenler
