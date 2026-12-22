@@ -51,6 +51,9 @@ SHIPPED = {
     # v0.9.16: the receipts the banks' apps share, sent the same way.
     "teb.transfer_receipt",
     "vakifbank.receipt",
+    # v1.2.3: the receipts of a transfer to another bank, which the account lists print without the other side's name.
+    "teb.interbank_receipt",
+    "isbank.edekont",
 }
 
 

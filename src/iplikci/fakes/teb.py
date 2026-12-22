@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from ..domain.labels import format_amount
+from ..domain.money import round_half_up
 from ..parsers.pdf import Line, Word
 from . import HOLDER, CardRow, CardTerms, Move, Specimen, charged, with_balances
 from .files import CHAR, Run, text_pdf
@@ -356,14 +357,78 @@ def transfer_receipt(
     )
 
 
+def interbank_receipt(
+    amount: Decimal,
+    day: date,
+    payee: str = "Örnek Alacaklı",
+    number: str = "123456789",
+    holder: str = HOLDER,
+    fee: Decimal | None = Decimal("12.19"),
+    text: str = "aylık gönderim",
+) -> bytes:
+    """A TEB "Bankalararası Para Transfer Dekontu" of the paying account: the receiving bank's name on the movement's
+    line, the fee and its BSMV under it, and the other side named ("Alacaklı Adı")."""
+    paid = format_amount(amount)
+    bank = "ÖRNEK BANKASI A.Ş."
+    charged = []
+    if fee is not None:
+        tax = round_half_up(fee * Decimal("0.05"))
+        charged = [
+            (48, 296, "FAST Ücreti:"),
+            (287, 296, f"Valör:{day:%d/%m/%y}"),
+            (368, 296, "TL"),
+            (437, 296, f"{format_amount(fee)}-"),
+            (48, 307, "FAST Ücreti BSMV:"),
+            (287, 307, f"Valör:{day:%d/%m/%y}"),
+            (368, 307, "TL"),
+            (437, 307, f"{format_amount(tax)}-"),
+        ]
+        total = format_amount(amount + fee + tax)
+    else:
+        total = paid
+    return text_pdf(
+        [
+            (44, 97, "Türk Ekonomi Bankası A.Ş."),
+            (44, 109, "Ticaret Sicil:000000,Mersis:0000000000000000"),
+            (44, 132, "Deneme Mah. Örnek Cad. No: 1 Ümraniye 34768/İSTANBUL|www.teb.com.tr"),
+            (185, 161, "BANKALARARASI PARA TRANSFER DEKONTU"),
+            (287, 179, f"Tarih-Saat: {day:%d/%m/%Y} 15.43"),
+            (289, 188, "İşlem No: 00012345 SYS"),
+            (48, 221, "Müşteri Numarası:10000002"),
+            (169, 221, f"Hesap Sahibi:{holder}"),
+            (48, 232, f"Hesap Numarası:{number}-TL"),
+            (169, 232, "Hesap Şubesi:CEPTETEB-999"),
+            (48, 242, f"IBAN:TR00 0003 2000 0000 0{number[:3]} {number[3:7]} {number[7:]}"),
+            (48, 253, "FAST No:600000001"),
+            (48, 285, f"{bank}:"),
+            (287, 285, f"Valör:{day:%d/%m/%y}"),
+            (368, 285, "TL"),
+            (437, 285, f"{paid}-"),
+            *charged,
+            (48, 320, f"Hesaptan toplam TL.{total} ödenmiştir."),
+            (48, 379, f"Alacaklı Adı:{payee}"),
+            (48, 390, "Alacaklı Hesap:TR00 0001 0000 0000 0000 0000 01"),
+            (48, 401, f"Alacaklı Banka:{bank}"),
+            (48, 429, f"Sayın {holder}"),
+            (298, 429, f"Açıklama: {text}"),
+            (298, 492, "İşlem Tipi: Bireysel Ödeme"),
+            (298, 503, "İşlem Yeri: CEPTETEB Mobil Bankacılık Uygulaması"),
+            (44, 577, "Elektronik olarak onaylanmıştır."),
+        ],
+        size=6.75,
+    )
+
+
 def specimens() -> list[Specimen]:
     payment = card_payment_receipt(Decimal(3250), date(2026, 10, 15))
     export = account_export(running_rows(list(ACCOUNT_MOVES)))
     transfer = transfer_receipt(Decimal(2500), date(2026, 11, 10))
+    interbank = interbank_receipt(Decimal(1500), date(2026, 11, 12))
     return [
         Specimen("teb-bonus-ekstre.pdf", bonus_statement(), "teb.bonus_card", "teb-1234", 7),
         Specimen("teb-kart-odeme-dekontu.pdf", payment, "teb.card_payment_receipt", "teb-1234", 1),
         Specimen("teb-hesap-hareketlerim.xls", export, "teb.account_html", "teb-123456789", 4),
         Specimen("teb-dijital-hesap-cuzdani.pdf", passbook(), "teb.passbook", "teb-123456789", 10),
         Specimen("teb-banka-ici-havale-dekontu.pdf", transfer, "teb.transfer_receipt", "teb-123456789", 1),
+        Specimen("teb-bankalararasi-transfer-dekontu.pdf", interbank, "teb.interbank_receipt", "teb-123456789", 3),
     ]

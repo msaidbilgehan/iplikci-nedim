@@ -313,6 +313,78 @@ def test_teb_transfer_receipt_of_a_company_stays_out_of_scope():
     assert found.value.business
 
 
+# --- İş Bankası e-Dekont ----------------------------------------------------------------------------
+
+
+def test_isbank_edekont_reads_the_incoming_side_and_names_both_parties():
+    r = read(isbank.edekont(other="VELİ ÖRNEKSOY"))
+    [account], [came] = r.accounts, r.transactions
+    assert account.id == "isbank-1234-0123456"  # the İş Bankası IBAN of the two is the user's own account
+    assert (came.date, came.amount, came.kind, came.counterparty) == (
+        date(2026, 12, 4),
+        Decimal("-19995.00"),
+        TransactionKind.TRANSFER_CANDIDATE,
+        "VELİ ÖRNEKSOY",
+    )
+    assert came.description == "Gelen FAST ← VELİ ÖRNEKSOY (Türk Ekonomi Bankası A.Ş.) — FAİZE YATIRMA"
+    assert (r.title, r.holder, r.receipt_key) == ("Gelen FAST", HOLDER, "isbank-edekont-A042026181640248")
+    assert came.ref is not None and came.ref.page == 1
+
+
+def test_isbank_edekont_of_money_sent_takes_the_senders_side():
+    r = read(isbank.edekont(incoming=False, other="VELİ ÖRNEKSOY", text="kira"))
+    [sent] = r.transactions
+    assert (sent.amount, sent.counterparty) == (Decimal("19995.00"), "VELİ ÖRNEKSOY")
+    assert sent.description.startswith("Giden FAST → VELİ ÖRNEKSOY")
+
+
+def test_isbank_edekont_reads_a_receipt_that_prints_the_other_sides_iban_too():
+    # Then the bank is known from that IBAN, under the name the program gives it.
+    r = read(isbank.edekont(other="VELİ ÖRNEKSOY", other_iban="TR00 0003 2000 0000 0123 4567 89"))
+    assert r.transactions[0].description.startswith("Gelen FAST ← VELİ ÖRNEKSOY (TEB)")
+
+
+def test_isbank_edekont_drops_a_note_that_says_nothing():
+    [row] = read(isbank.edekont(text=".")).transactions
+    assert row.description == "Gelen FAST ← ÖRNEK KULLANICI (Türk Ekonomi Bankası A.Ş.)"
+
+
+# --- TEB bankalararası transfer dekontu --------------------------------------------------------------
+
+
+def test_teb_interbank_receipt_names_the_payee_an_account_list_leaves_out():
+    r = read(teb.interbank_receipt(Decimal("1500.00"), date(2026, 11, 12), payee="Örnek Alacaklı"))
+    [account], (sent, fee, tax) = r.accounts, r.transactions
+    assert (account.id, account.type) == ("teb-123456789", AccountType.CURRENT)
+    assert (sent.date, sent.amount, sent.kind, sent.counterparty, sent.description) == (
+        date(2026, 11, 12),
+        Decimal("1500.00"),
+        TransactionKind.TRANSFER_CANDIDATE,
+        "Örnek Alacaklı",
+        "Giden FAST → Örnek Alacaklı — aylık gönderim",
+    )
+    # What the bank charged for it: the account's own list may print it as one row, two rows or on another day.
+    assert [(f.amount, f.kind, f.description) for f in (fee, tax)] == [
+        (Decimal("12.19"), TransactionKind.INTEREST_FEE, "FAST Ücreti"),
+        (Decimal("0.61"), TransactionKind.INTEREST_FEE, "FAST Ücreti BSMV"),
+    ]
+    assert (r.title, r.holder, r.receipt_key) == ("Giden FAST", HOLDER, "teb-bankalararasi-123456789-00012345")
+    assert sent.ref is not None and sent.ref.page == 1
+
+
+def test_teb_interbank_receipt_without_a_fee_tells_the_transfer_alone():
+    r = read(teb.interbank_receipt(Decimal(300), date(2026, 11, 12), payee="Örnek Alacaklı", fee=None))
+    [sent] = r.transactions
+    assert (sent.amount, sent.counterparty) == (Decimal(300), "Örnek Alacaklı")
+
+
+def test_teb_interbank_receipt_of_a_company_stays_out_of_scope():
+    set_business_names(["Örnek Teknoloji A.Ş."])
+    with pytest.raises(parsers.Skipped) as found:
+        read(teb.interbank_receipt(Decimal(100), date(2026, 11, 12), holder="ÖRNEK TEKNOLOJİ ANONİM ŞİRKETİ"))
+    assert found.value.business
+
+
 # --- Vakıfbank dekontu ------------------------------------------------------------------------------
 
 

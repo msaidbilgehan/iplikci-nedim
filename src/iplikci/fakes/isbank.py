@@ -270,6 +270,75 @@ def fast_receipt(holder: str = HOLDER) -> bytes:
     )
 
 
+def edekont(
+    amount: Decimal = Decimal("19995.00"),
+    day: date = date(2026, 12, 4),
+    incoming: bool = True,
+    other: str = HOLDER,
+    other_bank: str = "32-Türk Ekonomi Bankası A.Ş.",
+    text: str = "FAİZE YATIRMA",
+    other_iban: str | None = None,
+) -> bytes:
+    """An İş Bankası e-Dekont of a FAST on account 1234-0123456, as the bank mails it under "Talep Ettiğiniz
+    Dekontlar": the holder's name opens the left column, each side is named, and the user's own account is the
+    İş Bankası IBAN of the two."""
+    own = "TR00 0006 4000 0011 2340 1234 56"
+    here, there = ("Alıcı", "Gönderen") if incoming else ("Gönderen", "Alıcı")
+    # The bank prints the other side's IBAN only on some receipts; the one it mails names its bank instead.
+    theirs = [(304, 183, f"{there} IBAN No"), (441, 183, ":"), (449, 183, other_iban)] if other_iban else []
+    return text_pdf(
+        [
+            (306, 56, "e-Dekont"),
+            (13, 67, HOLDER),
+            (306, 67, "İşlem Yeri"),
+            (396, 67, ":"),
+            (401, 67, "Sistem"),
+            (306, 78, "İşlem Zam./Valör"),
+            (396, 78, ":"),
+            (401, 78, f"{day:%d.%m.%Y} 15:26:33 / {day:%d.%m.%Y}"),
+            (13, 89, "Müşteri No"),
+            (71, 89, ":"),
+            (76, 89, "111222333"),
+            (306, 89, "Referans Numarası"),
+            (396, 89, ":"),
+            (401, 89, f"{day:%d.%m.%Y}/115/8888/8888"),
+            (13, 100, "TCKN"),
+            (71, 100, ":"),
+            (76, 100, "1234567****"),
+            (306, 111, "e-Dekont Belge No"),
+            (396, 111, ":"),
+            (401, 111, "A042026181640248"),
+            (306, 122, "Senaryo/Dekont Tipi"),
+            (396, 122, ":"),
+            (401, 122, "DEKONT/EFT"),
+            (12, 150, f"{'Gelen' if incoming else 'Giden'} FAST İşlemi"),
+            (12, 161, "Tutar"),
+            (114, 161, ":"),
+            (122, 161, f"{format_amount(amount)}TRY"),
+            (304, 161, f"{there} İsim/Unvan"),
+            (441, 161, ":"),
+            (449, 161, other),
+            (12, 172, f"{here} İsim/Unvan"),
+            (114, 172, ":"),
+            (122, 172, HOLDER),
+            (304, 172, f"{there} Banka"),
+            (441, 172, ":"),
+            (449, 172, other_bank),
+            (12, 183, f"{here} IBAN No"),
+            (114, 183, ":"),
+            (122, 183, own),
+            *theirs,
+            (12, 194, "İşlem Türü"),
+            (114, 194, ":"),
+            (131, 194, "Bireysel Ödeme"),
+            (12, 205, "Açıklama"),
+            (70, 205, ":"),
+            (87, 205, text),
+            (6, 240, "GİB izni ile elektronik olarak üretilmiştir. e-Dekontu İşCep ve www.isbank.com.tr'den alınır."),
+        ]
+    )
+
+
 def passbook(holder: str = HOLDER) -> bytes:
     """The e-cüzdan of a 31-day term deposit, 1234-0765432, opened on 17 January 2024 with 7.500,00 TL from
     the current account: the account on the first page, its rows newest first on the second."""
@@ -344,6 +413,7 @@ def specimens() -> list[Specimen]:
         ),
         Specimen("isbank-vadeli-hesap-ozeti.xls", deposit_xls(), "isbank.account_xls", "isbank-1234-0234567", 3),
         Specimen("isbank-fast-dekont.pdf", fast_receipt(), "isbank.receipt", "isbank-1234-0123456", 2),
+        Specimen("isbank-e-dekont.pdf", edekont(), "isbank.edekont", "isbank-1234-0123456", 1),
         Specimen("isbank-e-cuzdan.pdf", passbook(), "isbank.passbook", "isbank-1234-0765432", 1),
         Specimen("isbank-kart-borcu-tahsilati.eml", collection_notice(), "isbank.notice.collection", "isbank-1234", 1),
     ]

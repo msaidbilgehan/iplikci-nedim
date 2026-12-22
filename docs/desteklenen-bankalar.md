@@ -38,6 +38,7 @@ size genelde nereden geldiği yazıyor.
 | Maximum kredi kartı hesap özeti | PDF | E-postayla ya da İnternet Şubesi'nden |
 | Hesap özeti (hesap hareketleri) | Excel (.xls) | İşCep'ten ya da İnternet Şubesi'nden; e-postayla da gelebilir |
 | FAST, EFT ve havale dekontu | PDF | E-postayla |
+| e-Dekont: bir transferin GİB belgesi | PDF | "Talep Ettiğiniz Dekontlar" e-postasıyla ya da İşCep'ten |
 | e-cüzdan: yeni açılan bir hesabın, çoğu kez vadeli hesabın cüzdanı | PDF | Hesap açılınca e-postayla |
 | Gecikmiş kart borcunun hesaptan tahsil edildiği bildirimi | E-posta | E-postayla |
 
@@ -58,10 +59,13 @@ size genelde nereden geldiği yazıyor.
 | Hesap hareketleri: CEPTETEB'in "Hesap Hareketlerim" dökümü | Excel (.xls) | CEPTETEB'den indirilir |
 | Dijital hesap cüzdanı: bir hesabın iki gün arasındaki hareketleri | PDF | Bankanın uygulamasından istenir |
 | Banka içi para transfer dekontu | PDF | CEPTETEB'in paylaştığı |
+| Bankalararası para transfer dekontu: FAST ya da EFT | PDF | CEPTETEB'in paylaştığı |
 | Kredi kartı ödeme dekontu | PDF | Uygulamadan ya da internet şubesinden |
 
 - TEB hesap hareketlerini e-postayla göndermez. Hesaplarınızın hareketleri için dijital hesap cüzdanını ya da
   CEPTETEB'in dökümünü Telegram botunuza gönderin ya da Belge ekle'ye bırakın.
+- Hesap hareketlerinde başka bankaya giden bir transfer yalnız alıcı bankanın adıyla yazar; parayı kimin
+  aldığını bankalararası transfer dekontu söyler. Kime gönderdiğiniz görünsün istiyorsanız o dekontu da ekleyin.
 - Sayfaları resim olan ekstreler macOS'un metin tanımasıyla okunur.
 
 ## VakıfBank

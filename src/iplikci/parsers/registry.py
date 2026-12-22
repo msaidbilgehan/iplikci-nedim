@@ -23,6 +23,7 @@ from .garanti import receipt as garanti_receipt
 from .garanti.notice import transfer as garanti_notice_transfer
 from .invoice import ubl_tr as invoice_ubl_tr
 from .isbank import account_xls as isbank_account_xls
+from .isbank import edekont as isbank_edekont
 from .isbank import maximum_card as isbank_maximum_card
 from .isbank import passbook as isbank_passbook
 from .isbank import receipt as isbank_receipt
@@ -34,6 +35,7 @@ from .qnb.notice import transfer as qnb_notice_transfer
 from .teb import account_html as teb_account_html
 from .teb import bonus_card as teb_bonus_card
 from .teb import card_payment_receipt as teb_card_payment_receipt
+from .teb import interbank_receipt as teb_interbank_receipt
 from .teb import passbook as teb_passbook
 from .teb import transfer_receipt as teb_transfer_receipt
 from .vakifbank import account_xlsx as vakifbank_account_xlsx
@@ -55,6 +57,7 @@ BUILTIN: tuple[Parser, ...] = (
     isbank_maximum_card.PARSER,
     isbank_account_xls.PARSER,
     isbank_receipt.PARSER,
+    isbank_edekont.PARSER,
     isbank_passbook.PARSER,
     isbank_notice_collection.PARSER,
     teb_bonus_card.PARSER,
@@ -62,6 +65,7 @@ BUILTIN: tuple[Parser, ...] = (
     teb_account_html.PARSER,
     teb_passbook.PARSER,
     teb_transfer_receipt.PARSER,
+    teb_interbank_receipt.PARSER,
     qnb_card_pdf.PARSER,
     qnb_account_pdf.PARSER,
     qnb_edekont.PARSER,
