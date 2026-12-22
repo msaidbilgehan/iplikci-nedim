@@ -279,6 +279,42 @@ def test_an_own_transfer_receipt_is_told_apart_by_the_senders_name(cat):
     ]
 
 
+def test_a_receipt_names_whom_the_statements_row_only_tells_the_bank_of(cat):
+    # TEB and Vakıfbank print a transfer to another bank with that bank's name alone; the receipt names the person.
+    # The confirmed receipt's own row does not count, so the row it confirms takes the name.
+    sent = row(date(2026, 10, 12), "TÜRKIYE CUMHURIYETI ZIRAAT BANKASI A.Ş.", Decimal(5000), CHECKING)
+    ds = analyse(
+        cat,
+        listing(CHECKING, date(2026, 10, 1), date(2026, 10, 31), sent),
+        receipt(
+            "r1",
+            CHECKING,
+            row(date(2026, 10, 12), "Giden FAST → Ayşe Soyadoğlu", Decimal(5000), CHECKING, who="AYŞE SOYADOĞLU"),
+        ),
+    )
+    [line] = ds.receipts
+    assert line.status == CONFIRMED  # the list shows it: the receipt's row is not counted a second time
+    [counted] = [t for t in ds.transactions if t.amount == Decimal(5000)]
+    assert counted.counterparty == "AYŞE SOYADOĞLU"
+    assert counted.description == "TÜRKIYE CUMHURIYETI ZIRAAT BANKASI A.Ş. (→ AYŞE SOYADOĞLU)"
+    assert counted.kind == TransactionKind.P2P_TRANSFER
+
+
+def test_a_statements_row_that_names_someone_keeps_its_own_name(cat):
+    sent = row(date(2026, 10, 12), "FAST → VELİ ÖRNEKSOY", Decimal(5000), CHECKING, who="VELİ ÖRNEKSOY")
+    ds = analyse(
+        cat,
+        listing(CHECKING, date(2026, 10, 1), date(2026, 10, 31), sent),
+        receipt(
+            "r1",
+            CHECKING,
+            row(date(2026, 10, 12), "Giden FAST → Ayşe Soyadoğlu", Decimal(5000), CHECKING, who="AYŞE SOYADOĞLU"),
+        ),
+    )
+    [counted] = [t for t in ds.transactions if t.amount == Decimal(5000)]
+    assert (counted.counterparty, counted.description) == ("VELİ ÖRNEKSOY", "FAST → VELİ ÖRNEKSOY")
+
+
 # --- card payments -----------------------------------------------------------------------------------
 
 

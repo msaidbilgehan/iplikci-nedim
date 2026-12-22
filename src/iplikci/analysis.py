@@ -617,6 +617,20 @@ def settle_receipts(
     return lines
 
 
+def name_from_receipts(lines: Sequence[ReceiptLine]) -> None:
+    """A receipt names the other side of a transfer; an account list often prints the receiving bank alone ("TÜRKIYE
+    CUMHURIYETI ZIRAAT BANKASI A.Ş.", TEB's and Vakıfbank's FAST rows). The confirmed receipt's row does not count
+    (the statement's does) and would take that name out of the ledger with it, so the row it confirms takes it: the
+    money is then told from the user's own transfer, a person's name reaches the rules, and _resolve_transfers works
+    on the surer sign. A row that already names someone keeps its own name."""
+    for line in lines:
+        row, match = line.txn, line.match
+        if line.status != CONFIRMED or match is None or match.counterparty or not row.counterparty:
+            continue
+        match.counterparty = row.counterparty
+        match.description += f" (→ {row.counterparty})"
+
+
 def _between_lists(seam: Seam, lines: Sequence[ReceiptLine]) -> None:
     """The receipt rows of the seam's account that no list shows and that the bank may have booked on the seam's day
     (POSTING_DAYS), when they make up to the cent what moved after the earlier list was taken: then that is what they
@@ -1371,6 +1385,7 @@ def build(
     receipt_txns = [line.txn for line in lines if line.status in (PROVISIONAL, NO_STATEMENT)]
     for line in lines:
         line.txn.provisional = line.status == PROVISIONAL
+    name_from_receipts(lines)
 
     names = settings.get("ad_soyad") or sorted(holders)
     own = Own([names] if isinstance(names, str) else list(names), accounts)
