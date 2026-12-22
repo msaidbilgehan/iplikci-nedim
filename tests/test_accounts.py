@@ -138,12 +138,40 @@ def test_garanti_account_xls_reads_newest_first_and_names_the_other_side_of_a_tr
         1000,
         Decimal("23946.70"),
     )
-    assert s.verified and (s.checks_ok, s.checks_total) == (6, 6)
+    # Six running-balance checks and the header's "Bakiye" against the newest row's.
+    assert s.verified and (s.checks_ok, s.checks_total) == (7, 7)
     by_text = {t.description: t for t in s.transactions}
     assert by_text["FAST123456789-VELİ ÖRNEKSOY-EKİM KİRA"].counterparty == "VELİ ÖRNEKSOY"
     assert by_text["AYŞE SOYADOĞLU Havale"].counterparty == "AYŞE SOYADOĞLU"
     assert by_text["İGDAŞ FATURA ÖDEMESİ"].kind == TransactionKind.PURCHASE  # by its label, Fatura
-    assert [t.ref.row for t in s.transactions] == list(range(8, 15))  # under the seven rows of the head
+    assert [t.ref.row for t in s.transactions] == list(range(10, 17))  # under the nine rows of the head
+
+
+def test_garanti_account_xls_verifies_a_list_of_a_single_movement_by_the_header_balance():
+    # The user widens the range until a movement shows up, so a list of one row is ordinary. Its opening balance is
+    # worked out from that row, so the rows alone check nothing; the balance the header prints does.
+    one = (Move(date(2026, 10, 12), "Mobil DÖVİZ ALIŞ 1234567 - 7654321 USD:47.18000", Decimal("52.56")),)
+    r = _read("HesapHareketleri.xls", garanti.account_xls(one, opening=Decimal("3.03"), currency="USD"))
+    [s] = r.statements
+    assert (s.previous, s.total) == (Decimal("3.03"), Decimal("55.59"))
+    assert s.verified and (s.checks_ok, s.checks_total) == (1, 1)
+
+
+def test_garanti_account_xls_fails_when_the_header_balance_does_not_match_the_rows():
+    one = (Move(date(2026, 10, 12), "Mobil DÖVİZ ALIŞ 1234567 - 7654321 USD:47.18000", Decimal("52.56")),)
+    data = garanti.account_xls(one, opening=Decimal("3.03"), currency="USD", balance=Decimal("99.99"))
+    [s] = _read("HesapHareketleri.xls", data).statements
+    assert not s.verified and (s.checks_ok, s.checks_total) == (0, 1)
+
+
+def test_garanti_account_xls_leaves_the_header_balance_out_when_the_list_ends_before_the_download():
+    # The header then tells the balance of the day it was downloaded, not of the list's last day.
+    one = (Move(date(2026, 10, 12), "Mobil DÖVİZ ALIŞ 1234567 - 7654321 USD:47.18000", Decimal("52.56")),)
+    data = garanti.account_xls(
+        one, opening=Decimal("3.03"), currency="USD", downloaded=date(2026, 12, 22), balance=Decimal("99.99")
+    )
+    [s] = _read("HesapHareketleri.xls", data).statements
+    assert (s.checks_ok, s.checks_total) == (0, 0)
 
 
 def test_isbank_account_xls_finds_branch_and_account_at_the_end_of_the_iban():

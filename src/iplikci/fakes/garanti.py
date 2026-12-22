@@ -398,16 +398,25 @@ def account_xls(
     holder: str = HOLDER,
     period: tuple[date, date] = (date(2026, 10, 1), date(2026, 10, 31)),
     currency: str = "TL",
+    downloaded: date | None = None,
+    balance: Decimal | None = None,
 ) -> bytes:
     """A Garanti BBVA "Hesap Hareketleri" export (XLS): the account and its holder above a table of rows, newest
     first, each with the bank's label and the balance after it. currency is the account's as the export prints it
-    ("TL", "EUR", "USD"): a foreign one makes a foreign-currency account, its amounts in that currency."""
+    ("TL", "EUR", "USD"): a foreign one makes a foreign-currency account, its amounts in that currency.
+
+    The header prints the day the export was downloaded (the range's last day unless given) and the account's
+    balance then (the newest row's unless given), which the reader checks the rows against."""
+    running = list(with_balances(moves, opening))
+    closing = balance if balance is not None else (running[-1][1] if running else opening)
     head: list[list[Cell]] = [
         ["T. Garanti Bankası A.Ş.", None, None, None, None],
         ["Hesap Hareketleri"],
         ["Hesap", f"106 - {number} {currency}", None, "Ad Soyad", holder],
         ["Başlangıç", f"{period[0]:%d.%m.%Y}", None, "Bitiş", f"{period[1]:%d.%m.%Y}"],
         ["IBAN", f"TR00 0006 2000 1060 000{number}"],
+        ["İndirme Tarihi", f"{downloaded or period[1]:%d.%m.%Y} 09:31"],
+        ["Bakiye", f"{format_amount(closing)} {currency}"],
         [],
         ["Tarih", "Açıklama", "Etiket", "Tutar", "Bakiye"],
     ]
@@ -419,7 +428,7 @@ def account_xls(
             float(m.amount),
             float(balance),
         ]
-        for m, balance in with_balances(moves, opening)
+        for m, balance in running
     ]
     return xls_file("Hesap Hareketleri", head + rows[::-1])
 

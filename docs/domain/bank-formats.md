@@ -130,9 +130,15 @@ de yoktur.
 - Şirket hesabında `Ad Soyad` yerine `Şirket Ünvanı` yazar.
 - `Etiket = Para Transferi` satırları karşı tarafı taşır.
 - Döviz satırları kuru yazar (`EUR:54.44500`).
-- Üst blok indirildiği anı (`İndirme Tarihi | 30/10/2026 09:41`), bakiyeyi ve kullanılabilir bakiyeyi yazar. Son
-  gününü o saate kadar kapsar: aynı gün sonra yapılan bir transferin bildirimi dökümde görünmez, geçici kalır.
-  Okuyucu bu alanları henüz okumuyor.
+- Üst blok indirildiği anı (`İndirme Tarihi | 30/10/2026 09:41`), bakiyeyi (`Bakiye | 55,59 USD`) ve kullanılabilir
+  bakiyeyi yazar. Son gününü o saate kadar kapsar: aynı gün sonra yapılan bir transferin bildirimi dökümde görünmez,
+  geçici kalır.
+- Dökümün aralığı indirildiği günde bitiyorsa üstteki `Bakiye` en yeni satırın bakiyesidir; okuyucu ikisini
+  karşılaştırır (`movements.build_statement`'ın `printed_balance`'ı). Tek hareketli bir dökümün tek kontrolü budur:
+  açılış bakiyesi o satırdan çıkarıldığı için satırların kendi arasında doğrulanacak bir şey kalmaz. (Okuyucunun
+  4. sürümüne dek böyle bir döküm "doğrulanamadı" sayılıyordu; hareketi az olan döviz hesaplarında kullanıcı aralığı
+  bir hareket çıkana dek genişletir, yani tek satır olağandır.) Aralık daha önce bitiyorsa üstteki bakiye o günün
+  değil bugünün bakiyesidir ve kullanılmaz.
 
 **Dekont PDF'i** (`garanti.receipt`: "Dekont" + `HESAP NUMARASI` + `SIRA NO`)
 

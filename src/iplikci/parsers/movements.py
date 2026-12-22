@@ -130,10 +130,17 @@ def build_statement(
     oldest_first: bool,
     opening: Decimal | None = None,
     closing: Decimal | None = None,
+    printed_balance: Decimal | None = None,
 ) -> Statement:
     ok, total = check_balances(movements, oldest_first, opening)
     chronological = movements if oldest_first else list(reversed(movements))
     with_balance = [m for m in chronological if m.balance is not None]
+    # The account's balance where the document prints it apart from the rows (an export's header). The newest row's
+    # running balance must equal it: one more check, and the only one a list of a single movement can have, since
+    # there the opening balance is worked out from that very row.
+    if printed_balance is not None and with_balance:
+        total += 1
+        ok += abs(with_balance[-1].balance - printed_balance) <= TOLERANCE
     if opening is None and with_balance:
         opening = round_half_up(with_balance[0].balance - with_balance[0].amount)
     if closing is None and with_balance:
