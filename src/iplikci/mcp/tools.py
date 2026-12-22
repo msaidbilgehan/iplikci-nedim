@@ -862,6 +862,7 @@ def _month_end(s: Session, args: Args) -> Json:
                 "currency": ac.account.currency,
                 "nextCut": ac.next_cut.day if ac.next_cut else None,
                 "nextCutPrinted": ac.next_cut is not None and ac.next_cut.printed,
+                "toCome": ac.to_come,
                 "waitsForIt": ac.blocking,
             }
             for ac in me.accounts
@@ -2560,7 +2561,8 @@ TOOLS = (
         "nextCutPrinted true ise bir önceki ekstrenin yazdığı gün, değilse bir ay sonrasına göre tahmin), ay "
         "sonu bakiyeleri, gider dağılımı, düzenli ödemeler, ekstresi gelmeden dekontlardan işlenen geçici kayıtlar "
         "ve ekstrede görünmeyen dekontlar. Kart ekstresi takvim ayını değil, iki kesim günü arasını kapsar: ayın "
-        "son günleri sonraki ayın kesimiyle gelen ekstrededir.",
+        "son günleri sonraki ayın kesimiyle gelen ekstrededir. toCome true ise o kesim henüz gelmedi: belge eksik "
+        "değil, banka daha basmadı; kullanıcıya göndereceği bir şey yok, kesim gününü söyleyin.",
         _schema(month={"type": "string", "pattern": r"\d{4}-\d{2}", "description": "YYYY-AA"}),
         _month_end,
     ),

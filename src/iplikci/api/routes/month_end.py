@@ -111,6 +111,7 @@ class MonthEndAccountOut(BaseModel):
     next_cut: date | None  # a card's: the cut of the next statement the open days wait for
     next_cut_printed: bool  # that day is the one the statement before prints, not one reckoned a month on
     late: bool  # that day passed days ago and the statement did not come
+    to_come: bool  # that day is still ahead: the bank has not printed it, so nothing is missing and none to fetch
     untracked: bool  # known only from a passbook: its days after it are not awaited
     waiting_for: str  # what closes its month, in a few Turkish words: "19–31 Ekim, 19 Ekim–18 Kasım ekstresinde"
     note: str  # what there is to know about it this month, in one Turkish line
@@ -242,6 +243,7 @@ def _account(ac: closing.AccountClose, labels: dict[str, str]) -> MonthEndAccoun
         next_cut=ac.next_cut.day if ac.next_cut else None,
         next_cut_printed=ac.next_cut is not None and ac.next_cut.printed,
         late=ac.late,
+        to_come=ac.to_come,
         untracked=ac.untracked,
         waiting_for=ac.waiting_for if ac.status is not MonthStatus.CLOSED else "",
         note=ac.note,

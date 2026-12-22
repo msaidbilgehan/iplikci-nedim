@@ -3618,6 +3618,7 @@ function closedAccount(
     next_cut: null,
     next_cut_printed: false,
     late: false,
+    to_come: false,
     untracked: false,
     waiting_for: "",
     note: "ayın tamamı belgelerle kapsandı ve tutarlı",

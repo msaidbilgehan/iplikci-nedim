@@ -193,6 +193,9 @@ class AccountClose:
     # newest statement prints for it, else reckoned a month on; any later one is reckoned (Statement.cut_after).
     awaited: list[Cut] = field(default_factory=list[Cut])
     late: bool = False  # the next cut passed days ago and its statement did not come
+    # The awaited statement's cut is still ahead: the bank has not printed it, so there is nothing to fetch and
+    # nothing is missing. A month whose last days fall after a card's cut always waits this way for a few weeks.
+    to_come: bool = False
     untracked: bool = False  # known only from a passbook: its days after it are not awaited
     # A quiet card (analysis.Quiet): the month's days it was quiet, covered without a statement, and the card's record.
     quiet: Quiet | None = None
@@ -285,7 +288,14 @@ class AccountClose:
             first = "ilki" if len(self.awaited) > 1 else "ekstre"
             estimate = "" if cut.printed else " (kesim günü tahmini)"
             parts = [f"{range_text(self.open)}, {self._awaited_statements()}"]
-            if self.unmailed:  # nothing will bring it: the user is told where it is, from the cut on
+            if self.to_come and self.unmailed:
+                # The bank prints it on the cut day: saying only where to download it reads like something to do now.
+                parts.append(
+                    f"{first} {when} kesiminde çıkacak{estimate}, o güne kadar yapacak bir şey yok; banka bu kartın "
+                    "ekstresini size e-postayla göndermiyor: kesimden sonra bankanın uygulamasından indirip Belge "
+                    "ekle'den ya da Telegram botundan gönderin"
+                )
+            elif self.unmailed:  # nothing will bring it: the user is told where it is, from the cut on
                 came = "çıktı" if self.late else f"çıkar{estimate}"
                 parts.append(
                     f"{first} {when} kesiminde {came}; banka bu kartın ekstresini size e-postayla göndermiyor: "
@@ -556,6 +566,7 @@ class _Shared:
                 while ac.awaited[-1].day < waiting[-1]:
                     ac.awaited.append(newest.cut_after(skipped + len(ac.awaited) + 1))
                 ac.late = (self.today - ac.awaited[0].day).days > LATE_DAYS
+                ac.to_come = self.today < ac.awaited[0].day
             if acc.type == AccountType.BROKERAGE and status == WAITING:
                 # The brokerage statement covers a calendar month and comes in the first days of the next.
                 ac.late = (self.today - last_day(month_of(waiting[-1]))).days > 2 * LATE_DAYS

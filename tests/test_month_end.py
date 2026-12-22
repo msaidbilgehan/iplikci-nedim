@@ -421,12 +421,15 @@ def test_a_card_whose_bank_does_not_mail_its_statements_tells_where_the_awaited_
     [me] = month_end.build(ds, interpret(ds), today=date(2026, 11, 10), months=["2026-10"])
     waiting = by_label(me)["TEB Bonus •4321"]
     assert waiting.unmailed and waiting.waiting_for == "19–31 Ekim, 19 Ekim–~18 Kasım ekstresinde"
+    # The cut is still ahead (to_come): the bank has not printed it, so the note says so before where to fetch it.
+    assert waiting.to_come and not waiting.late
     assert waiting.note == (
-        "19–31 Ekim, 19 Ekim–~18 Kasım ekstresinde; ekstre ~18.11.2026 kesiminde çıkar (kesim günü tahmini); banka "
-        "bu kartın ekstresini size e-postayla göndermiyor: kesimden sonra bankanın uygulamasından indirip Belge "
-        "ekle'den ya da Telegram botundan gönderin"
+        "19–31 Ekim, 19 Ekim–~18 Kasım ekstresinde; ekstre ~18.11.2026 kesiminde çıkacak (kesim günü tahmini), o güne "
+        "kadar yapacak bir şey yok; banka bu kartın ekstresini size e-postayla göndermiyor: kesimden sonra bankanın "
+        "uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderin"
     )
     [me] = month_end.build(ds, interpret(ds), today=date(2026, 11, 30), months=["2026-10"])
+    assert not by_label(me)["TEB Bonus •4321"].to_come
     assert by_label(me)["TEB Bonus •4321"].note == (
         "19–31 Ekim, 19 Ekim–~18 Kasım ekstresinde; ekstre ~18.11.2026 kesiminde çıktı; banka bu kartın ekstresini "
         "size e-postayla göndermiyor: bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderin"

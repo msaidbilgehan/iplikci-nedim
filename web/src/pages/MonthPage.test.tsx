@@ -72,6 +72,45 @@ describe("MonthPage: the month and its accounts", () => {
     expect(within(card1234).getByText("Sonraki kesim ~18.11.2026 (tahmini: ekstre yazmıyor)")).toBeInTheDocument();
   });
 
+  it("says a statement whose cut is still ahead does not wait on the user", async () => {
+    const detail = monthEndDetail();
+    const accounts = detail.accounts.map((a) => (a.next_cut ? { ...a, late: false, to_come: true } : a));
+    server.use(http.get("/api/month-end/:month", () => HttpResponse.json({ ...detail, accounts })));
+    open("2026-10");
+    const closing = await card("Hesapların kapanışı");
+    expect(
+      within(closing).getByText(
+        "Ayı yalnızca henüz kesilmemiş 1 kart ekstresi açık tutuyor; sizde eksik belge yok. " +
+          "Ay en erken 18.11.2026 kesiminden sonra kapanır.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(closing).getByText("Henüz kesilmedi")).toBeInTheDocument();
+    expect(within(closing).queryByText("Bekleniyor")).not.toBeInTheDocument();
+  });
+
+  it("tells a statement not cut yet apart from the lists the user downloads", async () => {
+    const detail = monthEndDetail();
+    const waiting = detail.accounts.map((a) => (a.next_cut ? { ...a, late: false, to_come: true } : a));
+    const closed = waiting.find((a) => a.status === "closed" && a.blocking)!;
+    const list = {
+      ...closed,
+      account: { ...closed.account, id: "ornek-9876", label: "Örnek Hesap •9876" },
+      status: "missing" as const,
+      label: "Belge eksik",
+      waiting_for: "25–31 Ekim için hesap dökümü eksik",
+    };
+    const accounts = [...waiting, list];
+    server.use(http.get("/api/month-end/:month", () => HttpResponse.json({ ...detail, accounts })));
+    open("2026-10");
+    const closing = await card("Hesapların kapanışı");
+    expect(
+      within(closing).getByText(
+        "2 hesap ayı açık tutuyor: 1 hesabın dökümünü bankadan indirmeniz gerekiyor, " +
+          "1 kart ekstresi henüz kesilmedi. Ay en erken 18.11.2026 kesiminden sonra kapanabilir.",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("says a month no account has documents for", async () => {
     server.use(
       http.get("/api/month-end/:month", () =>
