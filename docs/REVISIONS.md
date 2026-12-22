@@ -11,6 +11,12 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-22 (84) — Hareketsiz hesabın cüzdanı (v1.2.4):
+  - [Banka biçimleri](domain/bank-formats.md), TEB: hareketsiz dijital hesap cüzdanı boş dökümdür; okunamayan
+    satırlar "hareket yok" değildir; üstteki bakiye raporlama gününe aittir.
+  - Kullanıcı Kasım'ın kalan belgelerini gönderdi. Altın hesabının aylık cüzdanı "biçim algılanmadı" diye geri
+    döndü: hesapta hiç hareket olmadığı için okuyucu belgeyi atıyordu.
+
 - 2026-12-22 (83) — Henüz kesilmemiş ekstre ve okunmayan transfer dekontları (v1.2.3):
   - [Okunan belgeler](desteklenen-bankalar.md): TEB'in bankalararası para transfer dekontu ve İş Bankası'nın
     e-Dekont'u; hesap dökümünün alıcıyı yazmadığı, dekontun yazdığı notuyla.

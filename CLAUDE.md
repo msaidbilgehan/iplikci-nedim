@@ -675,6 +675,14 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     `printed_balance`, `garanti.account_xls` v4). Every Garanti list gains the check; a list ending earlier leaves
     it out, as the header then tells the download day's balance.
 
+- v1.2.4 (2026-12-22): the user sent November's remaining documents. The gold account's cüzdan came back as a format
+  that was not recognised: nothing had ever moved on it, so `teb.passbook` (v5) threw the document away. A bank gives
+  no other document for such an account, so the month could never close. A cüzdan whose table heading is followed by
+  the page's footer and no row is empty (`Statement.empty`), as `isbank.account_xls` already reads its blank table:
+  its days count as covered. The balance it prints is the account's on the reporting day, so it is the range's only
+  when the range runs up to that day. Rows the reader could not read are not "no movement" (`_blank`), and such a
+  cüzdan still raises the format alarm.
+
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
 The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with no migrated data and collects its own.

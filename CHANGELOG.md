@@ -4,6 +4,20 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.4] — 2026-12-22 — Hareketsiz hesabın cüzdanı
+
+### Düzeltilenler
+
+- Hiç hareket olmayan bir hesabın TEB dijital hesap cüzdanı okunmuyordu: banka tablonun başlığını yazıp altına tek
+  satır koymayınca program belgeyi "bu aralıkta hareket yok" diyerek bir kenara koyuyordu. Altın hesabı ya da uzun
+  süredir durgun bir döviz hesabı gibi, bankanın başka belge vermediği hesaplar bu yüzden ayı kapatamıyordu.
+  - Böyle bir cüzdan artık boş döküm sayılır: denetlenecek bir şey yoktur, kaçan bir şey de yoktur ve kapsadığı
+    günler kapsanmış sayılır. İş Bankası'nın hareketsiz hesap özeti zaten böyle okunuyordu.
+  - Cüzdanın üstünde yazan bakiye hesabın raporlama günündeki bakiyesidir; aralığın bakiyesi sayılması için
+    aralığın o güne kadar sürmesi gerekir.
+  - Başlığın altında satır varsa ama okunamıyorsa bu "hareket yok" değildir: cüzdan yine okunmaz ve biçim alarmı
+    verir.
+
 ## [1.2.3] — 2026-12-22 — Henüz kesilmemiş ekstre ve okunmayan transfer dekontları
 
 ### Düzeltilenler
