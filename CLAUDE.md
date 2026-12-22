@@ -649,6 +649,31 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     (`SHIPPED_LATER`) joins the loaded rules when none has its name or event (`with_shipped`). A saved file says the
     newest set, so a rule the user removed stays away.
   - The copies already in a Drive folder stay where they are. Removing them is the user's decision.
+- v1.2.3 (2026-12-22): the user asked why November was still open, sent the Garanti card's 23 November statement
+  twice and saw "Bekleniyor" again. What the month waits for is the next statement, cut on 25 December, which
+  carries 24–30 November: a card's statement runs from one cut to the next, so a month holding a cut can only close
+  once the statement after it exists.
+  - `month_end.AccountClose.to_come` says the awaited statement's cut is still ahead. The note then leads with the
+    day it will be cut and that there is nothing to do until then; the badge reads "Henüz kesilmedi" and the Ay sonu
+    card (`components/monthEnd/AccountsCard`) tells the lists the user downloads apart from the statements not cut
+    yet, with the last of those cuts, the earliest the month can close. `MonthEndAccountOut.to_come` and MCP
+    `month_end`'s `toCome` carry it.
+  - The same check found the six receipts the user had sent on 16 December unread. An account list prints a transfer
+    to another bank with that bank's name alone; only the receipt names the person. `parsers/teb/interbank_receipt`
+    reads "Bankalararası Para Transfer Dekontu" (the paying account, the other side's name, and the FAST fee with
+    its BSMV, which the account's own list may print as one row, two rows or on another day);
+    `parsers/isbank/edekont` reads the GİB e-Dekont the bank mails under "Talep Ettiğiniz Dekontlar", where the
+    user's own account is the İş Bankası IBAN of the two. A note that says nothing (a lone ".") is left out.
+  - A confirmed receipt's own row does not count, so the name it printed left the ledger with it.
+    `analysis.name_from_receipts` gives that name to the row the receipt confirms when the row names nobody, before
+    the transfers resolve; a row that already names someone keeps its own name. The six transfers (25,300 TL) then
+    read with their payee, five of them as the user's "Harçlık" rule has them.
+  - A Garanti list of a single movement counted as unverified: its opening balance is worked out from that very row,
+    so the running-balance check has nothing to compare, and an account whose movements are rare is downloaded over
+    a wide range until one shows up. The export's header prints the account's balance beside the day it was
+    downloaded; where the range ends on that day the two are compared (`movements.build_statement`'s
+    `printed_balance`, `garanti.account_xls` v4). Every Garanti list gains the check; a list ending earlier leaves
+    it out, as the header then tells the download day's balance.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

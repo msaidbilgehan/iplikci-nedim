@@ -4,6 +4,33 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.3] — 2026-12-22 — Henüz kesilmemiş ekstre ve okunmayan transfer dekontları
+
+### Düzeltilenler
+
+- Ay sonu ekranı, bankanın henüz kesmediği bir kart ekstresini de "Bekleniyor" diye gösteriyor ve altında
+  "bankanın uygulamasından indirip gönderin" diyordu. Böyle bir ekstre ortada olmadığı için kullanıcı aynı belgeyi
+  boşuna gönderebiliyordu.
+  - Kesimi gelmemiş ekstrenin durumu artık "Henüz kesilmedi" yazar; notu, ekstrenin hangi gün çıkacağını ve o güne
+    kadar yapacak bir şey olmadığını söyler. "İndirip gönderin" cümlesi kesim gününe kadar görünmez.
+  - Hesapların kapanışı bölümü, sizin indirmeniz gereken dökümleri henüz kesilmemiş ekstrelerden ayırır ve ayın en
+    erken hangi gün kapanabileceğini söyler.
+- Başka bankaya gönderilen bir transferi hesap dökümü yalnız alıcı bankanın adıyla yazar ("TÜRKİYE … BANKASI A.Ş.");
+  parayı kimin aldığı yazmaz. Bankanın dekontu yazar, ama iki dekont biçimi okunmuyordu.
+  - TEB'in "Bankalararası Para Transfer Dekontu"u okunur: hesap, alacaklının adı, transferin tutarı ve bankanın
+    aldığı FAST ücretiyle BSMV'si.
+  - İş Bankası'nın "Talep Ettiğiniz Dekontlar" e-postasıyla gelen e-Dekont'u okunur; paranın gittiği ve geldiği
+    taraf da adıyla yazılır.
+  - Bir dekont, ekstrede karşılığı bulununca kendi satırı sayılmaz. Yazdığı ad bu yüzden kaybolurdu: artık
+    karşılığını bulduğu satıra geçer. Böylece kime gönderdiğiniz görünür, kuralınız o kişiyi tanır ve kendi
+    hesaplarınız arasındaki bir aktarma kişiye gönderilen paradan ayrılır. Zaten bir ad yazan satır kendi adını
+    korur.
+- Garanti hesap dökümünde tek bir hareket varsa döküm "doğrulanamadı" sayılıyordu: açılış bakiyesi o tek satırdan
+  çıkarıldığı için satırların kendi arasında doğrulanacak bir şey kalmıyordu. Hareketi seyrek olan hesaplarda
+  aralığı bir hareket çıkana dek genişletmek olağan olduğu için bu yanlış bir alarmdı. Döküm indirildiği günde
+  bitiyorsa üst bloğundaki bakiye artık en yeni satırın bakiyesiyle karşılaştırılır; her Garanti dökümü bu kontrolü
+  kazanır.
+
 ## [1.2.2] — 2026-12-15 — Eşitleme klasöründe çoğalan kopyalar
 
 ### Düzeltilenler

@@ -11,6 +11,15 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-22 (83) — Henüz kesilmemiş ekstre ve okunmayan transfer dekontları (v1.2.3):
+  - [Okunan belgeler](desteklenen-bankalar.md): TEB'in bankalararası para transfer dekontu ve İş Bankası'nın
+    e-Dekont'u; hesap dökümünün alıcıyı yazmadığı, dekontun yazdığı notuyla.
+  - [Banka biçimleri](domain/bank-formats.md), Garanti: dökümün aralığı indirildiği günde bitiyorsa üstteki
+    "Bakiye" en yeni satırın bakiyesidir ve ikisi karşılaştırılır; tek hareketli bir dökümün tek kontrolü budur.
+  - Kullanıcı Kasım'ın neden hâlâ kapanmadığını sordu, Garanti kartının Kasım ekstresini iki kez gönderdi ve yine
+    "Bekleniyor" yazdığını gördü. Beklenen, ayın son günlerini taşıyan ve 25 Aralık'ta kesilecek ekstreydi. Aynı
+    denetimde 16 Aralık'ta gönderdiği altı dekontun hiçbirinin okunmadığı görüldü.
+
 - 2026-12-15 (82) — Eşitleme klasöründe çoğalan kopyalar (v1.2.2):
   - [ADR-0025](adr/0025-sync-folder.md), "Belgeler" ve "Turlar": Drive'ın adını değiştirdiği asıllar, bir bilgisayarın
     bir aslı ikinci kez koymaması ve yalnızca bulutta duran dosyalar (2026-12-15'in notu).
