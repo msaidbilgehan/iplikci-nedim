@@ -339,6 +339,12 @@ göndermez.
     (v0.9.16'da düzeldi).
 - İlk satırın öncesinde bakiye yazmaz. Bu yüzden on satırda dokuz bakiye denetlenir. Hesap cüzdanın ilk günü
   açıldıysa (`Hesap Açılış Tarihi`) sıfırdan başlar; ilk satır da denetlenir.
+- Aralıkta hareket yoksa tablonun başlığı yazar, altında tek satır olmaz. Böyle bir cüzdan boştur
+  (`Statement.empty`, İş Bankası'nın boş dökümü gibi): denetlenecek bir şey yoktur, kaçan bir şey de yoktur, günleri
+  kapsanmış sayılır. Başlığın altında satır varsa ama okunamıyorsa bu "hareket yok" değildir: cüzdan okunmaz ve
+  biçim alarmı verir (`_blank`). Üstteki `Bakiye` hesabın `Raporlama Tarihi`ndeki bakiyesidir; aralığın bakiyesi
+  sayılması için aralığın o güne kadar sürmesi gerekir. (Okuyucunun 5. sürümüne dek hareketsiz cüzdan atılıyordu:
+  bankanın başka belge vermediği hesaplar — altın, hareketsiz döviz — ayı kapatamıyordu.)
 - CEPTETEB Marifetli faizini her iş günü, vergisi düşülmüş olarak yatırır: "CEPTETEB Marifetli Hesap net faiz geliri
   %<oran>". Hesaba giren ve iade ya da iptal olmayan faiz gelirdir (`movements.classify`, bütün hesap dökümleri);
   v1.0.3'e dek "Ek Hesap (KMH) Faizi" sayılıyordu, gideri azaltıyordu. Yeni müşteriye verilen oran bir süre sonra

@@ -267,16 +267,19 @@ def passbook(
     kind: str = "Vadesiz",
     rate: str = "",
     opened: date = date(2024, 6, 24),
+    reported: date | None = None,
 ) -> bytes:
     """A TEB "Dijital Hesap Cüzdanı": the account's "label: value" lines and its movements oldest first on the
     first page, the deposit terms on the second. rate is the yearly gross interest rate an account that earns interest
-    prints below its balance ("Değişken faizlidir."). A move's text may hold line breaks: its lines are centred on the
+    prints below its balance ("Değişken faizlidir."). Without a move the table's heading is printed and no row, as
+    the bank does for a range nothing moved in; reported is the day the cüzdan was made (the range's last day unless
+    given), and the balance it prints is the account's on that day. A move's text may hold line breaks: its lines are centred on the
     row's line, as the bank's are, so a description of two lines prints one above it and one below."""
     rows = with_balances(moves, opening)
     closing = rows[-1][1] if rows else opening
     start, end = period
     info = [
-        ("Raporlama Tarihi:", f"{end:%d/%m/%Y}"),
+        ("Raporlama Tarihi:", f"{reported or end:%d/%m/%Y}"),
         ("Hesap Hareketi Tarih Aralığı:", f"{start:%d/%m/%Y} - {end:%d/%m/%Y}"),
         ("Cüzdan Numarası:", "10000001"),
         ("Müşteri Adı - Soyadı:", holder),
@@ -424,11 +427,13 @@ def specimens() -> list[Specimen]:
     export = account_export(running_rows(list(ACCOUNT_MOVES)))
     transfer = transfer_receipt(Decimal(2500), date(2026, 11, 10))
     interbank = interbank_receipt(Decimal(1500), date(2026, 11, 12))
+    quiet = passbook(moves=(), opening=Decimal("4.72"))
     return [
         Specimen("teb-bonus-ekstre.pdf", bonus_statement(), "teb.bonus_card", "teb-1234", 7),
         Specimen("teb-kart-odeme-dekontu.pdf", payment, "teb.card_payment_receipt", "teb-1234", 1),
         Specimen("teb-hesap-hareketlerim.xls", export, "teb.account_html", "teb-123456789", 4),
         Specimen("teb-dijital-hesap-cuzdani.pdf", passbook(), "teb.passbook", "teb-123456789", 10),
+        Specimen("teb-dijital-hesap-cuzdani-hareketsiz.pdf", quiet, "teb.passbook", "teb-123456789", 0),
         Specimen("teb-banka-ici-havale-dekontu.pdf", transfer, "teb.transfer_receipt", "teb-123456789", 1),
         Specimen("teb-bankalararasi-transfer-dekontu.pdf", interbank, "teb.interbank_receipt", "teb-123456789", 3),
     ]

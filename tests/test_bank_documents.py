@@ -16,6 +16,8 @@ from iplikci.fakes import HOLDER, Move, garanti, isbank, qnb, teb, vakifbank
 from iplikci.fakes.files import text_pdf
 from iplikci.parsers.common import not_a_statement, set_business_names
 from iplikci.parsers.contract import Document
+from iplikci.parsers.pdf import Line, Word
+from iplikci.parsers.teb import passbook
 from iplikci.vault.names import account_names, display_path
 
 from conftest import put
@@ -247,6 +249,37 @@ def test_teb_passbook_gives_each_line_of_a_wrapped_description_to_the_nearest_ro
     assert s.verified and (s.checks_ok, s.checks_total) == (3, 3)
 
 
+def test_teb_passbook_without_a_movement_covers_its_range_as_an_empty_statement():
+    # The bank gives no other document for an account nothing moved on (gold, a dormant currency account): the
+    # cüzdan prints the table's heading and no row, and its days still count as covered.
+    [s] = read(teb.passbook(moves=(), opening=Decimal("4.72"))).statements
+    assert (s.start, s.cut_date) == (date(2026, 11, 1), date(2026, 11, 10))
+    assert s.empty and s.verified and not s.transactions
+    # The cüzdan was made on the range's last day, so the balance it prints is the range's.
+    assert (s.previous, s.total) == (Decimal("4.72"), Decimal("4.72"))
+
+
+def test_teb_passbook_without_a_movement_leaves_a_later_balance_out():
+    # Made after the range, the balance it prints is that day's and says nothing of the range's last day.
+    data = teb.passbook(moves=(), opening=Decimal("4.72"), reported=date(2026, 12, 22))
+    [s] = read(data).statements
+    assert s.empty and s.verified and (s.previous, s.total) == (None, None)
+    assert (s.start, s.cut_date) == (date(2026, 11, 1), date(2026, 11, 10))
+
+
+def test_teb_passbook_tells_a_blank_table_from_rows_it_could_not_read():
+    # Only a heading followed by the page's footer is "no movement"; a line between them is a row the reader could
+    # not read, and such a cüzdan is never taken as empty (it raises the format alarm instead).
+    def line(text: str) -> Line:
+        return Line(60.0, [Word(text, 10.0, 100.0, 60.0, 70.0)])
+
+    heading = line("Sıra No Tarih Açıklama İşlem Tutarı Bakiye")
+    footer = line("Rev.No:0001 1 / 2")
+    assert passbook._blank([heading, footer], 0)
+    assert passbook._blank([heading], 0)
+    assert not passbook._blank([heading, line("1 03/11/2026 bir şey 100,00 2.500,00"), footer], 0)
+
+
 def test_teb_passbook_of_a_positive_term_account_is_a_deposit():
     moves = [Move(date(2026, 11, 3), "Vade Sonu Faiz", Decimal("85.00"))]
     r = read(teb.passbook(moves, opening=Decimal(10000), kind="Vadeli"))
@@ -272,12 +305,6 @@ def test_teb_passbook_of_a_current_account_that_stays_above_zero_is_a_current_ac
     moves = [Move(date(2026, 11, 3), "vadeli para yatırma", Decimal("-2500.00"))]
     [account] = read(teb.passbook(moves, opening=Decimal(3000))).accounts
     assert (account.type, account.label) == (AccountType.CURRENT, "TEB Vadesiz TL 123456789")
-
-
-def test_teb_passbook_without_movements_says_so():
-    with pytest.raises(parsers.Skipped, match="hareket yok") as found:
-        read(teb.passbook([]))
-    assert not found.value.business
 
 
 def test_teb_passbook_of_a_company_stays_out_of_scope():

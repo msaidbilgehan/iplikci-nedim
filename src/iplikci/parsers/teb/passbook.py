@@ -10,6 +10,11 @@ term one, while a current account prints none: such an account is a deposit.
 A row's cells are centred on its height, and a description too long for its column wraps inside it: a description of
 two lines prints one above and one below the line of the row's number, day and amounts, which holds none of its words.
 A line inside the description column belongs to the row whose line is nearest.
+
+A range without a movement prints the table's heading and no row at all. Such a cüzdan is empty (nothing to check,
+nothing missed) and its days count as covered, as isbank.account_xls does for its blank table: an account the bank
+gives no other document for (gold, a dormant currency account) is told apart from one whose rows could not be read.
+The balance it prints is the account's on the reporting day, so it is the range's only when the range runs up to it.
 """
 
 from collections import defaultdict
@@ -43,6 +48,14 @@ def _table(lines: list[Line]) -> tuple[int, float] | None:
             start = next((w.x0 for w in line.words if fold(w.text) == "ISLEM"), None)
             return (i, start) if start is not None else None
     return None
+
+
+def _blank(lines: list[Line], header: int) -> bool:
+    """Whether the table's heading is followed by the page's footer and nothing else: the bank printed no row, which
+    is not the same as rows the reader could not read."""
+    for line in lines[header + 1 :]:
+        return any(line.folded.startswith(footer) for footer in _FOOTERS)
+    return True
 
 
 def _row(line: Line) -> Movement | None:
@@ -94,13 +107,13 @@ def read(doc: SourceDocument) -> ParseResult:
     currency = info.get("PARA KODU", "")
     if not number or not currency or bank_from_iban(iban) != "TEB":
         raise ValueError("TEB dijital hesap cüzdanında hesap numarası, IBAN ya da para kodu bulunamadı")
+    tables = [(lines, found) for lines in pages if (found := _table(lines)) is not None]
     moves: list[Movement] = []
-    for lines in pages:
-        table = _table(lines)
-        if table is not None:
-            moves += _movements(lines, *table)
-    if not moves:
-        raise Skipped("TEB dijital hesap cüzdanında bu aralıkta hareket yok")
+    for lines, table in tables:
+        moves += _movements(lines, *table)
+    empty = not moves and bool(tables) and all(_blank(lines, header) for lines, (header, _) in tables)
+    if not moves and not empty:
+        raise Skipped("TEB dijital hesap cüzdanının satırları okunamadı")
     overdraft = currency_code(currency) == TRY and any((m.balance or 0) < -1 for m in moves)
     earns = "VADELI" in fold(info.get("HESAP TURU", "")) or any(label.startswith(_RATE) for label in info)
     account = bank_account(
@@ -111,6 +124,15 @@ def read(doc: SourceDocument) -> ParseResult:
     )
     start, end = period_of(info.get("HESAP HAREKETI TARIH ARALIGI", ""))
     opened = parse_dmy(info.get("HESAP ACILIS TARIHI", ""))
+    if empty:
+        if start is None or end is None:
+            raise Skipped("TEB dijital hesap cüzdanında ne hareket ne tarih aralığı var")
+        made = parse_dmy(info.get("RAPORLAMA TARIHI", ""))
+        printed = parse_tr_amount(info.get("BAKIYE", ""))
+        known = printed if made is not None and end >= made else None
+        stmt = build_statement(doc, account, [], start, end, oldest_first=True, opening=known, closing=known)
+        stmt.empty = True
+        return ParseResult(parser=ID, accounts=[account], statements=[stmt], holder=holder)
     first, last = moves[0].date, moves[-1].date
     start, end = min(start or first, first), max(end or last, last)
     # A cüzdan that starts on the opening day starts from zero, so its first row is checked too.
@@ -128,7 +150,7 @@ def read(doc: SourceDocument) -> ParseResult:
 
 class Passbook:
     id = ID
-    version = 4
+    version = 5
     bank = "TEB"
     name = "TEB dijital hesap cüzdanı"
     document_type = DocumentKind.ACCOUNT_STATEMENT
