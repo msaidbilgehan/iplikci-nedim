@@ -20,6 +20,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   satırları dekonttaki ücreti kuruşu kuruşuna tutuyorsa artık aynı ücret sayılır.
 - İş Bankası'nın ayrı satırda yazdığı transfer ücreti vergisi (BSMV) "Ek Hesap (KMH) Faizi" yerine "Transfer & İşlem
   Ücretleri" kategorisine girer.
+- Aynı günleri kapsayan iki hesap dökümünden daha yenisi, kime gittiğini yazmasa da ayrıntılı olanın yerine geçiyordu.
+  Vakıfbank'ın bazı dökümleri bir FAST'i yalnızca "FAST Anlık Ödeme" diye yazar; böyle bir döküm eklenince işlem adını,
+  kategorisini ve sizin etiketinizi kaybediyordu. Artık o gün, karşı tarafı adıyla yazan dökümden sayılır. Kaybolan
+  adlar, kategoriler ve etiketler güncellemeden sonra kendiliğinden geri gelir.
 
 ## [1.2.4] — 2026-12-22 — Hareketsiz hesabın cüzdanı
 

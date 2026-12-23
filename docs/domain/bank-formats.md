@@ -400,6 +400,8 @@ uygulamasının paylaştığı, iki TEB hesabı arasındaki aktarmanın dekontu.
 - `RUMUZ` etikette görünen takma addır.
 - Maaş satırları işvereni `(<kod>_<kod>_<AD>)` olarak taşır.
 - Karşı taraf, banka adından sonraki addır ("… A.Ş. <Ad Soyad> hesabına/hesabından").
+- Aynı hesabın bazı dökümleri aynı satırları kısa yazar: "FAST Anlık Ödeme", "Maaş Ödemesi"; karşı taraf, açıklama ve
+  sorgu numarası yoktur (Aralık 2026'da görüldü). Aynı günü ayrıntılı döküm de kapsıyorsa o gün ondan sayılır.
 - Döviz satırları `İşlem Kuru` yazar.
 
 **e-cüzdan PDF'i** (`vakifbank.passbook`): mevduat koşulları 1. sayfada, hesap (`Cüzdan Seri No`, satırlar

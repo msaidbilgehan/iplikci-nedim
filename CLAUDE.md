@@ -694,6 +694,11 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     still be booked on, so the fee stayed provisional and counted twice. `analysis._Rows.take_charges` confirms a
     receipt's fee by the charges of the day the list books the transfer on, when they add up to it to the cent.
   - The tax row of such a fee ("BSMV H…") is a transfer fee (`categorize._fee_category`), no KMH interest.
+  - Looking up the user's earlier payments showed one without its tag: a Vakıfbank list added the day before prints
+    "FAST Anlık Ödeme" alone and, reaching further, had taken the days of the older list that names whom and what for.
+    Eighteen rows lost their text, some their category, one its tag (the text makes the fingerprint).
+    `analysis.one_list_per_day` takes the list naming more of the day's other sides before the one reaching further;
+    the annotation came back to its row by itself.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

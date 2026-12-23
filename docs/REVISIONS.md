@@ -15,9 +15,11 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
   - [Banka biçimleri](domain/bank-formats.md), İş Bankası: e-Dekont'un iki düzeni; havalede kullanıcının tarafını
     belgeyi açan ad söyler.
   - [Defter kuralları](domain/ledger.md), "Kanıtlar": dekontun ücreti, ekstrenin aynı günkü ücret ve vergi
-    satırlarının toplamıyla da eşleşir.
+    satırlarının toplamıyla da eşleşir. "Kopyalar": iki dökümün eşit satırla anlattığı gün, karşı tarafı adıyla
+    yazandan sayılır.
   - [Okunan belgeler](desteklenen-bankalar.md): e-Dekont bir FAST'in, EFT'nin ya da havalenin belgesidir.
-  - Kullanıcı yaptığı havalenin e-postayla gelen dekontunun okunamadığını gördü ve bakılmasını istedi.
+  - Kullanıcı yaptığı havalenin e-postayla gelen dekontunun okunamadığını gördü ve bakılmasını istedi. Aynı denetimde
+    bir gün önce eklenen kısa bir dökümün eski satırlardan adları ve bir etiketi düşürdüğü görüldü.
 
 - 2026-12-22 (84) — Hareketsiz hesabın cüzdanı (v1.2.4):
   - [Banka biçimleri](domain/bank-formats.md), TEB: hareketsiz dijital hesap cüzdanı boş dökümdür; okunamayan

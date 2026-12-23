@@ -221,9 +221,11 @@ def statement_periods(statements: list[Statement]) -> list[tuple[Statement, date
 def one_list_per_day(statements: Sequence[Statement]) -> list[Statement]:
     """statements as the ledger counts them. Where movement lists of one account cover the same day, that day's rows
     come from one of them: the one with more rows that day (a list taken during the day lacks the day's later rows),
-    else the one reaching further, else the first by document. A list's own rows are never deduplicated among
-    themselves, and a statement given here is never changed: the one counted on fewer days is a copy without the rows
-    of the days another list gives (the documents keep their checks and their own view)."""
+    else the one that names the other side of more of them (one export of Vakıfbank's tells whom a FAST went to and
+    what for, another prints "FAST Anlık Ödeme" alone), else the one reaching further, else the first by document. A
+    list's own rows are never deduplicated among themselves, and a statement given here is never changed: the one
+    counted on fewer days is a copy without the rows of the days another list gives (the documents keep their checks
+    and their own view)."""
     by_account: dict[tuple[str, str], list[Statement]] = defaultdict(list)
     for s in statements:
         if s.is_account:
@@ -233,6 +235,7 @@ def one_list_per_day(statements: Sequence[Statement]) -> list[Statement]:
         if len(lists) < 2:
             continue
         rows = [Counter(t.date for t in s.transactions) for s in lists]
+        named = [Counter(t.date for t in s.transactions if t.counterparty) for s in lists]
         covering: dict[date, list[int]] = defaultdict(list)
         for i, s in enumerate(lists):
             start = s.start or s.cut_date
@@ -241,7 +244,10 @@ def one_list_per_day(statements: Sequence[Statement]) -> list[Statement]:
         for day, found in covering.items():
             if len(found) < 2:
                 continue
-            kept = min(found, key=lambda i: (-rows[i][day], -lists[i].cut_date.toordinal(), lists[i].document))
+            kept = min(
+                found,
+                key=lambda i: (-rows[i][day], -named[i][day], -lists[i].cut_date.toordinal(), lists[i].document),
+            )
             for i in found:
                 if i != kept and rows[i][day]:
                     elsewhere.setdefault(id(lists[i]), set()).add(day)

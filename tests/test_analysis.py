@@ -153,6 +153,31 @@ def test_the_list_reaching_further_gives_a_day_both_show_alike(categorizer):
     assert [(t.date, t.document) for t in rows] == [(date(2026, 3, 3), "sha1")]
 
 
+def fast(d: date, lira: int, who: str = "") -> Transaction:
+    """A FAST on a list: one export tells whom it went to and what for, another prints the payment's type alone."""
+    text = f"FAST Anlık Ödeme: kira ({who} hesabına giden FAST ödemesi)" if who else "FAST Anlık Ödeme"
+    return Transaction(d, text, Decimal(lira), TransactionKind.TRANSFER_CANDIDATE, LIST_ACCOUNT.id, counterparty=who)
+
+
+def test_the_list_that_names_the_other_side_gives_a_day_both_show(categorizer):
+    # The later list reaches further but leaves the names out: taking its rows would lose whom the money went to, the
+    # category that follows from it, and the notes the user put on the row (its text makes the fingerprint).
+    told = movement_list(date(2026, 1, 1), date(2026, 3, 31), fast(date(2026, 3, 3), 500, "VELİ ÖRNEKSOY"))
+    short = movement_list(date(2026, 3, 1), date(2026, 6, 30), fast(date(2026, 3, 3), 500), fast(date(2026, 4, 4), 90))
+    for lists in ((told, short), (short, told)):
+        rows = sorted((t.date, t.counterparty) for t in ledger(categorizer, *lists).transactions)
+        assert rows == [(date(2026, 3, 3), "VELİ ÖRNEKSOY"), (date(2026, 4, 4), "")]
+
+
+def test_a_day_with_more_rows_counts_before_one_with_more_names(categorizer):
+    told = movement_list(date(2026, 3, 1), date(2026, 3, 3), fast(date(2026, 3, 3), 500, "VELİ ÖRNEKSOY"))
+    whole = movement_list(date(2026, 3, 1), date(2026, 3, 31), fast(date(2026, 3, 3), 500), fast(date(2026, 3, 3), 90))
+    assert counted(ledger(categorizer, told, whole)) == [
+        (date(2026, 3, 3), Decimal(90)),
+        (date(2026, 3, 3), Decimal(500)),
+    ]
+
+
 def test_the_choice_never_depends_on_the_order_the_lists_came_in(categorizer):
     # Two lists ending on the same day, both showing the day's one row: the first by document gives it, in any order.
     a = movement_list(date(2026, 1, 1), date(2026, 1, 31), spent(date(2026, 1, 9), 700))

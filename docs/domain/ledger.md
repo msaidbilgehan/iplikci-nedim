@@ -121,10 +121,13 @@ Taban sonuçlara bakar; arşivin kendisini iki komut daha denetler:
 - Aynı hesabın iki hareket listesi aynı günleri kapsayabilir: kullanıcı listeleri istediği tarihlerle indirir (K24).
   Böyle bir günün satırları tek listeden sayılır (`analysis.one_list_per_day`):
   - o gün daha çok satırı olan liste (gün içinde alınmış bir liste günün sonraki hareketlerini göstermez),
-  - eşitse daha ileri tarihe uzanan liste,
+  - eşitse o günün satırlarında karşı tarafı daha çok adıyla yazan liste (v1.2.5),
+  - o da eşitse daha ileri tarihe uzanan liste,
   - o da eşitse belge kimliği önce gelen.
-- Listeler kendi satırlarını ve denetimlerini korur. Bir satırın parmak izi hangi listeden sayılırsa sayılsın aynıdır;
-  kullanıcının notları ona bağlı kalır.
+- Listeler kendi satırlarını ve denetimlerini korur. İki liste bir satırı aynı metinle yazıyorsa parmak izi hangi
+  listeden sayılırsa sayılsın aynıdır ve kullanıcının notları ona bağlı kalır. Metin değişirse parmak izi de değişir:
+  bir bankanın iki dışa aktarımı aynı satırı farklı ayrıntıda yazabilir. v1.2.4'e dek daha ileri uzanan ama kime
+  gittiğini yazmayan bir liste ayrıntılı olanın yerine geçiyor, satır adını, kategorisini ve etiketini kaybediyordu.
 
 ## Kanıtlar: dekontlar ve banka bildirimleri
 
