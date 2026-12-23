@@ -9,6 +9,7 @@ from ..domain.labels import format_amount
 from . import HOLDER, CardRow, CardTerms, Move, Specimen, charged, with_balances
 from .files import Cell, Run, html_mail, right, text_pdf, xls_file
 
+OWN_IBAN = "TR00 0006 4000 0011 2340 1234 56"  # account 1234-0123456
 _DATE_X, _TEXT_X, _AMOUNT_X1, _INSTALLMENT_X, _POINTS_X = 40, 100, 400, 410, 520
 _LINE = 11
 
@@ -241,7 +242,7 @@ def fast_receipt(holder: str = HOLDER) -> bytes:
             (6, 167, "Giden Fast İşlemi"),
             (6, 178, "IBAN"),
             (122, 178, ":"),
-            (130, 178, "TR00 0006 4000 0011 2340 1234 56"),
+            (130, 178, OWN_IBAN),
             (298, 178, "Sorgu Numarası"),
             (370, 178, ":"),
             (378, 178, "1234567890"),
@@ -282,7 +283,6 @@ def edekont(
     """An İş Bankası e-Dekont of a FAST on account 1234-0123456, as the bank mails it under "Talep Ettiğiniz
     Dekontlar": the holder's name opens the left column, each side is named, and the user's own account is the
     İş Bankası IBAN of the two."""
-    own = "TR00 0006 4000 0011 2340 1234 56"
     here, there = ("Alıcı", "Gönderen") if incoming else ("Gönderen", "Alıcı")
     # The bank prints the other side's IBAN only on some receipts; the one it mails names its bank instead.
     theirs = [(304, 183, f"{there} IBAN No"), (441, 183, ":"), (449, 183, other_iban)] if other_iban else []
@@ -326,7 +326,7 @@ def edekont(
             (449, 172, other_bank),
             (12, 183, f"{here} IBAN No"),
             (114, 183, ":"),
-            (122, 183, own),
+            (122, 183, OWN_IBAN),
             *theirs,
             (12, 194, "İşlem Türü"),
             (114, 194, ":"),
@@ -335,6 +335,83 @@ def edekont(
             (70, 205, ":"),
             (87, 205, text),
             (6, 240, "GİB izni ile elektronik olarak üretilmiştir. e-Dekontu İşCep ve www.isbank.com.tr'den alınır."),
+        ]
+    )
+
+
+def havale_edekont(
+    amount: str = "2.500,00 TRY",
+    sender: str = HOLDER,
+    receiver: str = "VE**** ÖR****",
+    text: str = "aylık gönderim",
+    fee_iban: str = OWN_IBAN,
+) -> bytes:
+    """An İş Bankası e-Dekont of a havale between two İş Bankası accounts on 7 December 2026 ("Para Aktarma"): the
+    sender's account 1234-0123456 on the left and the receiver's 1234-0654321 on the right, each with its IBAN and
+    branch under the name and no label of their own, the other person's name masked, and an 8,86 TRY fee."""
+    return text_pdf(
+        [
+            (306, 39, "e-Dekont"),
+            (306, 67, "Doküman Numarası"),
+            (396, 67, ":"),
+            (401, 67, "100000000001"),
+            (13, 78, HOLDER),
+            (306, 78, "İşlem Yeri"),
+            (396, 78, ":"),
+            (401, 78, "MOBİL BANKACILIK"),
+            (306, 89, "İşlem Zam./Valör"),
+            (396, 89, ":"),
+            (401, 89, "07.12.2026 14:05:37 / 07.12.2026"),
+            (13, 100, "Müşteri No"),
+            (71, 100, ":"),
+            (76, 100, "111222333"),
+            (306, 100, "Referans Numarası"),
+            (396, 100, ":"),
+            (401, 100, "07.12.2026/100/8888/8888"),
+            (13, 111, "TCKN"),
+            (71, 111, ":"),
+            (76, 111, "1234567****"),
+            (306, 111, "Dekont Tarihi"),
+            (396, 111, ":"),
+            (401, 111, "07.12.2026 14:05:43"),
+            (306, 122, "e-Dekont Belge No"),
+            (396, 122, ":"),
+            (401, 122, "A042026100000001"),
+            (306, 144, "Senaryo/Dekont Tipi"),
+            (396, 144, ":"),
+            (401, 144, "DEKONT/HVL"),
+            (12, 167, "Para Aktarma"),
+            (12, 178, "Gönderici Hesap"),
+            (114, 178, ":"),
+            (122, 178, sender),
+            (304, 178, "Alıcı Hesap"),
+            (391, 178, ":"),
+            (405, 178, receiver),
+            (122, 189, OWN_IBAN),
+            (405, 189, "TR00 0006 4000 0011 2340 6543 21"),
+            (122, 200, "ÖRNEK CADDESİ/İSTANBUL"),
+            (405, 200, "ÖRNEK CADDESİ/İSTANBUL"),
+            (12, 211, "Aktarılan Tutar"),
+            (114, 211, ":"),
+            (122, 211, amount),
+            (304, 222, "Sorgu Numarası"),
+            (391, 222, ":"),
+            (405, 222, "H1000000000001"),
+            (12, 233, "Havale Ücreti+Vergi"),
+            (114, 233, ":"),
+            (122, 233, "8,86 TRY"),
+            (12, 255, "Ücret Tah. IBAN"),
+            (114, 255, ":"),
+            (122, 255, fee_iban),
+            (304, 255, "İşlem Türü"),
+            (391, 255, ":"),
+            (405, 255, "Diğer"),
+            (12, 277, "Açıklama"),
+            (111, 277, ":"),
+            (128, 277, text),
+            (12, 299, "İşleminiz gerçekleştirilmiştir."),
+            (12, 365, "BSMV:0,42 TRY"),
+            (6, 387, "GİB izni ile elektronik olarak üretilmiştir. e-Dekontu İşCep ve www.isbank.com.tr'den alınır."),
         ]
     )
 
@@ -414,6 +491,7 @@ def specimens() -> list[Specimen]:
         Specimen("isbank-vadeli-hesap-ozeti.xls", deposit_xls(), "isbank.account_xls", "isbank-1234-0234567", 3),
         Specimen("isbank-fast-dekont.pdf", fast_receipt(), "isbank.receipt", "isbank-1234-0123456", 2),
         Specimen("isbank-e-dekont.pdf", edekont(), "isbank.edekont", "isbank-1234-0123456", 1),
+        Specimen("isbank-e-dekont-havale.pdf", havale_edekont(), "isbank.edekont", "isbank-1234-0123456", 2),
         Specimen("isbank-e-cuzdan.pdf", passbook(), "isbank.passbook", "isbank-1234-0765432", 1),
         Specimen("isbank-kart-borcu-tahsilati.eml", collection_notice(), "isbank.notice.collection", "isbank-1234", 1),
     ]

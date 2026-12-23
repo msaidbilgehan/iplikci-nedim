@@ -38,7 +38,7 @@ size genelde nereden geldiği yazıyor.
 | Maximum kredi kartı hesap özeti | PDF | E-postayla ya da İnternet Şubesi'nden |
 | Hesap özeti (hesap hareketleri) | Excel (.xls) | İşCep'ten ya da İnternet Şubesi'nden; e-postayla da gelebilir |
 | FAST, EFT ve havale dekontu | PDF | E-postayla |
-| e-Dekont: bir transferin GİB belgesi | PDF | "Talep Ettiğiniz Dekontlar" e-postasıyla ya da İşCep'ten |
+| e-Dekont: bir FAST, EFT ya da havalenin GİB belgesi | PDF | E-postayla ya da İşCep'ten |
 | e-cüzdan: yeni açılan bir hesabın, çoğu kez vadeli hesabın cüzdanı | PDF | Hesap açılınca e-postayla |
 | Gecikmiş kart borcunun hesaptan tahsil edildiği bildirimi | E-posta | E-postayla |
 

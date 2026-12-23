@@ -376,6 +376,50 @@ def test_isbank_edekont_drops_a_note_that_says_nothing():
     assert row.description == "Gelen FAST ← ÖRNEK KULLANICI (Türk Ekonomi Bankası A.Ş.)"
 
 
+def test_isbank_edekont_of_a_havale_finds_each_sides_iban_under_its_name():
+    r = read(isbank.havale_edekont())
+    [account], (sent, fee) = r.accounts, r.transactions
+    assert account.id == "isbank-1234-0123456"
+    assert (sent.date, sent.amount, sent.kind, sent.counterparty) == (
+        date(2026, 12, 7),
+        Decimal("2500.00"),
+        TransactionKind.TRANSFER_CANDIDATE,
+        "VE**** ÖR****",  # the bank masks the other person's name
+    )
+    assert sent.description == "Giden Havale → VE**** ÖR**** (İş Bankası) — aylık gönderim"
+    assert (fee.amount, fee.kind, fee.account) == (Decimal("8.86"), TransactionKind.INTEREST_FEE, account.id)
+    assert (r.title, r.holder, r.receipt_key) == ("Giden Havale", HOLDER, "isbank-edekont-A042026100000001")
+    assert sent.ref is not None and sent.ref.page == 1
+
+
+def test_isbank_edekont_of_a_havale_that_came_leaves_the_fee_to_the_sender():
+    r = read(isbank.havale_edekont(sender="VE**** ÖR****", receiver=HOLDER))
+    [account], [came] = r.accounts, r.transactions
+    assert account.id == "isbank-1234-0654321"  # both IBANs are İş Bankası's: the holder's side is the user's
+    assert (came.amount, came.counterparty) == (Decimal("-2500.00"), "VE**** ÖR****")
+    assert came.description.startswith("Gelen Havale ← VE**** ÖR****")
+
+
+def test_isbank_edekont_of_a_havale_between_the_users_accounts_leaves_the_senders():
+    r = read(isbank.havale_edekont(receiver=HOLDER))
+    assert [a.id for a in r.accounts] == ["isbank-1234-0123456"]
+    assert (r.transactions[0].amount, r.transactions[0].counterparty) == (Decimal("2500.00"), HOLDER)
+
+
+def test_isbank_edekont_takes_the_fee_of_a_foreign_currency_havale_from_the_tl_account_it_names():
+    r = read(isbank.havale_edekont(amount="100,00 EUR", fee_iban="TR00 0006 4000 0011 2340 7654 32"))
+    assert [(a.id, a.currency) for a in r.accounts] == [("isbank-1234-0123456", "EUR"), ("isbank-1234-0765432", "TRY")]
+    assert [(t.amount, t.account) for t in r.transactions] == [
+        (Decimal("100.00"), "isbank-1234-0123456"),
+        (Decimal("8.86"), "isbank-1234-0765432"),
+    ]
+
+
+def test_isbank_edekont_of_a_havale_that_names_the_holder_on_neither_side_is_not_guessed():
+    with pytest.raises(parsers.Unreadable, match="gönderen mi alıcı mı"):
+        read(isbank.havale_edekont(sender="VE**** ÖR****", receiver="AL**** ÖR****"))
+
+
 # --- TEB bankalararası transfer dekontu --------------------------------------------------------------
 
 

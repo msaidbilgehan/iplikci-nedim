@@ -252,6 +252,26 @@ de yoktur.
 - Hesap sahibi ilk satırı açar.
 - "FAST Ücreti ve Vergi" ücrettir.
 
+**e-Dekont PDF'i** (`isbank.edekont`): bir transferin GİB belgesi. Banka onu işlem yapılınca ("… tarihli işleminizin
+dekontu") ya da istenince ("Talep Ettiğiniz Dekontlar") e-postayla gönderir; İşCep de paylaşır. `Senaryo/Dekont Tipi`
+alanından tanınır. Belgeyi hesap sahibinin adı açar. İki düzeni vardır:
+
+- **Başka bankayla transfer** (`DEKONT/EFT`): bir başlık yönü ve yolu söyler ("Gelen FAST İşlemi"), tutar
+  `Tutar`'dadır, taraflar `Gönderen İsim/Unvan` ve `Alıcı İsim/Unvan` diye adlarıyla yazar. Kullanıcının hesabı, iki
+  IBAN'ın İş Bankası'nda olanıdır.
+- **İki İş Bankası hesabı arasında havale** (`DEKONT/HVL`, "Para Aktarma"): başlık yönü söylemez, IBAN'ların ikisi de
+  İş Bankası'nındır.
+  - Taraflar `Gönderici Hesap` ve `Alıcı Hesap`tır. IBAN'ları ve şubeleri adın altında, kendi sütunlarında,
+    etiketsiz yazar.
+  - Karşı tarafın adı maskelidir ("VE**** ÖR****"). Kullanıcının tarafı, belgeyi açan adı taşıyan taraftır; ikisi de
+    taşıyorsa para gönderenin hesabından çıkmıştır. Hiçbiri taşımıyorsa yön tahmin edilmez: belge okunmaz ve biçim
+    alarmı verir.
+  - Tutar `Aktarılan Tutar`dadır. `Havale Ücreti+Vergi` ücretle vergisini tek satırda yazar ve `Ücret Tah. IBAN`daki
+    hesaptan alınır: döviz havalesinin ücreti TL hesabından çıkar, gelen havalenin ücreti gönderenindir.
+  - Hesap özeti aynı ücreti iki satırda yazar: "ÜCRET H1000000000001 2500,00 TRY ÜZ." ve "BSMV H1000000000001 8,44 TRY
+    ÜZ.". FAST'in ücretini vergisiyle birlikte tek "ÜCRET H…" satırında yazdığı görüldü.
+- Dekont anahtarı `e-Dekont Belge No`'dur.
+
 **e-cüzdan** (`isbank.passbook`; 31 günlük vadeli gibi yeni bir hesabın cüzdanı)
 
 - 1. sayfa: sağ sütunda `Etiket: değer`.
