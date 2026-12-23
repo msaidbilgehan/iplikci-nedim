@@ -468,12 +468,9 @@ def _fee_category(txn: Transaction, account: Account | None) -> str:
         p in f for p in ("YILLIK", "UYELIK", "AIDAT", "NAKIT AVANS UCRETI", "KART UCRETI", "ODEME UCRETI", "ATM")
     ):
         return FEE_CATEGORIES["card_fee"]
-    if (
-        not card
-        and kind != AccountType.LOAN
-        and "FAIZ" not in f
-        and any(p in f for p in ("UCRET", "EFT", "HAVALE", "KESINTI VE EKLERI", "KAMBIYO", "KMV", "MASRAF", "KOMISYON"))
-    ):
+    # "BSMV H": İş Bankası prints the tax of a transfer's fee in a row of its own ("BSMV H1000000000001 8,44 TRY ÜZ.").
+    transfer = ("UCRET", "EFT", "HAVALE", "KESINTI VE EKLERI", "KAMBIYO", "KMV", "MASRAF", "KOMISYON", "BSMV H")
+    if not card and kind != AccountType.LOAN and "FAIZ" not in f and any(p in f for p in transfer):
         return FEE_CATEGORIES["transfer_fee"]
     if kind == AccountType.LOAN:
         return FEE_CATEGORIES["loan_interest"]

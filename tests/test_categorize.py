@@ -180,6 +180,13 @@ def test_fees_split_by_cause(cat):
         categorize(cat, "FAST Ücreti", kind=TransactionKind.INTEREST_FEE, account=OVERDRAFT).category
         == "Transfer & İşlem Ücretleri"
     )
+    # İş Bankası prints the tax of a havale's fee in a row of its own; an overdraft's tax row names no transfer.
+    tax = categorize(cat, "BSMV H1000000000001 8,44 TRY ÜZ.", kind=TransactionKind.INTEREST_FEE, account=OVERDRAFT)
+    assert tax.category == "Transfer & İşlem Ücretleri"
+    assert (
+        categorize(cat, "BSMV Tutarı", kind=TransactionKind.INTEREST_FEE, account=OVERDRAFT).category
+        == "Ek Hesap (KMH) Faizi"
+    )
 
 
 def test_other_kinds_get_finance_categories(cat):

@@ -147,6 +147,61 @@ def test_the_statements_row_takes_the_place_of_a_confirmed_receipt(cat):
     assert not any(t.provisional for t in ds.transactions)
 
 
+# A havale of 7 December, its account's list downloaded the same day: the days its fee may still be booked on (three
+# after it) are not covered yet.
+HAVALE_DAY = date(2026, 12, 7)
+
+
+def charge(desc: str, amount: str) -> Transaction:
+    return row(HAVALE_DAY, desc, Decimal(amount), CHECKING, kind=TransactionKind.INTEREST_FEE)
+
+
+def havale(*charges: Transaction, amount: int = 2500, key: str = "r1") -> ParseResult:
+    return receipt(key, CHECKING, row(HAVALE_DAY, "Giden Havale → VE**** ÖR****", Decimal(amount), CHECKING), *charges)
+
+
+def list_of_that_day(*charges: Transaction, amounts: tuple[int, ...] = (2500,)) -> ParseResult:
+    sent = [row(HAVALE_DAY, "VELİ ÖRNEKSOY*aylık", Decimal(a), CHECKING, who="VELİ ÖRNEKSOY") for a in amounts]
+    return listing(CHECKING, date(2026, 12, 1), HAVALE_DAY, *sent, *charges)
+
+
+@pytest.mark.parametrize(
+    ("printed", "listed"),
+    [
+        (["8.86"], ["8.44", "0.42"]),  # the receipt prints the fee and its tax together, the list apart
+        (["8.44", "0.42"], ["8.86"]),  # and the other way round
+    ],
+)
+def test_a_fee_the_list_already_shows_counts_once_however_it_is_split(cat, printed, listed):
+    ds = analyse(
+        cat,
+        list_of_that_day(*(charge("ÜCRET H1000000000001", a) for a in listed)),
+        havale(*(charge("Giden Havale ücreti ve vergisi", a) for a in printed)),
+    )
+    assert {line.status for line in ds.receipts} == {CONFIRMED}
+    fees = [t.amount for t in ds.transactions if t.kind == TransactionKind.INTEREST_FEE]
+    assert sorted(fees) == sorted(Decimal(a) for a in listed)
+    assert not any(t.provisional for t in ds.transactions)
+
+
+def test_a_fee_the_list_does_not_show_yet_still_waits_for_the_next_one(cat):
+    ds = analyse(cat, list_of_that_day(), havale(charge("Giden Havale ücreti ve vergisi", "8.86")))
+    assert [status for _, status in statuses(ds)] == [CONFIRMED, PROVISIONAL]
+    [fee] = [t for t in ds.transactions if t.kind == TransactionKind.INTEREST_FEE]
+    assert (fee.amount, fee.provisional) == (Decimal("8.86"), True)
+
+
+def test_each_charge_of_the_list_confirms_one_receipts_fee_only(cat):
+    # Two havales of a day, the second one's fee not booked yet: its receipt does not lean on the first one's.
+    ds = analyse(
+        cat,
+        list_of_that_day(charge("ÜCRET", "8.44"), charge("BSMV", "0.42"), amounts=(2500, 900)),
+        havale(charge("Giden Havale ücreti ve vergisi", "8.86")),
+        havale(charge("Giden Havale ücreti ve vergisi", "8.86"), amount=900, key="r2"),
+    )
+    assert [line.status for line in ds.receipts] == [CONFIRMED, CONFIRMED, CONFIRMED, PROVISIONAL]
+
+
 def test_a_receipt_the_statement_does_not_show_is_left_out_and_flagged(cat):
     ds = analyse(
         cat,

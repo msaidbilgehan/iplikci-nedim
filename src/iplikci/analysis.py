@@ -24,6 +24,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from itertools import combinations
 from typing import Any
 
 from .categorize import Categorizer, clean_description
@@ -568,6 +569,31 @@ class _Rows:
             self.used.add(id(match))
         return match
 
+    def take_charges(self, lines: Sequence[ReceiptLine]) -> None:
+        """What the bank charged for a transfer a statement shows, the fee and its tax (BSMV): a statement may print
+        two rows where the receipt has one (İş Bankası's havale), or one where it has two. The charges of the day it
+        booked the transfer that add up to the receipt's confirm them. A list downloaded that very day does not cover
+        the days a fee may still be booked on, so they would otherwise wait as PROVISIONAL and count twice."""
+        days = {line.match.date for line in lines if line.match is not None}
+        waiting: dict[str, list[ReceiptLine]] = defaultdict(list)
+        for line in lines:
+            if line.status is not CONFIRMED and line.txn.kind is TransactionKind.INTEREST_FEE:
+                waiting[line.txn.account].append(line)
+        for account, charges in waiting.items():
+            total = sum((line.txn.amount for line in charges), Decimal(0))
+            booked = [
+                r
+                for r in self.by_account.get(account, [])
+                if id(r) not in self.used and r.date in days and r.kind is TransactionKind.INTEREST_FEE
+            ]
+            for found in (rows for n in (1, 2) for rows in combinations(booked, n)):
+                if sum((r.amount for r in found), Decimal(0)) == total:
+                    self.used.update(id(r) for r in found)
+                    fee = max(found, key=lambda r: r.amount)
+                    for line in charges:
+                        line.status, line.match = CONFIRMED, fee
+                    break
+
 
 def settle_receipts(
     receipts: dict[str, list[Transaction]],
@@ -608,6 +634,7 @@ def settle_receipts(
                 status = NO_STATEMENT  # a gap between two statements: a document is missing
             settled.append(ReceiptLine(t, key, status, native))
         if any(line.status == CONFIRMED for line in settled):
+            rows.take_charges(settled)
             for line in settled:
                 if line.status == NOT_ON_STATEMENT:
                     line.status = CONFIRMED
