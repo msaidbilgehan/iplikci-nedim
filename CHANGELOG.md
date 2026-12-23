@@ -4,6 +4,23 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.5] — 2026-12-23 — İki İş Bankası hesabı arasındaki havalenin dekontu
+
+### Düzeltilenler
+
+- İş Bankası'nın havale yapılınca e-postayla gönderdiği e-Dekont okunmuyor, "bankanın biçimi değişmiş olabilir"
+  uyarısı veriyordu. Program bu belgenin yalnızca FAST ve EFT için yazılan düzenini biliyordu.
+  - İki İş Bankası hesabı arasındaki havalenin dekontu okunur: tutar, vergisiyle ücret, karşı tarafın bankanın
+    maskelediği adı ve açıklamanız. Gönderdiğiniz de size gelen de doğru yönde yazılır.
+  - Döviz havalesinin ücreti, dekontun yazdığı TL hesabından çıkar. Size gelen havalenin ücreti gönderenindir.
+  - Adınız iki taraftan hiçbirinde yazmıyorsa program yönü tahmin etmez; belge okunmaz ve uyarı verir.
+  - Bu yüzden okunamamış dekontlar güncellemeden sonra kendiliğinden yeniden okunur.
+- Bir transferin dekontu ve aynı gün alınan hesap özeti birlikte geldiğinde transfer ücreti, sonraki özete kadar iki
+  kez sayılabiliyordu: dekont ücreti vergisiyle tek satırda, özet iki ayrı satırda yazar. Özetin o günkü ücret ve vergi
+  satırları dekonttaki ücreti kuruşu kuruşuna tutuyorsa artık aynı ücret sayılır.
+- İş Bankası'nın ayrı satırda yazdığı transfer ücreti vergisi (BSMV) "Ek Hesap (KMH) Faizi" yerine "Transfer & İşlem
+  Ücretleri" kategorisine girer.
+
 ## [1.2.4] — 2026-12-22 — Hareketsiz hesabın cüzdanı
 
 ### Düzeltilenler

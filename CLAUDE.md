@@ -683,6 +683,18 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   when the range runs up to that day. Rows the reader could not read are not "no movement" (`_blank`), and such a
   cüzdan still raises the format alarm.
 
+- v1.2.5 (2026-12-23): the user made a havale and the dekont the bank mailed came back as a format it could not read.
+  - `isbank.edekont` (v2) knew the e-Dekont of a FAST alone. A havale between two İş Bankası accounts ("Para Aktarma",
+    `DEKONT/HVL`) has a layout of its own: no heading names the direction, both IBANs are the bank's and stand under
+    the names with no label, the amount is "Aktarılan Tutar", the other person's name is masked. The user's side is
+    the one carrying the name that opens the document (`_havale`); with the name on neither side it raises rather than
+    guess. The fee goes to the account of "Ücret Tah. IBAN"; a fee of money that came in is the sender's.
+  - The same evening's account summary showed what the copy of the real data was for: the dekont prints the fee with
+    its tax in one row, the summary in two, and a list ending on the transfer's day does not cover the days a fee may
+    still be booked on, so the fee stayed provisional and counted twice. `analysis._Rows.take_charges` confirms a
+    receipt's fee by the charges of the day the list books the transfer on, when they add up to it to the cent.
+  - The tax row of such a fee ("BSMV H…") is a transfer fee (`categorize._fee_category`), no KMH interest.
+
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
 The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with no migrated data and collects its own.

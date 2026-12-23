@@ -11,6 +11,14 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-23 (85) — İki İş Bankası hesabı arasındaki havalenin dekontu (v1.2.5):
+  - [Banka biçimleri](domain/bank-formats.md), İş Bankası: e-Dekont'un iki düzeni; havalede kullanıcının tarafını
+    belgeyi açan ad söyler.
+  - [Defter kuralları](domain/ledger.md), "Kanıtlar": dekontun ücreti, ekstrenin aynı günkü ücret ve vergi
+    satırlarının toplamıyla da eşleşir.
+  - [Okunan belgeler](desteklenen-bankalar.md): e-Dekont bir FAST'in, EFT'nin ya da havalenin belgesidir.
+  - Kullanıcı yaptığı havalenin e-postayla gelen dekontunun okunamadığını gördü ve bakılmasını istedi.
+
 - 2026-12-22 (84) — Hareketsiz hesabın cüzdanı (v1.2.4):
   - [Banka biçimleri](domain/bank-formats.md), TEB: hareketsiz dijital hesap cüzdanı boş dökümdür; okunamayan
     satırlar "hareket yok" değildir; üstteki bakiye raporlama gününe aittir.
