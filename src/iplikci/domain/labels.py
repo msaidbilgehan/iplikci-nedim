@@ -140,13 +140,14 @@ SOURCE_KIND: dict[SourceKind, str] = {
 # A month as a whole, and one account within a month: the same codes read differently.
 MONTH_STATUS: dict[MonthStatus, str] = {
     MonthStatus.CLOSED: "Kapandı",
-    MonthStatus.WAITING: "Ekstre bekleniyor",
+    MonthStatus.WAITING: "Bitti",  # the month is over; an account's last days come with its next document
     MonthStatus.MISSING: "Belge eksik",
     MonthStatus.CHECK: "Kontrol gerekli",
     MonthStatus.RUNNING: "Ay sürüyor",
 }
+# An account's documents in one month: "Kapandı" beside an account would read as the account's own closing.
 ACCOUNT_MONTH_STATUS: dict[MonthStatus, str] = {
-    MonthStatus.CLOSED: "Kapandı",
+    MonthStatus.CLOSED: "Tamam",
     MonthStatus.WAITING: "Bekleniyor",
     MonthStatus.MISSING: "Belge eksik",
     MonthStatus.CHECK: "Kontrol edin",

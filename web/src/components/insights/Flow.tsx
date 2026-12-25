@@ -11,7 +11,7 @@ import type { Destination, FlowMonth, Insights, Labels, Spending } from "../../a
 import { cn } from "../../lib/cn";
 import { formatDay, formatMoney, formatMonth } from "../../lib/format";
 import { labelOf } from "../../lib/labels";
-import { type MonthMark, partialName, useClosingMarks } from "../charts/marks";
+import { type MonthMark, nearlyName, partialName, useClosingMarks } from "../charts/marks";
 import { StackedBars } from "../charts/StackedBars";
 import { Badge } from "../ui/Badge";
 import { Card } from "../ui/Card";
@@ -98,6 +98,8 @@ export function FlowCard({ found, insights, labels, params }: FlowCardProps) {
               values: { income: m.income.minor, expense: -m.expense.minor },
             }))}
             partial={months.filter((m) => m.partial).map((m) => m.month)}
+            nearly={months.filter((m) => m.nearly_complete).map((m) => m.month)}
+            averaged
             marks={marks}
             totalLabel={t("flow.net")}
             currency={currency}
@@ -134,6 +136,10 @@ function FlowTable({ months, average, currency, params, marks }: FlowTableProps)
   const money = (minor: number) => formatMoney({ minor, currency });
   const whole = months.filter((m) => !m.partial).length;
   const total = (column: Column) => months.reduce((sum, m) => sum + m[column].minor, 0);
+  const nameOf = (m: FlowMonth) => {
+    const name = formatMonth(m.month);
+    return m.nearly_complete ? nearlyName(name, tc) : m.partial ? partialName(name, marks[m.month], tc) : name;
+  };
   const NUMBER = "text-right whitespace-nowrap tabular-nums";
   return (
     <Table>
@@ -153,7 +159,7 @@ function FlowTable({ months, average, currency, params, marks }: FlowTableProps)
         {[...months].reverse().map((m) => (
           <tr key={m.month}>
             <Th scope="row" className="font-normal whitespace-nowrap text-zinc-900 dark:text-zinc-100">
-              {m.partial ? partialName(formatMonth(m.month), marks[m.month], tc) : formatMonth(m.month)}
+              {nameOf(m)}
             </Th>
             {COLUMNS.map((column) => {
               const link = m[column].minor === 0 ? null : rowsOf(params, m.month, column);

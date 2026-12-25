@@ -18,20 +18,25 @@
   "forecastLegend": "Soluk sütunlar: tahmin",
   "forecastMonth": "{{month}} (tahmin)",
   "partial": "eksik",
-  "partialLegend": "Soluk sütunlar: eksik aylar, ortalamaya girmez",
+  "partialLegend": "Soluk sütunlar: eksik aylar",
+  "partialLegend_averaged": "Soluk sütunlar: eksik aylar, ortalamaya girmez",
   "partialMonth": "{{month}} (eksik ay)",
-  "markedLegend": "Soluk sütunlar: henüz kapanmamış aylar, ortalamaya girmez",
-  "mixedLegend": "Soluk sütunlar: henüz kapanmamış ya da belgeleri ayın tamamını kapsamayan aylar, ortalamaya girmez",
+  "markedLegend": "Soluk sütunlar: rakamı daha değişecek aylar",
+  "markedLegend_averaged": "Soluk sütunlar: rakamı daha değişecek aylar, ortalamaya girmez",
+  "mixedLegend": "Soluk sütunlar: rakamı daha değişecek ya da belgeleri ayın tamamını kapsamayan aylar",
+  "mixedLegend_averaged": "Soluk sütunlar: rakamı daha değişecek ya da belgeleri ayın tamamını kapsamayan aylar, ortalamaya girmez",
+  "nearlyNote": "{{months}} ortalamaya girmez: son günlerin hareketleri sonraki belgelerle eklenecek.",
   "markedMonth": "{{month}} ({{mark}})",
   "marks": {
-    "waiting": "bekliyor",
+    "waiting": "artacak",
     "running": "sürüyor",
     "missing": "eksik",
     "check": "kontrol"
   },
   "markNames": {
     "missing": "belge eksik",
-    "check": "kontrol gerekli"
+    "check": "kontrol gerekli",
+    "nearly": "son günleri eklenecek"
   },
   "heat": {
     "average": "Aylık ortalama ({{count}} tam ay)",

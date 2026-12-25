@@ -5,7 +5,9 @@ and the three-month forecast, which every filter but the period narrows (feature
 Without a kind filter the spending kinds count (purchases, refunds, interest and fees), as the MVP's "Giderler"; the
 rows the ledger never counts stay out. The cards count the days the period names, as the Transactions screen does.
 Averages use whole months only: complete in the documents, and inside the days counted; a month the documents cover
-only partly, or the period cuts, is drawn lighter and averaged nowhere. Irregular spending is never annualized."""
+only partly, or the period cuts, is drawn lighter and averaged nowhere. One that ended with little of it still to come
+(month_end.MonthEnd.nearly_complete) is averaged nowhere either, but drawn as the others. Irregular spending is never
+annualized."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
@@ -13,6 +15,7 @@ from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal
 from statistics import median
+from typing import Self
 
 from ..categorize import NECESSITY_SLOTS, group_slot
 from ..domain.codes import DEFAULT_EXPENSE_KINDS, ForecastPart, Necessity, TransactionKind
@@ -60,6 +63,7 @@ class Tiles:
     last_month: str | None  # the newest month with spending
     last_total: Decimal
     last_partial: bool  # not whole: a card statement of it still to come, a gap in the documents, or cut by the period
+    last_nearly_complete: bool  # not whole, but it ended and little of it is still to come
     last_change: Decimal | None  # against the average of the up to three whole months before it
     last_base_months: int  # how many whole months that average took: 0 to 3
 
@@ -76,7 +80,8 @@ class Slice:
 class MonthRow:
     month: str
     values: tuple[Decimal, ...]  # one per slice
-    partial: bool  # not whole (covered only partly, or cut by the period): drawn lighter, never in an average
+    partial: bool  # not whole (covered only partly, or cut by the period): never in an average
+    nearly_complete: bool  # not whole, but it ended and little of it is still to come: drawn as the others
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +118,8 @@ class MerchantLine:
 @dataclass(frozen=True, slots=True)
 class FlowMonth:
     month: str
-    partial: bool  # not whole: drawn lighter, never in an average
+    partial: bool  # not whole: never in an average
+    nearly_complete: bool  # not whole, but it ended and little of it is still to come: drawn as the others
     income: Decimal
     expense: Decimal
     net: Decimal  # income − expense
@@ -202,32 +208,52 @@ def _last_day(month: str) -> date:
     return _first_day(shift(month, 1)) - timedelta(days=1)
 
 
-def _whole(months: Sequence[str], start: date, end: date, complete: set[str]) -> set[str]:
-    """The months the cards may average: complete in the documents, and every day of them counted."""
-    return {m for m in months if m in complete and start <= _first_day(m) and _last_day(m) <= end}
+@dataclass(frozen=True, slots=True)
+class _Reach:
+    """How far the documents reach in the months a card counts."""
+
+    whole: frozenset[str]  # complete in the documents: averaged
+    nearly: frozenset[str]  # ended, with little of them still to come: drawn as the whole ones, averaged nowhere
+
+    def within(self, start: date, end: date) -> Self:
+        """The months of them every day of which is counted: the period may cut one."""
+
+        def counted(months: frozenset[str]) -> frozenset[str]:
+            return frozenset(m for m in months if start <= _first_day(m) and _last_day(m) <= end)
+
+        return replace(self, whole=counted(self.whole), nearly=counted(self.nearly))
+
+
+def _reach(a: Analysis, f: Filter) -> _Reach:
+    # Little of a whole month's money is still to come; of one account's or one category's it may be much, so a card
+    # narrowed by more than its days has no such month.
+    everything = replace(f, start=None, end=None) == Filter()
+    nearly = (me.month for me in a.months if everything and me.nearly_complete)
+    return _Reach(frozenset(complete_months(a.dataset)), frozenset(nearly))
 
 
 def spending(a: Analysis, f: Filter) -> Spending:
     period = _period(a, f)
     if period is None:
         empty = MonthTable([], [])
-        return Spending(None, _tiles(a, f, [], [], [], set()), empty, empty, [], [], [], None)
+        return Spending(None, _tiles(a, f, [], [], [], _reach(a, f)), empty, empty, [], [], [], None)
     # The days the filters name, as the Transactions screen counts them; whole months where they name none.
     start, end = f.start or _first_day(period.start), f.end or _last_day(period.end)
     narrowed = replace(_expenses(f), start=start, end=end)
     rows = _counted(a, narrowed)
     months = span(period.start, period.end)
-    whole = _whole(months, start, end, complete_months(a.dataset))
+    everywhere = _reach(a, f)
+    reach = everywhere.within(start, end)
     income_months = _income_months(a, months, f)
     return Spending(
         period=period,
-        tiles=_tiles(a, narrowed, rows, months, income_months, whole),
-        by_group=_by_group(a, rows, months, whole),
-        by_level=_level_table(rows, months, whole),
-        categories=_categories(a, narrowed, rows, months, whole),
+        tiles=_tiles(a, narrowed, rows, months, income_months, reach),
+        by_group=_by_group(a, rows, months, reach),
+        by_level=_level_table(rows, months, reach),
+        categories=_categories(a, narrowed, rows, months, reach.whole),
         merchants=_merchants(a, narrowed, rows),
-        flow=_flow(a, narrowed, rows, income_months, whole),
-        forecast=_forecast(a, _expenses(f), period),
+        flow=_flow(a, narrowed, rows, income_months, reach),
+        forecast=_forecast(a, _expenses(f), period, everywhere),  # it counts every day, whatever the period
     )
 
 
@@ -251,8 +277,9 @@ def _by_month(rows: Iterable[RowView]) -> dict[str, Decimal]:
 
 
 def _tiles(
-    a: Analysis, f: Filter, rows: list[RowView], months: Sequence[str], income_months: list[str], whole: set[str]
+    a: Analysis, f: Filter, rows: list[RowView], months: Sequence[str], income_months: list[str], reach: _Reach
 ) -> Tiles:
+    whole = reach.whole
     total = sum((_signed(r) for r in rows), ZERO)
     by_month = _by_month(rows)
     full = [m for m in months if m in whole]
@@ -277,40 +304,44 @@ def _tiles(
         last_month=last,
         last_total=by_month[last] if last else ZERO,
         last_partial=bool(last and last not in whole),
+        last_nearly_complete=last in reach.nearly,
         last_change=(by_month[last] - base) / base if last and base > 0 else None,
         last_base_months=len(before),
     )
 
 
 def _table(
-    slices: list[Slice], months: Sequence[str], values: dict[tuple[str, str], Decimal], whole: set[str]
+    slices: list[Slice], months: Sequence[str], values: dict[tuple[str, str], Decimal], reach: _Reach
 ) -> MonthTable:
     present = [s for s in slices if any(values.get((m, s.key), ZERO) for m in months)]
     return MonthTable(
         present,
-        [MonthRow(m, tuple(values.get((m, s.key), ZERO) for s in present), m not in whole) for m in months],
+        [
+            MonthRow(m, tuple(values.get((m, s.key), ZERO) for s in present), m not in reach.whole, m in reach.nearly)
+            for m in months
+        ],
     )
 
 
-def _by_group(a: Analysis, rows: list[RowView], months: Sequence[str], whole: set[str]) -> MonthTable:
+def _by_group(a: Analysis, rows: list[RowView], months: Sequence[str], reach: _Reach) -> MonthTable:
     groups = a.dataset.groups
     values: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
     for r in rows:
         values[(month_of(r.day), r.group)] += _signed(r)
     known = [*groups, *sorted({r.group for r in rows} - set(groups))]
-    return _table([Slice(g, group_slot(groups, g)) for g in known], months, values, whole)
+    return _table([Slice(g, group_slot(groups, g)) for g in known], months, values, reach)
 
 
-def _level_table(rows: Iterable[RowView], months: Sequence[str], whole: set[str]) -> MonthTable:
+def _level_table(rows: Iterable[RowView], months: Sequence[str], reach: _Reach) -> MonthTable:
     values: dict[tuple[str, str], Decimal] = defaultdict(Decimal)
     for r in rows:
         if r.necessity is not None:
             values[(month_of(r.day), r.necessity.value)] += _signed(r)
-    return _table([Slice(n.value, NECESSITY_SLOTS[n]) for n in LEVELS], months, values, whole)
+    return _table([Slice(n.value, NECESSITY_SLOTS[n]) for n in LEVELS], months, values, reach)
 
 
 def _categories(
-    a: Analysis, f: Filter, rows: list[RowView], months: Sequence[str], whole: set[str]
+    a: Analysis, f: Filter, rows: list[RowView], months: Sequence[str], whole: frozenset[str]
 ) -> list[CategoryLine]:
     """The categories of the rows f keeps, the most spent first, each leading to those rows of it: the same days,
     accounts and kinds, so its rows on the Transactions screen add up to its total."""
@@ -369,7 +400,7 @@ def _merchants(a: Analysis, f: Filter, rows: list[RowView]) -> list[MerchantLine
     return sorted(lines, key=lambda m: -m.total)[:TOP_MERCHANTS]
 
 
-def _flow(a: Analysis, f: Filter, rows: list[RowView], income_months: list[str], whole: set[str]) -> list[FlowMonth]:
+def _flow(a: Analysis, f: Filter, rows: list[RowView], income_months: list[str], reach: _Reach) -> list[FlowMonth]:
     if not income_months:
         return []
     spent = _by_month(rows)
@@ -388,7 +419,8 @@ def _flow(a: Analysis, f: Filter, rows: list[RowView], income_months: list[str],
     for m in income_months:
         came, went = -income.get(m, ZERO), spent.get(m, ZERO)
         p, d, s = people.get(m, ZERO), debt.get(m, ZERO), saving.get(m, ZERO)
-        out.append(FlowMonth(m, m not in whole, came, went, came - went, p, d, s, came - went - p - d - s))
+        partial, nearly = m not in reach.whole, m in reach.nearly
+        out.append(FlowMonth(m, partial, nearly, came, went, came - went, p, d, s, came - went - p - d - s))
     return out
 
 
@@ -403,7 +435,7 @@ def _months_between(a: str, b: str) -> int:
     return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:]) - int(a[5:])
 
 
-def _forecast(a: Analysis, f: Filter, period: Period) -> Forecast | None:
+def _forecast(a: Analysis, f: Filter, period: Period, reach: _Reach) -> Forecast | None:
     ins, ds = a.insights, a.dataset
     hi = period.last
     base = tuple(m for m in ins.timeline.window[-BASE_MONTHS:] if m >= period.first)
@@ -436,8 +468,9 @@ def _forecast(a: Analysis, f: Filter, period: Period) -> Forecast | None:
         months=ahead,
         lines=lines,
         totals=totals,
-        by_level=_table(levels, ahead, level_values, set(ahead)),  # the months ahead are no partial ones
-        actual=_level_table([r for r in rows if month_of(r.day) in set(actual)], actual, complete_months(ds)),
+        # The months ahead are no partial ones.
+        by_level=_table(levels, ahead, level_values, _Reach(frozenset(ahead), frozenset())),
+        actual=_level_table([r for r in rows if month_of(r.day) in set(actual)], actual, reach),
         income=monthly_income,
         income_names=tuple(s.merchant for s in income),
         saving=monthly_saving,

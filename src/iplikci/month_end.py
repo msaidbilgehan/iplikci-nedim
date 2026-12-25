@@ -4,10 +4,11 @@
     exports/ay-sonu/index.html     every month with its status
 
 A month closes ("kapandı") when every account with documents has statements for all of its days, they
-check out (card totals, running balances) and every receipt of the month was found on them. Until then
-the page says what it waits for: the card statement that comes by e-mail after the next cut date, or the
-account movement list the user downloads from the bank. Receipts that came before their statement count
-as provisional meanwhile (analysis.settle_receipts).
+check out (card totals, running balances) and every receipt of the month was found on them. A month that
+ended is over ("bitti") whatever is still to come: the page says which days of which account the next
+document adds — a card's statement after its next cut, or the movement list the user downloads from the
+bank — and how much of a month those days usually hold (Rest). Receipts that came before their statement
+count as provisional meanwhile (analysis.settle_receipts).
 
 The pages carry no script: everything is rendered here with statement text escaped, under the report's
 Content-Security-Policy without scripts.
@@ -84,6 +85,15 @@ ACCOUNT_STATUS = ACCOUNT_MONTH_STATUS
 MONTH_STATUS = _MONTH_LABELS
 INCOME_NOTE = "hesap dökümlerindeki gelen para"  # the income note when there is nothing to add
 ZERO = Decimal(0)
+# The months the typical month and an ended month's rest are measured on: up to six complete ones before it, at least
+# three.
+_BEFORE_MOST, _BEFORE_LEAST = 6, 3
+# An ended month whose figures its documents to come usually raise by at most this share of them reads as the finished
+# month it is (MonthEnd.nearly_complete): a tenth of a column is hard to see beside the other months, half of it misleads.
+NEARLY = Decimal("0.1")
+# A month's sentence names up to this many of its accounts; more of them it counts. In a month's first days every
+# account of the month before is still to come, and naming nineteen of them filled the screen.
+_NAMED_MOST = 3
 
 
 # --- days ----------------------------------------------------------------------------------------
@@ -100,6 +110,17 @@ def last_day(month: str) -> date:
 
 def _days(lo: date, hi: date) -> list[date]:
     return [lo + timedelta(days=n) for n in range((hi - lo).days + 1)]
+
+
+def _last_days(month: str, start: int) -> list[date]:
+    """A month's days from a day on; its last day when the month has no such day (the 31st)."""
+    last = last_day(month)
+    return _days(last.replace(day=min(start, last.day)), last)
+
+
+def _ends(d: date, start: int) -> bool:
+    """Whether a day is among its month's last days from a day on (_last_days)."""
+    return d.day >= min(start, last_day(month_of(d)).day)
 
 
 def _ranges(days: list[date]) -> list[tuple[date, date]]:
@@ -243,29 +264,31 @@ class AccountClose:
             out.append(f"{missing} dekont satırı ekstrede yok")
         return out
 
-    def _awaited_statements(self) -> str:
-        """The card statements the open days come with, the first named by its cut as the statement itself and the
-        bank's app do: "18 Kasım kesimli ekstre" ("~18 Kasım" when the cut is reckoned), and "… ve sonraki" when the
-        days reach past it."""
+    def _document_to_come(self) -> str:
+        """The document the open days come with. A card's statement is named by its cut, as the statement itself and
+        the bank's app name it: "18 Kasım kesimli ekstre" ("~18 Kasım" when the cut is reckoned), and "18 Kasım kesimli
+        ve sonraki ekstre" when the days reach past it."""
+        if not self.awaited:
+            return "ekstre" if self.mailed else "hesap dökümü"
         cut = self.awaited[0]
-        named = f"{'' if cut.printed else '~'}{cut.day.day} {MONTHS[cut.day.month - 1]} kesimli ekstre"
-        return named + (" ve sonraki" if len(self.awaited) > 1 else "")
+        after = " ve sonraki" if len(self.awaited) > 1 else ""
+        return f"{'' if cut.printed else '~'}{cut.day.day} {MONTHS[cut.day.month - 1]} kesimli{after} ekstre"
 
     @property
     def waiting_for(self) -> str:
-        """The document that closes the account's month, in a few words: "19–31 Ekim için 18 Kasım kesimli ekstre". A
-        card's statement runs from one cut to the next, so a month's last days are on the one cut in the next month:
-        named by its days alone ("19 Ekim–18 Kasım ekstresinde") it was taken for the month's own statement."""
+        """What is still to come of the account's month, in a few words: the days, and the document that adds them,
+        "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek". A card's statement runs from one cut to the
+        next, so a month's last days are always on the one cut in the next month: the month is over and lacks nothing,
+        and saying only which document is awaited read as if it were still going on. What is missing or does not add up
+        is said as such."""
         if self.status == MISSING:
             return f"{range_text(self.open)} için {'ekstre' if self.mailed else 'hesap dökümü'} eksik"
         if self.status == WAITING and self.awaited and self.quiet is not None:
-            return f"{range_text(self.open)}, kart hareketsizse ekstresiz kapanır"
-        if self.status == WAITING and self.awaited:
-            return f"{range_text(self.open)} için {self._awaited_statements()}{' (gecikti)' if self.late else ''}"
-        if self.status == WAITING and self.mailed:
-            return f"{range_text(self.open)} ekstresi{' (gecikti)' if self.late else ''}"
+            return f"{range_text(self.open)}, kart kullanılmadıysa eklenecek bir şey yok"
         if self.status == WAITING:
-            return f"{range_text(self.open)} hesap dökümü"
+            rows = "harcamaları" if self.awaited else "hareketleri"
+            late = " (ekstre gecikti)" if self.late else ""
+            return f"{range_text(self.open)} {rows} {self._document_to_come()}yle eklenecek{late}"
         return "; ".join(self.problems)
 
     @property
@@ -279,25 +302,31 @@ class AccountClose:
             "da boştur; kartı kullandıysanız ekstresini ekleyin)"
         )
 
+    def _came(self) -> list[str]:
+        """That the statement cut in the month itself has come: the user calls it the month's, and sends it again when
+        the month is said to wait for one."""
+        if self.status != WAITING or not self.awaited or self.quiet is not None:
+            return []
+        if month_of(self.last) != month_of(self.open[0][0]):
+            return []
+        return [f"{MONTHS[self.last.month - 1]} ekstresi ({_day(self.last)} kesimli) geldi"]
+
     def _awaited_note(self) -> list[str]:
-        """What there is to know of the statement a card's open days wait for: that the month's own has come (the user
-        sends it again otherwise), when the bank makes the next one and who brings it. Where to download it reads as
-        something to do now, so it is said as such only once the statement is there."""
-        cut, days = self.awaited[0], range_text(self.open)
+        """What there is to know of the statement a card's open days come with: when the bank makes it and who brings
+        it. Where to download it reads as something to do now, so it is said as such only once the statement is
+        there."""
+        cut = self.awaited[0]
         parts: list[str] = []
         if self.quiet is not None:
             if self.quiet_days is None:  # else the quiet days' own note says why
                 parts.append(f"{_day(self.quiet.cut)} ekstresinden beri kartta borç ve hareket yok")
             parts.append(
-                f"{days} için bir şey yapmanız şart değil: kart hareketsiz kalırsa, öbür belgeler "
-                f"{cut_text(self.awaited[-1])} kesimini birkaç gün geçince ekstresiz kapanır; ekstresi çıkınca "
-                "gönderirseniz beklemeden kapanır"
+                "bir şey yapmanız şart değil: kart hareketsiz kalırsa, öbür belgeler "
+                f"{cut_text(self.awaited[-1])} kesimini birkaç gün geçince bu günler ekstresiz tamamlanır; ekstresi "
+                "çıkınca gönderirseniz beklemeden tamamlanır"
             )
             return parts
-        if month_of(self.last) == month_of(self.open[0][0]):
-            parts.append(f"{MONTHS[self.last.month - 1]} ekstresi ({_day(self.last)} kesimli) geldi")
-        parts.append(f"{days} için {self._awaited_statements()} bekleniyor")
-        first = "ilki" if len(self.awaited) > 1 else "ekstre"
+        first = "ilki" if len(self.awaited) > 1 else "yeni ekstre"
         if not self.unmailed:
             parts.append(f"{first} kesimden sonra e-postayla gelir{'' if cut.printed else ' (kesim günü tahmini)'}")
             if self.late:
@@ -312,43 +341,62 @@ class AccountClose:
         there = "çıktı" if cut.printed or self.late else "çıkmış olmalı (kesim günü tahmini)"
         return [*parts, f"{first} {there}", f"{unmailed}: {fetch}"]
 
-    @property
-    def note(self) -> str:
-        """What there is to know about the account this month, in one line."""
+    def _besides(self) -> list[str]:
+        """What there is to know about the account this month besides what is still to come (waiting_for)."""
         if self.status == MISSING:
-            parts = [
-                (
-                    f"{range_text(self.open)} için {'ekstre' if self.mailed else 'hesap dökümü'} yok: bankadan "
-                    "indirip Belgeler ekranından yükleyin"
-                )
-            ]
+            parts = ["bankadan indirip Belge ekle'den yükleyin"]
         elif self.status == WAITING and self.awaited:
             parts = self._awaited_note()
         elif self.status == WAITING and self.mailed:
-            parts = [f"{range_text(self.open)} ekstresi e-postayla bekleniyor (ay sonu ekstresi)"]
+            parts = ["ay sonu ekstresi e-postayla gelir"]
             if self.late:
                 parts.append("beklenen tarih geçti: e-posta gelmediyse ekstreyi bankadan indirin")
         elif self.status == WAITING:
-            parts = [
-                (f"{range_text(self.open)}: son döküm {_day(self.last)} tarihli; sonrasını bankadan indirip ekleyin")
-            ]
-        elif self.status == CHECK:
+            parts = [f"son döküm {_day(self.last)} tarihli; sonrasını bankadan indirip ekleyin"]
+        elif self.status == CHECK or self.quiet_days is not None:
             parts = []
         elif self.untracked:
             parts = [f"{_day(self.last)} tarihli e-cüzdandan sonrası için banka e-postayla döküm göndermiyor"]
-        elif self.quiet_days is not None:
-            parts = []
         else:
             parts = ["ayın tamamı belgelerle kapsandı ve tutarlı"]
         if self.quiet_days is not None:
             parts.insert(0, self.quiet_note)
-        parts += self.problems
+        if self.status != CHECK:  # a check's problems are what it waits for
+            parts += self.problems
         receipts = [
             f"{n} {label}"
             for status, label in ((CONFIRMED, "dekont eşleşti"), (PROVISIONAL, "dekont geçici"))
             if (n := self.count(status))
         ]
-        return "; ".join(parts + receipts)
+        return parts + receipts
+
+    @property
+    def note(self) -> str:
+        """What there is to know about the account this month, to stand under what is still to come (waiting_for),
+        which it does not say again."""
+        return "; ".join(self._came() + self._besides())
+
+    @property
+    def said(self) -> str:
+        """All there is to know about the account this month, in one line: what is still to come and the note."""
+        return "; ".join([*self._came(), *filter(None, [self.waiting_for]), *self._besides()])
+
+
+def _still_to_come(accounts: list[AccountClose]) -> str:
+    """What the next documents of a month's accounts add: account by account while they are few, else how many accounts
+    and how many cards."""
+    if len(accounts) <= _NAMED_MOST:
+        return "; ".join(f"{a.account.label}: {a.waiting_for}" for a in accounts)
+    cards = sum(a.is_card for a in accounts)
+    said = [
+        f"{n} {rest}"
+        for n, rest in (
+            (len(accounts) - cards, "hesabın kalan günleri hesap dökümleriyle"),
+            (cards, "kartın kalan günleri sonraki ekstreleriyle"),
+        )
+        if n
+    ]
+    return f"{', '.join(said)} eklenecek"
 
 
 # --- the month ----------------------------------------------------------------------------------------
@@ -378,6 +426,42 @@ class Totals:
         return self.income - self.expense - self.people - self.debt
 
 
+@dataclass(frozen=True, slots=True)
+class Rest:
+    """What an ended month's documents to come usually hold: what fell on the same days of the same accounts in the
+    complete months before it, a month on average. It is told of the figure it may change most: the spending, all that
+    went out, or the income."""
+
+    figure: str  # "gider", "giden para" or "gelir"
+    typical: Decimal  # what those days hold a month
+    share: Decimal  # of that figure once it is added to the month's own
+    months: int  # the complete months it is measured on; 0 when no account has anything to come (a quiet card)
+
+    @property
+    def said(self) -> str:
+        """The measure and what it means for the figures, in a sentence of its own."""
+        if self.months == 0:
+            return ""
+        before = f"Önceki {self.months} tam ayda bu günlerde"
+        if self.share == 0:
+            return f"{before} harcama ya da gelir olmamıştı: rakamlar büyük olasılıkla değişmez."
+        more = "biraz artabilir" if self.share <= NEARLY else "belirgin artacak"
+        return f"{before} ortalama {tl(self.typical)} {_WENT[self.figure]}: {self.figure} {more}."
+
+
+# The figures a month's open days may still raise, each with what its money did and the kinds of rows it adds up.
+_FIGURES: tuple[tuple[str, str, frozenset[TransactionKind]], ...] = (
+    ("gider", "harcanmıştı", frozenset(DEFAULT_EXPENSE_KINDS)),
+    (
+        "giden para",
+        "çıkmıştı",
+        frozenset({*DEFAULT_EXPENSE_KINDS, TransactionKind.P2P_TRANSFER, TransactionKind.LOAN_PRINCIPAL}),
+    ),
+    ("gelir", "gelmişti", frozenset({TransactionKind.INCOME})),
+)
+_WENT = {figure: went for figure, went, _ in _FIGURES}
+
+
 @dataclass
 class MonthEnd:
     month: str
@@ -400,6 +484,17 @@ class MonthEnd:
     income_note: str
     debt_end: Decimal | None  # card statement balances and overdraft use at the month's end
     level_codes: list[Necessity] = field(default_factory=list)  # the levels' codes, in their order (İşlemler's filter)
+    # What the documents an ended month waits for usually hold; None for any other month, and when too few complete
+    # months before it tell.
+    rest: Rest | None = None
+
+    @property
+    def nearly_complete(self) -> bool:
+        """The month ended and what is still to come of it is usually a small part (NEARLY): its figures read as they
+        stand, so the screens show it as the finished month it is, with a line saying what will be added. A card's
+        statement is cut weeks after the month's last days, so until v1.2.8 every month looked unfinished for most of
+        the next one, whatever little was left. It is in no average until it closes (complete_months)."""
+        return self.status == WAITING and self.rest is not None and self.rest.share <= NEARLY
 
     @property
     def label(self) -> str:
@@ -454,12 +549,17 @@ class MonthEnd:
             )
         if not self.accounts:
             return "Bu ay için hiçbir hesabın belgesi yok."
+        later = [a for a in self.open if a.status == WAITING]
+        if self.status == WAITING:
+            # The month is over ("Bitti"): what is still to be added, and how much of a month that usually is.
+            said = self.rest.said if self.rest is not None else "Rakamlar o zaman artabilir."
+            return f"{_still_to_come(later)}. {said}".rstrip()
         lead = {
-            WAITING: "Kapanması için bekleniyor",
             MISSING: "Kapanması için eksik belge var",
             CHECK: "Kapanmadan önce kontrol edin",
         }[self.status]
-        return f"{lead}: " + "; ".join(f"{a.account.label} ({a.waiting_for})" for a in self.open) + "."
+        wrong = "; ".join(f"{a.account.label} ({a.waiting_for})" for a in self.open if a.status != WAITING)
+        return f"{lead}: {wrong}." + (f" Ayrıca {_still_to_come(later)}." if later else "")
 
 
 class _Shared:
@@ -490,6 +590,10 @@ class _Shared:
         self.receipts: dict[str, list[ReceiptLine]] = defaultdict(list)
         for line in ds.receipts:
             self.receipts[line.txn.account].append(line)
+
+    def before(self, month: str) -> list[str]:
+        """The complete months before a month, the oldest first."""
+        return [m for m in self.full if m < month]
 
     # -- money ---------------------------------------------------------------------------------
     def expense(self, month: str) -> Decimal:
@@ -605,6 +709,32 @@ class _Shared:
                 return status
         return CLOSED
 
+    def rest(self, month: str, accounts: list[AccountClose]) -> Rest | None:
+        """What the documents an ended month waits for usually hold (Rest), each account measured on the newest complete
+        months its own documents show those days of. None when one of the accounts has fewer than three of them: a card
+        opened last month may hold half of the spending, and nothing tells."""
+        measured: list[tuple[str, int, list[str]]] = []  # an account, its first open day and the months to measure on
+        for ac in accounts:
+            if not ac.blocking or ac.status != WAITING or ac.quiet is not None:
+                continue  # a quiet card has nothing to come
+            account, start = ac.account.id, ac.open[0][0].day  # the open days run to the month's end
+            months = [m for m in self.before(month) if set(_last_days(m, start)) <= self.days[account]][-_BEFORE_MOST:]
+            if len(months) < _BEFORE_LEAST:
+                return None
+            measured.append((account, start, months))
+        fewest = min((len(months) for _, _, months in measured), default=0)
+        found: list[Rest] = []
+        for figure, _, kinds in _FIGURES:
+            sign = -1 if TransactionKind.INCOME in kinds else 1  # money in is below zero
+            typical = ZERO
+            for account, start, months in measured:
+                rows = (t for m in months for t in self.by_month.get(m, []) if t.kind in kinds and t.account == account)
+                typical += sign * sum((t.amount for t in rows if _ends(t.date, start)), ZERO) / len(months)
+            own = sign * sum((t.amount for t in self.by_month.get(month, []) if t.kind in kinds), ZERO)
+            typical, own = max(typical, ZERO), max(own, ZERO)
+            found.append(Rest(figure, typical, typical / (own + typical) if typical else ZERO, fewest))
+        return max(found, key=lambda r: r.share)  # the spending first among equals
+
     # -- the report -------------------------------------------------------------------------------
     def month_end(self, month: str) -> MonthEnd:
         ds, ins = self.ds, self.ins
@@ -612,8 +742,8 @@ class _Shared:
         status = self.status(month, accounts)
         txns = self.by_month.get(month, [])
         spent = [t for t in txns if t.kind in DEFAULT_EXPENSE_KINDS]
-        prior = [m for m in self.full if m < month][-6:]
-        typical = median(self.expense(m) for m in prior) if len(prior) >= 3 else None
+        prior = self.before(month)[-_BEFORE_MOST:]
+        typical = median(self.expense(m) for m in prior) if len(prior) >= _BEFORE_LEAST else None
 
         def ranked(key) -> list[tuple[str, Decimal, int]]:
             sums: dict[str, Decimal] = defaultdict(Decimal)
@@ -677,6 +807,7 @@ class _Shared:
             trend=[(m, self.expense(m)) for m in span(shift(month, -11), month)],
             income_note=self.income_note(month, totals, accounts, status),
             debt_end=debt_at(ds, last_day(month)) if status != RUNNING else None,
+            rest=self.rest(month, accounts) if status == WAITING else None,
         )
 
     def income_note(self, month: str, totals: Totals, accounts: list[AccountClose], status: MonthStatus) -> str:
@@ -685,7 +816,8 @@ class _Shared:
         partial = [a.account.label for a in accounts if a.blocking and not a.is_card and a.status in (WAITING, MISSING)]
         notes = []
         if partial and status != RUNNING:
-            notes.append(f"gelir eksik olabilir: {', '.join(partial)} dökümü ayın tamamını kapsamıyor")
+            whose = ", ".join(partial) if len(partial) <= _NAMED_MOST else f"{len(partial)} hesabın"
+            notes.append(f"gelir eksik olabilir: {whose} dökümü ayın tamamını kapsamıyor")
         if status != RUNNING:
             missing, double = salary_timing(self.ins.income, [month])
             if missing:
@@ -764,6 +896,13 @@ _TONES = {
     MISSING: ("dikkat", "!"),
     CHECK: ("dikkat", "!"),
 }
+# Beside the spending of a month not closed: what may still change it.
+_SPENDING_NOTE = {
+    RUNNING: "ay sürüyor: sonraki belgelerle artar",
+    WAITING: "son günlerin belgeleri eklenince artabilir",
+    MISSING: "eksik belgeler eklenince değişebilir",
+    CHECK: "kontrol bekleyen belgelerle hesaplandı",
+}
 
 
 def _page(title: str, body: str) -> str:
@@ -774,6 +913,11 @@ def _page(title: str, body: str) -> str:
 def _badge(status: MonthStatus, label: str) -> str:
     tone, icon = _TONES[status]
     return f'<span class="tone {tone}"><span class="icon" aria-hidden="true">{icon}</span>{_e(label)}</span>'
+
+
+def _month_badge(me: MonthEnd) -> str:
+    """A month's status; an ended one with little to come is marked as the finished month it is."""
+    return _badge(CLOSED if me.nearly_complete else me.status, me.label)
 
 
 def _money(value: Decimal | None) -> str:
@@ -911,7 +1055,7 @@ def _closing_table(me: MonthEnd) -> str:
                 "<br>".join(docs) or "–",
                 _e(", ".join(receipts) or "–"),
                 "–" if a.balance is None else _amount(a.balance, a.account.currency),
-                f'<span class="muted small">{_e(a.note)}</span>',
+                f'<span class="muted small">{_e(a.said)}</span>',
             ]
         )
     if not rows:
@@ -954,7 +1098,7 @@ def render_month(me: MonthEnd, ds: Dataset, months: list[str], made: datetime, h
         f" · kart ekstreleri, hesap dökümleri ve dekontlardan</p></div>{_nav(months, me.month, home)}</header>"
     )
     status = (
-        f'<section class="card status-card" aria-label="Kapanış durumu">{_badge(me.status, me.label)}'
+        f'<section class="card status-card" aria-label="Kapanış durumu">{_month_badge(me)}'
         f"<p>{_e(me.summary)}</p></section>"
     )
 
@@ -971,7 +1115,7 @@ def render_month(me: MonthEnd, ds: Dataset, months: list[str], made: datetime, h
     )
     spent_note = f"harcama, iade, faiz ve ücret · {me.count} işlem"
     if not closed:
-        spent_note += " · ay kapanmadı: bekleyen ekstrelerle artabilir"
+        spent_note += f" · {_SPENDING_NOTE[me.status]}"
     tiles = [
         _tile("Gider", _e(tl(t.expense)), spent_note, compare + _sparkline(me.trend), hero=True),
         _tile("Gelir", _money(t.income), me.income_note),
@@ -1130,7 +1274,7 @@ def render_index(items: list[MonthEnd], made: datetime, home: str) -> str:
         rows.append(
             [
                 f'<a class="nowrap" href="{_e(me.file)}">{_e(me.name)}</a>',
-                _badge(me.status, me.label),
+                _month_badge(me),
                 _e(tl(t.expense)),
                 _money(t.income),
                 _money(t.left),
@@ -1154,8 +1298,8 @@ def render_index(items: list[MonthEnd], made: datetime, home: str) -> str:
         f'<header class="top"><div><h1>Ay sonu raporları</h1><p class="sub">Oluşturulma '
         f"{_e(f'{made:%d.%m.%Y %H:%M}')}</p></div>{_nav([], None, home)}</header><main>"
         '<section class="card"><p class="hint">Bir ay, bütün hesapların ekstreleri ve dökümleri ayın tamamını '
-        "kapsayıp tutarlı çıkınca ve dekontlar ekstrelerde bulununca kapanır. Kapanmamış ayların rakamları "
-        f"gelen belgelerle değişebilir.</p>{table}</section></main>"
+        "kapsayıp tutarlı çıkınca ve dekontlar ekstrelerde bulununca kapanır. Biten ama daha kapanmamış bir ayın "
+        f"rakamları sonraki belgelerle değişebilir.</p>{table}</section></main>"
     )
     return _page("Ay sonu raporları — İplikçi Nedim", body)
 

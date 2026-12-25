@@ -228,6 +228,7 @@ export interface AwaitedOut {
   days: DaysOut[];
   waiting_for: string;
   late: boolean;
+  to_fetch: boolean;
 }
 
 export interface BackupHealthOut {
@@ -450,6 +451,7 @@ export interface ClosingOut {
   provisional: number;
   unmatched: number;
   waiting: WaitingOut[];
+  nearly_complete: boolean;
   closes_by: string | null;
   link: LinkOut;
 }
@@ -858,6 +860,7 @@ export type FlowKind = "account" | "income" | "spending" | "people" | "saving" |
 export interface FlowMonthOut {
   month: string;
   partial: boolean;
+  nearly_complete: boolean;
   income: MoneyOut;
   expense: MoneyOut;
   net: MoneyOut;
@@ -1430,6 +1433,7 @@ export interface MonthEndOut {
   unmatched: number;
   income_note: string;
   closes_by: string | null;
+  nearly_complete: boolean;
   link: LinkOut;
 }
 
@@ -1504,6 +1508,7 @@ export interface MonthRowOut {
   month: string;
   values: MoneyOut[];
   partial: boolean;
+  nearly_complete: boolean;
 }
 
 /** Month-end closing: of a month, and of each account within it. */
@@ -2426,6 +2431,7 @@ export interface TilesOut {
   last_month: string | null;
   last_total: MoneyOut;
   last_partial: boolean;
+  last_nearly_complete: boolean;
   last_change: string | null;
   last_base_months: number;
 }
@@ -2633,9 +2639,11 @@ export interface ViewModel {
   query: Record<string, string[]>;
 }
 
+/** An account some of whose days in the month are still to come. */
 export interface WaitingOut {
   account: AccountRefOut;
   waiting_for: string;
+  to_fetch: boolean;
 }
 
 export interface WhyOut {

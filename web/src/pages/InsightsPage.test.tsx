@@ -44,7 +44,7 @@ describe("InsightsPage", () => {
     expect(within(tiles).getByText("110.700,00 TL")).toBeInTheDocument();
     expect(within(tiles).getByText("Mayıs 2026 – Ekim 2026 · 60 işlem")).toBeInTheDocument();
     expect(within(tiles).getByText("20.240,00 TL")).toBeInTheDocument();
-    expect(within(tiles).getByText("5 tam ay üzerinden · eksik 1 ay dahil değil")).toBeInTheDocument();
+    expect(within(tiles).getByText("5 tam ay üzerinden · tam olmayan 1 ay dahil değil")).toBeInTheDocument();
     expect(within(tiles).getByText("hesap hareketi olan 5 tam ay · giderler gelirin %51 kadarı")).toBeInTheDocument();
     expect(within(tiles).getByText("önceki 3 tam ayın ortalamasından %6 fazla")).toBeInTheDocument();
   });
@@ -184,13 +184,49 @@ describe("InsightsPage", () => {
   it("marks the partial month in the monthly heat table, whose average counts the whole months alone", async () => {
     renderScreen(<InsightsPage />, { path: "/degerlendirme?bolum=harcamalar" });
     const monthly = await card("Aylık giderler");
-    // July misses a document: the month-end closing says so, and the legend that its pale months have not closed.
-    expect(await within(monthly).findByText("Soluk sütunlar: henüz kapanmamış aylar, ortalamaya girmez")).toBeInTheDocument();
+    // July misses a document: the month-end closing says so, and the legend that its pale months will change.
+    expect(
+      await within(monthly).findByText("Soluk sütunlar: rakamı daha değişecek aylar, ortalamaya girmez"),
+    ).toBeInTheDocument();
     await userEvent.click(within(monthly).getByRole("tab", { name: "Tablo" }));
     const table = within(monthly).getByRole("table", { name: "Aylık giderler, ana gruplara göre" });
     expect(within(table).getByRole("rowheader", { name: "Temmuz 2026 (belge eksik)" })).toBeInTheDocument();
     const average = within(table).getByRole("row", { name: /^Aylık ortalama \(5 tam ay\)/ });
     expect(within(average).getAllByRole("cell").at(-1)).toHaveTextContent("20.240,00 TL");
+  });
+
+  it("says a month that ended with little still to come is over, and in no average yet", async () => {
+    // October's last days on one card come with its next statement: its column is drawn as the others.
+    const ended = <M extends { month: string }>(m: M): M =>
+      m.month === "2026-10" ? { ...m, partial: true, nearly_complete: true } : m;
+    server.use(
+      http.get("/api/spending", () =>
+        HttpResponse.json({
+          ...SPENDING,
+          tiles: { ...SPENDING.tiles, last_partial: true, last_nearly_complete: true },
+          by_group: { ...SPENDING.by_group, months: SPENDING.by_group.months.map(ended) },
+          flow: SPENDING.flow.map(ended),
+        }),
+      ),
+    );
+    renderScreen(<InsightsPage />, { path: "/degerlendirme" });
+    const tiles = await card("Özet");
+    expect(
+      within(tiles).getByText("Ekim 2026 · bitti; son günlerin hareketleri sonraki belgelerle eklenecek"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Harcamalar" }));
+    const monthly = await card("Aylık giderler");
+    const note = "Ekim 2026 ortalamaya girmez: son günlerin hareketleri sonraki belgelerle eklenecek.";
+    expect(within(monthly).getByText(note)).toBeInTheDocument();
+    await userEvent.click(within(monthly).getByRole("tab", { name: "Tablo" }));
+    const table = within(monthly).getByRole("table", { name: "Aylık giderler, ana gruplara göre" });
+    expect(within(table).getByRole("rowheader", { name: "Ekim 2026 (son günleri eklenecek)" })).toBeInTheDocument();
+    expect(within(table).getByRole("row", { name: /^Aylık ortalama \(4 tam ay\)/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Gelir, varlık ve borç" }));
+    const flow = await card("Gelir ve gider");
+    expect(within(flow).getByText(note)).toBeInTheDocument();
+    await userEvent.click(within(flow).getByRole("tab", { name: "Tablo" }));
+    expect(within(flow).getByRole("rowheader", { name: "Ekim 2026 (son günleri eklenecek)" })).toBeInTheDocument();
   });
 
   it("leads from a month of the heat table, and from a group of it, to the rows it counts there", async () => {

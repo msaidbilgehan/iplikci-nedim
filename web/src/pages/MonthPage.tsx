@@ -55,7 +55,11 @@ export default function MonthPage() {
         description={
           shown ? (
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <MonthStatusMark status={shown.month.status} labels={labels} />
+              <MonthStatusMark
+                status={shown.month.status}
+                nearly={shown.month.nearly_complete}
+                labels={labels}
+              />
               <span>{shown.month.summary}</span>
             </span>
           ) : null

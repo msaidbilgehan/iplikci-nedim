@@ -34,9 +34,12 @@ Bütün ekranlar için geçerlidir:
     "Diğer" gridir.
   - Yığılmış dilimler arasında 2 px boşluk bırakılır; veri uçları 4 px yuvarlaktır.
   - Her grafiğin bir tablo görünümü vardır.
-  - Belgelerin ayın tamamını kapsamadığı aylar soluk çizilir ve ortalamaya girmez. Ay sonu kapanışı ayın neden
-    kapanmadığını biliyorsa sütun onu söyler ("bekliyor ~20.11", "sürüyor", "eksik", "kontrol"); bilinmiyorsa,
-    örneğin dönem ayı kesiyorsa, "eksik" yazar.
+  - Belgelerin ayın tamamını kapsamadığı aylar soluk çizilir ve ortalamaya girmez. Ay sonu kapanışı nedenini
+    biliyorsa sütun onu söyler ("artacak ~20.11", "sürüyor", "eksik", "kontrol"); bilinmiyorsa, örneğin dönem ayı
+    kesiyorsa, "eksik" yazar.
+  - Biten ve eklenecek kısmı küçük olan ay (`nearly_complete`, [yorum kuralları](../domain/interpretation.md), "Biten
+    ay") ortalamaya girmez ama öbür aylar gibi çizilir. Ortalaması olan grafiğin altında bunu söyleyen bir satır,
+    tablosunda ayın adının yanında "son günleri eklenecek" durur (v1.2.8).
   - Grafikler kısayoldur ([K27](requirements.md#kararlar)): bir parçaya tıklayınca onun dayandığı işlemler açılır.
     - Ayların sütunlarında bir dilime tıklamak o ayın o grubunu ya da düzeyini, dilimlerin dışına ya da ayın adına
       tıklamak bütün ayı açar. Gelen ve giden parayı gösteren grafikte sıfırın üstü gelirleri, altı giderleri açar.
@@ -236,11 +239,12 @@ G2, K4 · Çekirdek
     - Hiçbir seçeneği seçili olmayan süzgeç hangisi olduğunu söyler; bir düğme onun bütün seçeneklerini geri seçer.
     - Dönemle birlikte başka süzgeçler de seçiliyse "Dönemin bütün işlemleri" yalnızca dönemi bırakır: bir
       grafiğin gelen çubuğundan açılan liste tek tıkla ayın bütün işlemlerine döner.
-  - Listelenen günlerden biri kapanmamış bir aydaysa listenin üstünde o ayın neyi beklediği yazar
-    (`TransactionsOut.open`): hesap süzgecinin bıraktığı her hesabın beklenen belgesi, günleri ve kesimi; belge gelince
-    o günlerin işlemleri listeye girer. Belgesi eksik ya da bakılması gereken ay bunu söyler, süren ay sürdüğünü;
-    süren ay dışındakiler Ay sonu sayfasına götürür. Kapanmış aylar ve beklenen günleri listenin dışında kalan aylar
-    bir şey söylemez.
+  - Listelenen günlerden bazılarının işlemleri daha gelmediyse listenin üstünde küçük bir satır bunu söyler
+    (`TransactionsOut.open`): "Ekim 2026 bitti. Örnek Bonus •1234: 25–31 Ekim harcamaları 20 Kasım kesimli ekstreyle
+    eklenecek." Süzgecin bıraktığı üçten çok hesap sayısıyla yazılır, listesi istenince açılır. Süren ay da bir satırdır.
+    Yalnızca belgesi eksik ya da bakılması gereken ay, kullanıcının yapacağı bir şey olduğu için, kutuyla öne çıkar
+    (v1.2.8'e dek biten ay da "henüz kapanmadı" diyen bir kutuydu). Süren ay dışındakiler Ay sonu sayfasına götürür;
+    kapanmış aylar ve açık günleri listenin dışında kalan aylar bir şey söylemez.
   - Kayıtlı görünümler; CSV indirme.
 - **Satır ayrıntısı**
   - Belge önizlemesi, satırı vurgulanmış.
@@ -287,8 +291,8 @@ G7 · Çekirdek
     ay eksiyle kapandı, borç varlıktan fazla, bu ay tipik aydan fazla harcanıyor, az kaldı, en iyi ay, döviz geliri,
     bu ay tipik aydan az harcanıyor, birikim, gelir geldi, iyi bir ay, zam, faiz ve ücret, sessiz ay, veri yok.
   - Ayın hükmü Pano'nunkiyle aynıdır: gelirin bilindiği, biten en yeni ay, kalan gelenin %10'undan azsa "az kaldı".
-    Ay belgelerini hâlâ bekliyorsa hüküm "şimdilik" der; en iyi ay yalnızca kapanmış aylar arasından seçilir. Bu ayın
-    tipik ayla karşılaştırması da Pano'nun koşullarıyla yapılır.
+    Ayın önemli bir kısmı daha eklenecekse hüküm "şimdilik" der; en iyi ay yalnızca kapanmış aylar arasından seçilir.
+    Bu ayın tipik ayla karşılaştırması da Pano'nun koşullarıyla yapılır.
   - Bir söz birden çok duruma uyabilir; "veri yok" dışında her durumun en az iki sözü vardır (v0.10.1; önceden 15
     durumun 8'i tek söze bağlıydı ve aynı durum haftalarca sürünce her gün aynı söz görünüyordu).
   - Gösterilen söz en acil durumunkidir ve o durumun sözleri arasında günden güne değişir; gün içinde aynı kalır.
@@ -301,18 +305,16 @@ G7 · Çekirdek
   - Gelirin bilindiği, biten en yeni ayın gelen, giden, birikime ayrılan ve kalan parası; gelenin bunlara giden payını
     gösteren bir çubuk ve bir cümlelik hüküm: iyi gidiyor, az kaldı (kalan gelenin %10'undan az) ya da gelirden fazla
     para çıktı. Süren ay ayrıca söylenir.
-    - Ay bitmiş ama belgelerini hâlâ bekliyorsa (kartların ayın son günlerini kapsayan ekstresi haftalar sonra gelir)
-      hemen anlatılır, rakamları ve hükmü "şimdilik"tir: "Şimdilik kalan", "Gelen paranın şimdilik %54'ü elinizde
-      kaldı." Altındaki cümle ayın son günlerini kapsayan kaç belge beklendiğini ve sonuncusunun hangi gün geleceğini
-      (kartların bir sonraki kesim günü; bir gün verilemiyorsa yalnızca bekleniyor der), ya da belgesinin eksik olduğunu
-      veya bakılması gerektiğini, rakamların değişebileceğini söyler ve o ayın Ay sonu sayfasına götürür. v0.10.1'e
-      dek hikâye yalnızca kapanmış ayı anlatıyordu: 11 Kasım'da Eylül gösteriliyordu, Ekim ancak son kart ekstresi
-      gelince (24 Kasım) anlatılacaktı.
-    - Beklenen belgeler tek tek sayılır: hesabın adı, ayın beklenen günleri ve onları kapsayan ekstre kesim
-      günüyle ("Örnek Bonus •1234: 14–31 Ekim için 12 Kasım kesimli ekstre"), Ay sonu'nun yazdığı gibi (v0.10.2; önce
-      yalnızca sayıları yazıyordu). v0.10.3: "14–31 Ekim ekstresi, kesim ~13.11" Ekim'in ekstresi Kasım'da
-      kesiliyormuş gibi okunuyordu; kart ekstresi takvim ayını değil iki kesim arasını kapsar. v1.2.6: "14–31 Ekim, 14
-      Ekim–12 Kasım ekstresinde" de Ekim'in ekstresi sanılıyordu; ekstre artık kesim günüyle adlandırılır.
+    - Ay bitince hemen ve biten ay olarak anlatılır (v1.2.8). Kartların ayın son günlerini taşıyan ekstresi haftalar
+      sonra kesilir; altındaki satır bunu söyler: "Ekim 2026 bitti. Örnek Bonus •1234: 25–31 Ekim harcamaları 20 Kasım
+      kesimli ekstreyle eklenecek." Ayın adı Ay sonu sayfasına götürür. Üçten çok hesap sayısıyla yazılır, listesi
+      istenince açılır; kullanıcının indireceği belge varsa satır onu ister ve Belge ekle'ye götürür.
+      - Eklenecek kısım küçükse ([yorum kuralları](../domain/interpretation.md), "Biten ay") rakamlar ve hüküm
+        oldukları gibi söylenir. Büyükse "Şimdilik kalan", "Gelen paranın şimdilik %54'ü elinizde kaldı" denir ve
+        satır rakamların daha artacağını ekler.
+      - v0.10.1'e dek hikâye yalnızca kapanmış ayı anlatıyordu: 11 Kasım'da Eylül gösteriliyordu. v1.2.8'e dek biten
+        aya "henüz kapanmadı" diyordu; kullanıcı biten ayın neden hâlâ açık göründüğünü sordu.
+    - Belgesi eksik ya da bakılması gereken ay bunu hesabıyla söyler ve Ay sonu sayfasına götürür.
     - Başlığın yanındaki oklar önceki ve sonraki aylara gider; ay adreste durur (`?ay=2026-09`), en yeni ayın adresi
       yalındır. Süren ay oklarda yoktur; hikâye onu yalnızca henüz biten bir ay yokken anlatır.
     - Biten ama geliri henüz bilinmeyen bir ay (hesap dökümleri ayın yarısını kapsamıyor) neden anlatılmadığını bir
@@ -338,18 +340,18 @@ G7 · Çekirdek
     (gelen eksi giden). Birikim (varsa) sütunun yanında kendi mavi çubuğudur, sıfırdan yukarı (birikimden kullanılan
     ayda aşağı); sütunun toplamına girmez, Kalan'ın bir parçasıdır. Tablo görünümünde Kalan'dan sonra gelir. v1.1.6'ya
     dek birikim giden gibi çizginin altına yığılıyordu; kullanıcı birikimin eksi göründüğünü söyledi (2026-11-30).
-    Kapanmamış aylar soluk. Gideni işlemlerine götürür (harcama, kişilere gönderilen, kredi anaparası), birikimi
-    birikim satırlarına (İşlemler'in `saving` süzgeci); ayın adı ya da sütunun boş yeri ayın bütün işlemlerine.
-    "Kapanan N ayın M'sinde gelen para gideni geçti" gelen ile gideni karşılaştırır: birikime ayrılan para gitmiş
-    sayılmaz.
-    - Kapanmamış bir ayın sütununun üstünde durumu yazar: ekstrelerini bekleyen ay "bekliyor" ve kapanacağı gün
-      ("~20.11", son beklenen kartın kesimi), süren ay "sürüyor", belgesi eksik ay "eksik", bakılması gereken ay
-      "kontrol". Grafiğin altında her kapanmamış ayın bir cümlesi ve işlemlerine bağlantısı vardır: "Ekim 2026 eksik
-      değil: ayın son günlerini kapsayan 2 belge bekleniyor, sonuncusu 20.11.2026 civarında gelir." v0.10.2'ye dek
-      her kapanmamış ay "eksik" yazıyordu; kullanıcı bekleyen ayda eksik bir şey olmadığını, kesim gününü
-      beklediğini görmek istedi.
+    Rakamı daha değişecek aylar soluk. Gideni işlemlerine götürür (harcama, kişilere gönderilen, kredi anaparası),
+    birikimi birikim satırlarına (İşlemler'in `saving` süzgeci); ayın adı ya da sütunun boş yeri ayın bütün
+    işlemlerine. "Rakamları belli N ayın M'sinde gelen para gideni geçti" gelen ile gideni karşılaştırır: birikime
+    ayrılan para gitmiş sayılmaz.
+    - Biten ve eklenecek kısmı küçük olan ay öbürleri gibi dolu çizilir, üstüne bir şey yazılmaz (v1.2.8). Hikâye onu
+      anlatmıyorsa grafiğin altındaki bir satır son günlerinin sonraki belgelerle ekleneceğini söyler.
+    - Soluk bir ayın sütununun üstünde nedeni yazar: biten ama önemli bir kısmı daha eklenecek ay "artacak" ve son
+      ekstrenin kesimi ("~20.11"), süren ay "sürüyor", belgesi eksik ay "eksik", bakılması gereken ay "kontrol".
+      Grafiğin altında her birinin bir cümlesi ve işlemlerine bağlantısı vardır. v0.10.2'ye dek hepsi "eksik"
+      yazıyordu; v1.2.8'e dek biten ay "bekliyor" diyordu.
   - Hikâyenin ayında paranın nereye gittiği: harcama türleri tek renkte yatay çubuklarla, her tür işlemlerine götürür;
-    kapanmamış ay için "şimdiye kadar" der.
+    rakamı daha değişecek ay için "şimdiye kadar" der.
   - Önümüzdeki 30 gün: hesaptaki paranın günlük tahmini, eksiye düştüğü ilk gün ya da en düşük gün, yaklaşan ödemeler ve
     gelirler. Çizginin son belgelerdeki bakiyeden bugüne nasıl geldiği söylenir.
     - Neyi saydığı tutarlarıyla yazılır: TL hesaplar; döviz ve yatırımlar bugünkü kurla değerleriyle "bu çizgide yok"
@@ -521,15 +523,24 @@ G7 · Çekirdek (işaretliler V1+)
 
 MVP eşitliği · Çekirdek
 
-- **Durumlar:** sürüyor, eksik, kontrol gerekli, bekleniyor, kapandı.
+- **Durumlar:** sürüyor, bitti, eksik, kontrol gerekli, kapandı.
+  - "Bitti" (v1.2.8; önce "Ekstre bekleniyor"du): ay takvimle biter, bir ya da birkaç hesabın kalan günleri sonraki
+    belgesiyle eklenir. Özet neyin ekleneceğini ve önceki tam aylarda o günlerde ortalama ne kadar harcandığını yazar:
+    "Örnek Bonus •1234: 19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek. Önceki 6 tam ayda bu günlerde
+    ortalama 750 TL harcanmıştı: gider biraz artabilir." Eklenecek kısım küçükse işareti kapanmış ayınki gibi yeşil,
+    büyükse gridir ([yorum kuralları](../domain/interpretation.md), "Biten ay").
+  - "Kapandı": bütün belgeler geldi ve tutarlı. Hesabın kendi durumu "Tamam"dır: "Kapandı" hesabın kendisi kapanmış
+    gibi okunuyordu.
 - **Ayrıntılar**
-  - hesap başına kapanış,
-  - neyin beklendiği (örnek: "TEB Bonus •4321: 19–31 Ekim için 18 Kasım kesimli ekstre"): bir kart ekstresi iki
-    kesim arasını kapsar, bu yüzden ayın son günleri sonraki ayda kesilen ekstrededir ve beklenen ekstre, bankanın
-    uygulamasında da göründüğü gibi, kesim günüyle adlandırılır (v1.2.6). Kesim günü bir önceki ekstrenin yazdığı
-    "bir sonraki hesap kesim tarihi"dir; yazmıyorsa aynı günün bir ay sonrası "~" ile yazılır ("~18 Kasım"). Ayın
-    günleri sonraki kesimi de aşıyorsa "… kesimli ekstre ve sonraki" der; gecikme beklenen ilk ekstrenin kesiminden
-    sayılır. Not, ayın kendi ekstresi geldiyse önce bunu söyler ("Ekim ekstresi (18.10.2026 kesimli) geldi"),
+  - hesap başına belgeler; üstlerindeki cümle kaç hesabın tamam olduğunu, kaçının belgesini kullanıcının indireceğini
+    ve kaçının sonra ekleneceğini söyler,
+  - neyin ekleneceği (örnek: "TEB Bonus •4321: 19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek"): bir kart
+    ekstresi iki kesim arasını kapsar, bu yüzden ayın son günleri sonraki ayda kesilen ekstrededir ve o ekstre,
+    bankanın uygulamasında da göründüğü gibi, kesim günüyle adlandırılır (v1.2.6). Kesim günü bir önceki ekstrenin
+    yazdığı "bir sonraki hesap kesim tarihi"dir; yazmıyorsa aynı günün bir ay sonrası "~" ile yazılır ("~18 Kasım").
+    Ayın günleri sonraki kesimi de aşıyorsa "… kesimli ve sonraki ekstreyle" der; gecikme beklenen ilk ekstrenin
+    kesiminden sayılır. Not, ayın kendi ekstresi geldiyse önce bunu söyler ("Ekim ekstresi (18.10.2026 kesimli)
+    geldi"),
   - henüz çıkmamış ekstre (v1.2.3, v1.2.6): banka ekstreyi kesimin gecesi yapar, bu yüzden kesim günü dahil durumu
     "Henüz çıkmadı"dır; not hangi gün çıkacağını ve o güne kadar yapacak bir şey olmadığını yazar. Kartın üstündeki
     cümle yalnızca kullanıcının indirmesi gereken belgeleri sayar, gerisi için "şimdilik yapacağınız bir şey yok" der,

@@ -94,7 +94,7 @@ export function Tiles({ found, params }: TilesProps) {
             <>
               <span className="block">
                 {formatMonth(tiles.last_month)}
-                {tiles.last_partial ? ` · ${t("tiles.lastPartial")}` : ""}
+                {tiles.last_partial ? ` · ${t(tiles.last_nearly_complete ? "tiles.lastNearly" : "tiles.lastPartial")}` : ""}
               </span>
               {change !== null && base > 0 ? (
                 <span className="block">

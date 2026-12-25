@@ -608,7 +608,7 @@ def _month_end_sheets(wb: Workbook, months: list[month_end.MonthEnd]) -> None:
                     receipts,
                     a.balance,
                     currency_label(a.account.currency),
-                    a.note,
+                    a.said,
                 ]
             )
     for cell in ws["G"][1:]:

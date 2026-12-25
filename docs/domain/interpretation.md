@@ -447,6 +447,29 @@ ekstre gelmeden sayılır.
   (`check`) > `bekleniyor` (`waiting`) > `kapandi` (`closed`).
 - Yatırım hesabı ayı asla bekletmez; ay sonundan 10 gün sonra "gecikti" olur.
 
+**Biten ay** (v1.2.8)
+
+- Ay takvimle biter. `waiting` bir ay bitmiştir ve hiçbir ekranda sürüyormuş gibi görünmez: etiketi "Bitti"dir, "henüz
+  kapanmadı" ya da "bekliyor" denmez. Yanında yalnızca ne ekleneceği yazar: "Örnek Bonus •1234: 19–31 Ekim harcamaları
+  18 Kasım kesimli ekstreyle eklenecek". Bir kartın ayın son günlerini taşıyan ekstresi hep sonraki ayda kesilir; bu
+  yüzden v1.2.8'e dek her ay, sonraki ayın çoğunda bitmemiş görünüyordu. Kullanıcı iki ayın birden neden açık durduğunu
+  sordu.
+- "Kapandı" yalnızca bütün belgeleri gelip tutarlı çıkan ay içindir. Olay, bildirim, ortalamalar ve taban buna bakar;
+  hiçbiri değişmedi.
+- Eklenecek kısmın büyüklüğü ölçülür (`month_end.Rest`): açık hesapların aynı günlerde, aydan önceki en çok altı tam
+  ayda ortalama ne kadar harcama, giden para ve gelir taşıdığı. Pay, bu tutarın ayın kendi rakamına katılınca edeceği
+  paydır; üçünden payı en büyük olan söylenir.
+  - Pay %10'u aşmıyorsa (`NEARLY`) ay neredeyse tamdır (`MonthEnd.nearly_complete`): öbür aylar gibi çizilir, rakamları
+    ve hükmü "şimdilik" demez, işareti kapanmış ayınki gibi yeşildir. Eklenecek olan küçük bir satırda durur.
+  - Pay daha büyükse (ayın ilk iki haftasında harcamanın yarısı kartların sonraki ekstresindedir) sütun soluktur ve
+    "artacak" yazar, rakamlar "şimdilik"tir. Yarısı eksik bir ayı tam gibi çizmek yanıltır.
+  - Açık bir hesabın belgeleri o günleri üçten az tam ayda gösteriyorsa (yeni açılan kart) ölçülemez; ay neredeyse tam
+    sayılmaz. Durgun kartın eklenecek bir şeyi yoktur, ölçüye girmez.
+  - Ay ortalamaya, eğilime ve tahmine ancak kapanınca girer; Değerlendirme bunu grafiğin altında yazar. Ölçü ayın
+    bütün parası içindir: hesaba, kategoriye ya da başka bir süzgece daraltılmış kartta böyle bir ay yoktur.
+- Cümleler üç hesaba kadar adıyla sayar, daha çoğunu sayısıyla söyler: ayın ilk günlerinde önceki ayın her hesabı
+  açıktır.
+
 **Beklenen belgeler**
 
 - Kart ve yatırım ekstreleri e-postayla gelir (`mailed`).
@@ -470,9 +493,10 @@ ekstre gelmeden sayılır.
   son kesimin bir ay sonrası, aynı gün (`Statement.cut_after`; tahmin "~" ile yazılır). Bankalar kesim gününü aydan
   aya birkaç gün oynattığı için tahmin çoğu ay tutmaz. Açık günler o kesimi de aşıyorsa sonraki ekstre de beklenir.
   Beklenen ilk ekstrenin kesiminden 5 günden fazla geçerse "gecikti" olur.
-  - Beklenen ekstre kesim günüyle adlandırılır: "19–31 Ekim için 18 Kasım kesimli ekstre" (v1.2.6). Günleriyle
-    adlandırılınca ("19 Ekim–18 Kasım ekstresinde") ayın kendi ekstresi sanılıyor, kullanıcı elindekini yeniden
-    gönderiyordu. Not, ayın kendi ekstresi geldiyse önce bunu yazar ("Ekim ekstresi (18.10.2026 kesimli) geldi").
+  - Ekstre kesim günüyle adlandırılır: "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek" (v1.2.6,
+    v1.2.8). Günleriyle adlandırılınca ("19 Ekim–18 Kasım ekstresinde") ayın kendi ekstresi sanılıyor, kullanıcı
+    elindekini yeniden gönderiyordu. Not, ayın kendi ekstresi geldiyse önce bunu yazar ("Ekim ekstresi (18.10.2026
+    kesimli) geldi").
   - Durgun kartın sonraki ekstresi hiç gecikmez ve kullanıcıdan istenmez (v1.2.6): banka onu çıkarmayabilir, çıkarsa
     da boştur. Açık günler, öbür belgeler o kesimi `LATE_DAYS` günden çok geçince ekstresiz kapanır; not bunu ve boş
     ekstre gönderilirse günlerin beklemeden kapanacağını yazar (v1.2.7). Kesim geçtikten sonra o ay için kapanış günü
@@ -517,13 +541,13 @@ ekstre gelmeden sayılır.
 - Maaş serisi ayda hiç ödeme yapmadıysa ya da iki kez ödediyse, not bunu söyler (`insights.salary_timing`).
 - Maaşı önceki ayın son günü yatan bir ay gelir 0 ve eksi "kalan" gösterir. Bu beklenen bir durumdur; sayfa ve dizin
   nedenini söyler.
-- Yalnızca kapanmış aylar birbiriyle karşılaştırılır: açık bir ayda, ekstrelerin henüz ulaşmadığı günler eksiktir.
-- Pano'nun hikâyesi ve İplikçi Nedim'in ay hükmü gelirin bilindiği, biten en yeni ayı anlatır; ay kapanmamışsa
-  rakamları ve hükmü "şimdilik"tir ve neyi beklediği yazar (v0.10.1). Tek bir ayın kendi hükmü bir karşılaştırma
-  değildir; o ayı başka aylarla kıyaslayan "en iyi ay" yalnızca kapanmış bir ay için söylenir.
-- Kapanmamış bir ay eksik diye adlandırılmaz, neyi beklediği söylenir: ekstrelerini bekleyen ay "bekliyor" ve
-  kapanacağı gün (son beklenen kartın kesimi), belgesi gerçekten olmayan ay "eksik". Beklenen belgeler hesap hesap,
-  günleri ve kesimiyle sayılır; İşlemler listelenen günler için aynısını söyler (v0.10.2).
+- Yalnızca kapanmış aylar birbiriyle karşılaştırılır: kapanmamış bir ayda, belgelerin henüz ulaşmadığı günler yoktur.
+- Pano'nun hikâyesi ve İplikçi Nedim'in ay hükmü gelirin bilindiği, biten en yeni ayı anlatır (v0.10.1). Ayın önemli
+  bir kısmı daha eklenecekse rakamları ve hükmü "şimdilik"tir; neredeyse tamsa oldukları gibi söylenir ("Biten ay").
+  Tek bir ayın kendi hükmü bir karşılaştırma değildir; o ayı başka aylarla kıyaslayan "en iyi ay" yalnızca kapanmış
+  bir ay için söylenir.
+- Biten bir ay eksik diye adlandırılmaz; "eksik", belgesi gerçekten olmayan aydır. Eklenecekler hesap hesap, günleri
+  ve kesimiyle söylenir; İşlemler listelenen günler için aynısını yazar (v0.10.2, v1.2.8).
 
 **Sayfalar**
 

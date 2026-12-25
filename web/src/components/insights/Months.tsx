@@ -41,6 +41,8 @@ export function MonthlyCard({ found, params }: { found: Spending; params: URLSea
         series={stack.series}
         months={stack.months}
         partial={stack.partial}
+        nearly={stack.nearly}
+        averaged
         marks={marks}
         table={
           <HeatTable
@@ -48,6 +50,7 @@ export function MonthlyCard({ found, params }: { found: Spending; params: URLSea
             series={stack.series}
             months={stack.months}
             partial={stack.partial}
+            nearly={stack.nearly}
             marks={marks}
             linkOf={linkOf}
           />
@@ -135,6 +138,8 @@ export function NecessityCard({ found, insights, labels, chosen, onChoose, param
         series={stack.series}
         months={stack.months}
         partial={stack.partial}
+        nearly={stack.nearly}
+        averaged
         marks={marks}
         table={
           <HeatTable
@@ -142,6 +147,7 @@ export function NecessityCard({ found, insights, labels, chosen, onChoose, param
             series={stack.series}
             months={stack.months}
             partial={stack.partial}
+            nearly={stack.nearly}
             marks={marks}
             linkOf={linkOf}
           />

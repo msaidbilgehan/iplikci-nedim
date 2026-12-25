@@ -80,8 +80,9 @@ class AwaitedOut(BaseModel):
     account: AccountRefOut
     status: MonthStatus  # waiting, missing or check
     days: list[DaysOut]  # the filtered days it leaves open; none for a check, which is the month's
-    waiting_for: str  # what closes them, in a few Turkish words: "19–31 Ekim için ~18 Kasım kesimli ekstre"
+    waiting_for: str  # in a few Turkish words: "19–31 Ekim harcamaları ~18 Kasım kesimli ekstreyle eklenecek"
     late: bool  # the statement's cut passed days ago and it did not come
+    to_fetch: bool  # its document is there and nothing brings it by itself: the user downloads it
 
 
 class OpenMonthOut(BaseModel):
@@ -123,6 +124,7 @@ def _open_month(found: transactions.OpenMonth, labels: dict[str, str]) -> OpenMo
                 days=[DaysOut(start=lo, end=hi) for lo, hi in held.days],
                 waiting_for=held.what,
                 late=held.late,
+                to_fetch=held.to_fetch,
             )
             for held in found.accounts
         ],

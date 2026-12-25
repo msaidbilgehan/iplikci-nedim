@@ -65,8 +65,8 @@ alır); seçimin kuralları şöyle değişti:
 
 - Bir söz anlamına uyan birden çok durumda söylenebilir. "Veri yok" dışında her durumun en az iki sözü vardır, böylece
   aynı durum sürdükçe söz günden güne değişir. "Başka bir söz" her sözü bir kez, en acil durumuyla gösterir.
-- Ayın hükmü Pano'nun ayıdır: gelirin bilindiği, biten en yeni ay. Ay belgelerini hâlâ bekliyorsa cümle "şimdilik"
-  der; en iyi ay yalnızca kapanmış aylar arasından seçilir.
+- Ayın hükmü Pano'nun ayıdır: gelirin bilindiği, biten en yeni ay. Ayın önemli bir kısmı daha eklenecekse cümle
+  "şimdilik" der (v1.2.8'e dek kapanmamış her ay için derdi); en iyi ay yalnızca kapanmış aylar arasından seçilir.
 
 Listenin kendisi ve durumların sözleri [İplikçi Nedim'in sözleri](../İplikçi_Nedim_Sözler.md) belgesindedir.
 

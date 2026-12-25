@@ -13,7 +13,7 @@ import { formatMoney, formatMonth } from "../../lib/format";
 import { ScreenLink } from "../ui/Say";
 import { Table, Td, Th } from "../ui/Table";
 import type { StackSeries } from "./layout";
-import { type MonthMark, partialName } from "./marks";
+import { type MonthMark, nearlyName, partialName } from "./marks";
 import { SLOT_BG } from "./palette";
 import type { MonthValues } from "./StackedBars";
 
@@ -43,6 +43,7 @@ interface HeatTableProps {
   series: readonly StackSeries[];
   months: readonly MonthValues[]; // oldest first, as the chart has them
   partial?: readonly string[]; // months not whole: marked, and in no average
+  nearly?: readonly string[]; // the partial months that ended with little of them still to come
   marks?: Readonly<Record<string, MonthMark>>; // the partial months' own marks, when the caller knows why
   currency?: string;
   linkOf?: (month: string, series: string | null) => Destination | null; // a month's rows, or a series' of it
@@ -53,11 +54,19 @@ export function HeatTable({
   series,
   months,
   partial = [],
+  nearly = [],
   marks = {},
   currency = "TRY",
   linkOf,
 }: HeatTableProps) {
   const { t } = useTranslation("charts");
+  const nameOf = (month: string) => {
+    const name = formatMonth(month);
+    if (nearly.includes(month)) {
+      return nearlyName(name, t);
+    }
+    return partial.includes(month) ? partialName(name, marks[month], t) : name;
+  };
   const money = (minor: number) => formatMoney({ minor, currency });
   const linked = (month: string, key: string | null, text: string) => {
     const link = linkOf?.(month, key) ?? null;
@@ -92,13 +101,7 @@ export function HeatTable({
           {[...months].reverse().map((m) => (
             <tr key={m.month}>
               <Th scope="row" className="font-normal whitespace-nowrap text-zinc-900 dark:text-zinc-100">
-                {linked(
-                  m.month,
-                  null,
-                  partial.includes(m.month)
-                    ? partialName(formatMonth(m.month), marks[m.month], t)
-                    : formatMonth(m.month),
-                )}
+                {linked(m.month, null, nameOf(m.month))}
               </Th>
               {shown.map((s) => {
                 const value = valueOf(m, s.key);

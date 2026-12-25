@@ -239,7 +239,7 @@ export const LABELS: Labels = {
   },
   MonthStatus: {
     closed: "Kapandı",
-    waiting: "Ekstre bekleniyor",
+    waiting: "Bitti",
     missing: "Belge eksik",
     check: "Kontrol gerekli",
     running: "Ay sürüyor",
@@ -1970,6 +1970,7 @@ function closing(
     unmatched: 0,
     waiting: [],
     closes_by: null,
+    nearly_complete: false,
     link: { screen: "month", id: month, query: {} },
     ...overrides,
   };
@@ -2084,7 +2085,7 @@ export const DASHBOARD: Dashboard = {
           "gelir eksik olabilir: Örnek Vadesiz TL dökümü ayın tamamını kapsamıyor; maaş bu ay görünmüyor: dökümün " +
           "kapsamadığı günlerde yatmış olabilir",
         waiting: [
-          { account: CASH, waiting_for: "1–4 Temmuz hesap dökümü eksik" },
+          { account: CASH, waiting_for: "1–4 Temmuz için hesap dökümü eksik", to_fetch: true },
         ],
       }),
       closing("2026-08", "closed"),
@@ -2194,7 +2195,7 @@ export const DASHBOARD: Dashboard = {
 
 /** A month table's row: its values in kuruş, one per slice. */
 function monthRow(month: string, values: number[], partial = false) {
-  return { month, values: values.map(tl), partial };
+  return { month, values: values.map(tl), partial, nearly_complete: false };
 }
 
 const rowsOf = (query: Record<string, string | string[]>) => ({
@@ -2234,6 +2235,7 @@ function flowMonth(
   return {
     month,
     partial: month === "2026-07",
+    nearly_complete: false,
     income: tl(income),
     expense: tl(expense),
     net: tl(income - expense),
@@ -2266,6 +2268,7 @@ export const SPENDING: Spending = {
     last_month: "2026-10",
     last_total: tl(2120000),
     last_partial: false,
+    last_nearly_complete: false,
     last_change: "0.06",
     last_base_months: 3,
   },
@@ -2739,7 +2742,7 @@ export const NEXT_TRANSACTIONS: TransactionPage = {
   search_parts: [],
 };
 
-/** October waits for two cards' statements that cover its last days (TransactionsOut.open). */
+/** October ended; two cards' next statements add its last days (TransactionsOut.open). */
 export const OPEN_OCTOBER: OpenMonth = {
   month: "2026-10",
   status: "waiting",
@@ -2748,15 +2751,17 @@ export const OPEN_OCTOBER: OpenMonth = {
       account: { id: "teb-1111", label: "TEB Bonus •1111" },
       status: "waiting",
       days: [{ start: "2026-10-14", end: "2026-10-31" }],
-      waiting_for: "14–31 Ekim için 12 Kasım kesimli ekstre",
+      waiting_for: "14–31 Ekim harcamaları 12 Kasım kesimli ekstreyle eklenecek",
       late: false,
+      to_fetch: false,
     },
     {
       account: { id: "garanti-2222", label: "Garanti Bonus •2222" },
       status: "waiting",
       days: [{ start: "2026-10-25", end: "2026-10-31" }],
-      waiting_for: "25–31 Ekim için ~24 Kasım kesimli ekstre",
+      waiting_for: "25–31 Ekim harcamaları ~24 Kasım kesimli ekstreyle eklenecek",
       late: false,
+      to_fetch: false,
     },
   ],
   closes_by: "2026-11-24",
@@ -3494,13 +3499,14 @@ function monthEnd(
     unmatched: 0,
     income_note: "hesap dökümlerindeki gelen para",
     closes_by: null,
+    nearly_complete: false,
     link: { screen: "month", id: month, query: {} },
     ...overrides,
   };
 }
 
-// On 15 November: November runs, October waits for a card's statement, September and August closed, July misses a
-// list's first days and June has a statement that does not add up.
+// On 15 November: November runs, October ended and a card's next statement adds the little that is still to come,
+// September and August closed, July misses a list's first days and June has a statement that does not add up.
 export const MONTH_ENDS: MonthEndList = {
   today: "2026-11-15",
   months: [
@@ -3517,7 +3523,9 @@ export const MONTH_ENDS: MonthEndList = {
     }),
     monthEnd("2026-10", "waiting", {
       summary:
-        "Ekstresi beklenen hesap var: Örnek Kart •1234 (19–31 Ekim için 18 Kasım kesimli ekstre).",
+        "Örnek Kart •1234: 19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek. Önceki 6 tam ayda bu günlerde " +
+        "ortalama 750 TL harcanmıştı: gider biraz artabilir.",
+      nearly_complete: true,
       provisional: 2,
       unmatched: 1,
     }),
@@ -3597,7 +3605,7 @@ function closedAccount(
   return {
     account,
     status: "closed" as const,
-    label: "Kapandı",
+    label: "Tamam",
     blocking: true,
     needed: 31,
     covered: 31,
@@ -3685,8 +3693,8 @@ export function monthEndDetail(
         next_cut_printed: true,
         late: true,
         to_fetch: true,
-        waiting_for: "19–31 Ekim için 18 Kasım kesimli ekstre (gecikti)",
-        note: "Ekim ekstresi (18.10.2026 kesimli) geldi; 19–31 Ekim için 18 Kasım kesimli ekstre bekleniyor; ekstre kesimden sonra e-postayla gelir",
+        waiting_for: "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek (ekstre gecikti)",
+        note: "Ekim ekstresi (18.10.2026 kesimli) geldi; yeni ekstre kesimden sonra e-postayla gelir",
       }),
       closedAccount(CASH),
       closedAccount(BROKER, { blocking: false, balance: tl(134200) }),

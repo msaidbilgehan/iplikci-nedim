@@ -1,4 +1,4 @@
-"""Month-end closing and reports: when a month closes, what an open month waits for, the pages."""
+"""Month-end closing and reports: when a month closes, what an ended month's next documents add, the pages."""
 
 from datetime import date, datetime
 from decimal import Decimal
@@ -6,13 +6,13 @@ from decimal import Decimal
 import pytest
 
 from iplikci import cli, month_end
-from iplikci.analysis import build
+from iplikci.analysis import Dataset, build
 from iplikci.categorize import Categorizer
 from iplikci.domain.codes import AccountType, TransactionKind
 from iplikci.domain.dates import Cut
 from iplikci.domain.models import Account, ParseResult, Security, Statement, Transaction
 from iplikci.fakes import teb
-from iplikci.insights import interpret
+from iplikci.insights import complete_months, interpret, tl
 from iplikci.parsers.contract import Document
 
 from conftest import JANUARY, RULES, add
@@ -94,9 +94,13 @@ def receipt(d: date, amount: Decimal, account: Account = CHECKING) -> ParseResul
     return ParseResult("dekont", accounts=[account], transactions=[t], receipt_key=f"r-{d}", holder=HOLDER)
 
 
-def month(cat, today: date, which: str, *results: ParseResult) -> month_end.MonthEnd:
+def ledger(cat, *results: ParseResult) -> Dataset:
     docs = [(Document(f"{i}.pdf", "test", b"", f"sha{i}"), r, None) for i, r in enumerate(results)]
-    ds = build(docs, cat, {"ad_soyad": HOLDER})
+    return build(docs, cat, {"ad_soyad": HOLDER})
+
+
+def month(cat, today: date, which: str, *results: ParseResult) -> month_end.MonthEnd:
+    ds = ledger(cat, *results)
     [me] = month_end.build(ds, interpret(ds), today=today, months=[which])
     return me
 
@@ -127,7 +131,7 @@ def test_a_month_closes_when_every_account_covers_it_and_checks_out(cat):
     assert me.totals.expense == Decimal(820) and me.totals.income == Decimal(0)
 
 
-def test_an_open_month_waits_for_the_card_statement_after_the_next_cut(cat):
+def test_an_ended_month_says_which_days_the_statement_after_the_next_cut_adds(cat):
     # The statement of 18 October prints no next cut: the next one is reckoned a month on and said with "~".
     me = month(cat, date(2026, 11, 10), "2026-10", *autumn()[:-1])
     assert me.status == month_end.WAITING
@@ -138,15 +142,18 @@ def test_an_open_month_waits_for_the_card_statement_after_the_next_cut(cat):
         False,
     )
     # The user calls the statement cut in October the October statement and has sent it: the note says it came.
-    assert waiting.note == (
-        "Ekim ekstresi (18.10.2026 kesimli) geldi; 19–31 Ekim için ~18 Kasım kesimli ekstre bekleniyor; ekstre "
-        "kesimden sonra e-postayla gelir (kesim günü tahmini)"
-    )
-    assert me.summary == "Kapanması için bekleniyor: TEB Bonus •4321 (19–31 Ekim için ~18 Kasım kesimli ekstre)."
+    added = "19–31 Ekim harcamaları ~18 Kasım kesimli ekstreyle eklenecek"
+    came = "Ekim ekstresi (18.10.2026 kesimli) geldi"
+    comes = "yeni ekstre kesimden sonra e-postayla gelir (kesim günü tahmini)"
+    assert (waiting.waiting_for, waiting.note) == (added, f"{came}; {comes}")
+    assert waiting.said == f"{came}; {added}; {comes}"  # alone, the note says what is added too
+    # The month itself is over; with no complete month before it, nothing tells how much its last days hold.
+    assert (me.label, me.rest, me.nearly_complete) == ("Bitti", None, False)
+    assert me.summary == f"TEB Bonus •4321: {added}. Rakamlar o zaman artabilir."
     assert me.closes_by == date(2026, 11, 18)
 
 
-def test_an_open_month_names_the_statement_it_waits_for_by_the_cut_the_one_before_prints(cat):
+def test_an_ended_month_names_the_statement_to_come_by_the_cut_the_one_before_prints(cat):
     # A statement runs from one cut to the next, so October's last days come with the one cut in November. The bank
     # moves the cut day: the statement of 18 October prints 17 November for the next one, and that is the day.
     *before, _, _ = autumn()
@@ -157,11 +164,8 @@ def test_an_open_month_names_the_statement_it_waits_for_by_the_cut_the_one_befor
         date(2026, 11, 17),
         date(2026, 11, 17),
     )
-    assert waiting.waiting_for == "19–31 Ekim için 17 Kasım kesimli ekstre"
-    assert waiting.note == (
-        "Ekim ekstresi (18.10.2026 kesimli) geldi; 19–31 Ekim için 17 Kasım kesimli ekstre bekleniyor; ekstre "
-        "kesimden sonra e-postayla gelir"
-    )
+    assert waiting.waiting_for == "19–31 Ekim harcamaları 17 Kasım kesimli ekstreyle eklenecek"
+    assert waiting.note == "Ekim ekstresi (18.10.2026 kesimli) geldi; yeni ekstre kesimden sonra e-postayla gelir"
 
 
 @pytest.mark.parametrize(
@@ -184,9 +188,11 @@ def test_days_past_the_next_cut_wait_for_the_statement_after_it_too_and_the_firs
     waiting = by_label(me)["TEB Bonus •4321"]
     assert waiting.awaited == [Cut(date(2026, 10, 18), printed=True), Cut(date(2026, 11, 18), printed=False)]
     assert waiting.late and me.closes_by is None
-    assert waiting.waiting_for == "1–31 Ekim için 18 Ekim kesimli ekstre ve sonraki (gecikti)"
+    added = "1–31 Ekim harcamaları 18 Ekim kesimli ve sonraki ekstreyle eklenecek (ekstre gecikti)"
+    assert waiting.waiting_for == added
     # No statement was cut in October yet: there is none to say it came.
-    assert waiting.note.startswith("1–31 Ekim için 18 Ekim kesimli ekstre ve sonraki bekleniyor; ilki kesimden sonra")
+    assert waiting.note.startswith("ilki kesimden sonra e-postayla gelir; beklenen tarih geçti")
+    assert waiting.said == f"{added}; {waiting.note}"
 
 
 def test_a_statement_past_its_cut_date_is_late(cat):
@@ -210,19 +216,23 @@ def test_a_missing_list_between_two_others_is_a_document_to_download(cat):
         0,
         31,
     )
-    assert checking.note.startswith("1–31 Ekim için hesap dökümü yok: bankadan indirip")
+    assert (checking.waiting_for, checking.note) == (
+        "1–31 Ekim için hesap dökümü eksik",
+        "bankadan indirip Belge ekle'den yükleyin",
+    )
+    assert me.summary == "Kapanması için eksik belge var: TEB Vadesiz TL 123456789 (1–31 Ekim için hesap dökümü eksik)."
 
 
 def test_a_list_that_does_not_check_out_or_misses_a_receipt_needs_a_look(cat):
     me = month(cat, date(2026, 11, 25), "2026-10", *autumn(receipt(date(2026, 10, 10), Decimal(300))))
     checking = by_label(me)["TEB Vadesiz TL 123456789"]
     assert (me.status, checking.status) == (month_end.CHECK, month_end.CHECK)
-    assert checking.note == "1 dekont satırı ekstrede yok"
+    assert checking.waiting_for == checking.said == "1 dekont satırı ekstrede yok" and checking.note == ""
     assert [line.txn.amount for line in me.unmatched] == [Decimal(300)]
 
     me = month(cat, date(2026, 11, 25), "2026-10", listing(date(2026, 10, 1), date(2026, 10, 31), checks=(3, 4)))
     assert me.status == month_end.CHECK
-    assert by_label(me)["TEB Vadesiz TL 123456789"].note == "01.10–31.10 dökümünde bakiye 3/4 satır tutarlı"
+    assert by_label(me)["TEB Vadesiz TL 123456789"].said == "01.10–31.10 dökümünde bakiye 3/4 satır tutarlı"
 
 
 SAVINGS = Account("vakifbank-0012345", "Vakıfbank Vadesiz USD …012345", "Vakıfbank", AccountType.FX, "USD", "0012345")
@@ -254,9 +264,9 @@ def test_the_brokerage_statement_never_holds_the_month_open(cat):
     stocks = by_label(me)["Garanti BBVA Yatırım 1-101"]
     assert (stocks.status, stocks.blocking, me.status) == (month_end.WAITING, False, month_end.CLOSED)
     # The October statement comes in the first days of November: on the 25th it is late.
-    assert stocks.note == (
-        "1–31 Ekim ekstresi e-postayla bekleniyor (ay sonu ekstresi); beklenen tarih geçti: "
-        "e-posta gelmediyse ekstreyi bankadan indirin"
+    assert stocks.said == (
+        "1–31 Ekim hareketleri ekstreyle eklenecek (ekstre gecikti); ay sonu ekstresi e-postayla gelir; beklenen tarih "
+        "geçti: e-posta gelmediyse ekstreyi bankadan indirin"
     )
 
 
@@ -399,7 +409,7 @@ def test_a_month_waiting_only_for_a_quiet_cards_statement_closes_once_its_cut_ha
         [Cut(date(2026, 12, 18), printed=False)],
         False,
     )
-    assert waiting.waiting_for == "19–30 Kasım, kart hareketsizse ekstresiz kapanır"
+    assert waiting.waiting_for == "19–30 Kasım, kart kullanılmadıysa eklenecek bir şey yok"
     assert waiting.note.startswith("1–18 Kasım için ekstre beklenmiyor: 18.10.2026 ekstresinde ödenecek borç yoktu")
 
 
@@ -412,15 +422,18 @@ def test_a_quiet_cards_next_statement_is_never_late_nor_asked_of_the_user(cat):
     assert (me.status, waiting.status) == (month_end.WAITING, month_end.WAITING)
     assert (waiting.late, waiting.to_come, waiting.to_fetch, me.closes_by) == (False, False, False, None)
     assert waiting.note.endswith(
-        "19–30 Kasım için bir şey yapmanız şart değil: kart hareketsiz kalırsa, öbür belgeler ~18.12.2026 kesimini "
-        "birkaç gün geçince ekstresiz kapanır; ekstresi çıkınca gönderirseniz beklemeden kapanır"
+        "bir şey yapmanız şart değil: kart hareketsiz kalırsa, öbür belgeler ~18.12.2026 kesimini birkaç gün geçince "
+        "bu günler ekstresiz tamamlanır; ekstresi çıkınca gönderirseniz beklemeden tamamlanır"
     )
+    # Nothing is to come of the card: November reads as the finished month it is, and no measure is told.
+    assert (me.rest, me.nearly_complete) == (month_end.Rest("gider", Decimal(0), Decimal(0), 0), True)
+    assert me.summary == "TEB Bonus •4321: 19–30 Kasım, kart kullanılmadıysa eklenecek bir şey yok."
     # December holds none of the days without a statement: its note says itself why nothing is asked.
     december = by_label(month(cat, date(2026, 12, 28), "2026-12", listed, *paid_off_card()))["TEB Bonus •4321"]
     assert december.note == (
-        "18.10.2026 ekstresinden beri kartta borç ve hareket yok; 1–28 Aralık için bir şey yapmanız şart değil: kart "
-        "hareketsiz kalırsa, öbür belgeler ~18.01.2027 kesimini birkaç gün geçince ekstresiz kapanır; ekstresi çıkınca "
-        "gönderirseniz beklemeden kapanır"
+        "18.10.2026 ekstresinden beri kartta borç ve hareket yok; bir şey yapmanız şart değil: kart hareketsiz "
+        "kalırsa, öbür belgeler ~18.01.2027 kesimini birkaç gün geçince bu günler ekstresiz tamamlanır; ekstresi "
+        "çıkınca gönderirseniz beklemeden tamamlanır"
     )
     # The empty statement the bank did print, or any document some days past the cut, closes November.
     empty = card(date(2026, 12, 18), next_cut=date(2027, 1, 18))
@@ -435,7 +448,7 @@ def test_a_quiet_card_is_awaited_while_its_statement_may_still_come(cat):
     me = month(cat, date(2026, 11, 22), "2026-10", listed, *paid_off_card())
     waiting = by_label(me)["TEB Bonus •4321"]
     assert (me.status, waiting.quiet, waiting.late) == (month_end.WAITING, None, False)
-    assert waiting.waiting_for == "19–31 Ekim için 18 Kasım kesimli ekstre"
+    assert waiting.waiting_for == "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek"
 
 
 def test_a_later_statement_that_does_not_start_from_the_quiet_balance_tells_the_one_between_is_missing(cat):
@@ -452,6 +465,126 @@ def test_a_later_statement_that_does_not_start_from_the_quiet_balance_tells_the_
     assert month(cat, date(2026, 12, 28), "2026-10", listed, *paid_off_card(later)).status == month_end.CLOSED
 
 
+# --- how much an ended month's last days usually hold --------------------------------------------------------------
+
+
+def used_card(late: str, *, first: int = 3, opening: Decimal = Decimal(0)) -> list[ParseResult]:
+    """A card cut on the 18th, its statements from a month's (March's unless said) up to October's: 1.000 TL spent on
+    every 5th and an amount on every 25th, which comes with the statement of the month after."""
+    statements: list[ParseResult] = []
+    before = opening
+    for m in range(first, 11):
+        rows = [spend(date(2026, m, 5), "ORNEK MARKET", Decimal(1000))]
+        if m > first and Decimal(late):
+            rows.insert(0, spend(date(2026, m - 1, 25), "ORNEK KAHVE", Decimal(late)))
+        statements.append(card(date(2026, m, 18), *rows, previous=before))
+        before = statements[-1].statements[0].total or Decimal(0)
+    return statements
+
+
+@pytest.mark.parametrize(
+    ("late", "typical", "nearly", "said"),
+    [
+        ("40", "40", True, "Önceki 6 tam ayda bu günlerde ortalama 40 TL harcanmıştı: gider biraz artabilir."),
+        ("900", "900", False, "Önceki 6 tam ayda bu günlerde ortalama 900 TL harcanmıştı: gider belirgin artacak."),
+        ("0", "0", True, "Önceki 6 tam ayda bu günlerde harcama ya da gelir olmamıştı: rakamlar büyük olasılıkla değişmez."),
+    ],
+)  # fmt: skip
+def test_an_ended_month_is_told_as_finished_when_its_last_days_usually_hold_little(cat, late, typical, nearly, said):
+    # October's 19th to 31st come with the statement cut in November: the same days of the six complete months before
+    # tell how much they hold beside the 1.000 TL October has so far. 40 of 1.040 TL are little, 900 of 1.900 much.
+    listed = listing(date(2026, 3, 1), date(2026, 10, 31))
+    me = month(cat, date(2026, 11, 10), "2026-10", listed, *used_card(late))
+    assert (me.status, me.label, me.totals.expense) == (month_end.WAITING, "Bitti", Decimal(1000))
+    assert me.rest is not None
+    assert (me.rest.figure, me.rest.typical, me.rest.months) == ("gider", Decimal(typical), 6)
+    assert me.nearly_complete is nearly
+    assert me.summary == f"TEB Bonus •4321: 19–31 Ekim harcamaları ~18 Kasım kesimli ekstreyle eklenecek. {said}"
+    # It is in no average before it closes: only the documents decide that.
+    assert "2026-10" not in complete_months(ledger(cat, listed, *used_card(late)))
+
+
+def of(account: Account, result: ParseResult) -> ParseResult:
+    """A document of another account than the one it was built for."""
+    result.accounts, result.statements[0].account = [account], account.id
+    return result
+
+
+def test_a_month_most_accounts_of_which_are_still_to_come_counts_them(cat):
+    # In a month's first days every account of the month before is still to come: named one by one they fill the screen.
+    others = [Account(f"teb-90000000{i}", f"TEB Vadesiz TL 90000000{i}", "TEB", AccountType.CURRENT) for i in range(3)]
+    lists = [listing(date(2026, 9, 1), date(2026, 10, 22))]
+    lists += [of(account, listing(date(2026, 9, 1), date(2026, 10, 22))) for account in others]
+    me = month(cat, date(2026, 11, 3), "2026-10", *lists, card(date(2026, 9, 18)), card(date(2026, 10, 18)))
+    assert me.status == month_end.WAITING and len(me.open) == 5
+    assert me.summary == (
+        "4 hesabın kalan günleri hesap dökümleriyle, 1 kartın kalan günleri sonraki ekstreleriyle eklenecek. Rakamlar o "
+        "zaman artabilir."
+    )
+    assert me.income_note == "gelir eksik olabilir: 4 hesabın dökümü ayın tamamını kapsamıyor"
+    # A few are named, each with its days.
+    me = month(cat, date(2026, 11, 3), "2026-10", *lists[:2], card(date(2026, 9, 18)), card(date(2026, 10, 18)))
+    assert me.summary.count("eklenecek") == 3 and "TEB Vadesiz TL 900000000: 23–31 Ekim hareketleri" in me.summary
+
+
+def test_a_missing_document_is_named_apart_from_what_is_still_to_come(cat):
+    me = month(
+        cat,
+        date(2026, 11, 10),
+        "2026-10",
+        listing(date(2026, 9, 1), date(2026, 10, 10)),
+        listing(date(2026, 10, 16), date(2026, 11, 5)),
+        card(date(2026, 9, 18)),
+        card(date(2026, 10, 18), next_cut=date(2026, 11, 17)),
+    )
+    assert me.status == month_end.MISSING
+    assert me.summary == (
+        "Kapanması için eksik belge var: TEB Vadesiz TL 123456789 (11–15 Ekim için hesap dökümü eksik). Ayrıca TEB "
+        "Bonus •4321: 19–31 Ekim harcamaları 17 Kasım kesimli ekstreyle eklenecek."
+    )
+
+
+def test_a_card_too_new_to_measure_leaves_its_month_unfinished(cat):
+    # Two complete months tell too little of what the card's last days hold: half of the spending may be on them.
+    listed = listing(date(2026, 3, 1), date(2026, 10, 31))
+    me = month(cat, date(2026, 11, 10), "2026-10", listed, *used_card("40", first=8, opening=Decimal(500)))
+    assert me.status == month_end.WAITING and me.rest is None and not me.nearly_complete
+    assert me.summary.endswith("eklenecek. Rakamlar o zaman artabilir.")
+
+
+def test_a_month_whose_income_comes_on_the_days_to_come_is_not_told_as_finished(cat):
+    # The account's list ends on 20 October and its salary comes on the 28th: the income is what will change most.
+    paid = [salary(date(2026, m, 28)) for m in range(3, 10)]
+    listed = listing(date(2026, 3, 1), date(2026, 10, 20), *paid)
+    me = month(cat, date(2026, 11, 25), "2026-10", listed)
+    assert me.status == month_end.WAITING and me.rest is not None
+    assert (me.rest.figure, me.rest.share, me.nearly_complete) == ("gelir", Decimal(1), False)
+    assert me.summary == (
+        "TEB Vadesiz TL 123456789: 21–31 Ekim hareketleri hesap dökümüyle eklenecek. Önceki 6 tam ayda bu günlerde "
+        f"ortalama {tl(-paid[0].amount)} gelmişti: gelir belirgin artacak."
+    )
+
+
+def test_the_last_day_of_a_long_month_is_measured_on_the_last_day_of_the_shorter_ones(cat):
+    # Only 31 October is still to come: September and April have no 31st, February ends on the 28th.
+    assert month_end._last_days("2026-02", 31) == [date(2026, 2, 28)]
+    assert month_end._last_days("2026-04", 29) == [date(2026, 4, 29), date(2026, 4, 30)]
+    assert month_end._ends(date(2026, 2, 28), 31) and not month_end._ends(date(2026, 4, 29), 30)
+
+
+def test_only_an_ended_month_whose_documents_are_to_come_is_measured(cat):
+    listed = listing(date(2026, 3, 1), date(2026, 10, 31))
+    cards = used_card("40")
+    del cards[3]  # the statement of 18 June: the last days of May and the first of June are missing
+    for which, status in (
+        ("2026-05", month_end.MISSING),
+        ("2026-09", month_end.CLOSED),
+        ("2026-11", month_end.RUNNING),
+    ):
+        me = month(cat, date(2026, 11, 10), which, listed, *cards)
+        assert (me.status, me.rest, me.nearly_complete) == (status, None, False)
+
+
 # --- a card whose bank does not e-mail its statements ------------------------------------------------------------
 
 
@@ -459,7 +592,7 @@ def test_a_card_whose_bank_does_not_mail_its_statements_tells_where_the_awaited_
     # Every document came by upload: nothing brings the statement cut on 18 November, the user fetches it.
     docs = [(Document(f"{i}.pdf", "test", b"", f"sha{i}"), r, None) for i, r in enumerate(autumn()[:-1])]
     ds = build(docs, cat, {"ad_soyad": HOLDER}, mailed={})
-    said = "Ekim ekstresi (18.10.2026 kesimli) geldi; 19–31 Ekim için ~18 Kasım kesimli ekstre bekleniyor; ekstre"
+    said = "Ekim ekstresi (18.10.2026 kesimli) geldi; yeni ekstre"
     unmailed = "banka bu kartın ekstresini size e-postayla göndermiyor:"
     fetch = "bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderin"
 
@@ -470,7 +603,8 @@ def test_a_card_whose_bank_does_not_mail_its_statements_tells_where_the_awaited_
     # Up to the cut day, that day included, the bank has not made it: the note says so before where to fetch it.
     for day in (date(2026, 11, 10), date(2026, 11, 18)):
         waiting = on(day)
-        assert waiting.unmailed and waiting.waiting_for == "19–31 Ekim için ~18 Kasım kesimli ekstre"
+        assert waiting.unmailed
+        assert waiting.waiting_for == "19–31 Ekim harcamaları ~18 Kasım kesimli ekstreyle eklenecek"
         assert (waiting.to_come, waiting.to_fetch, waiting.late) == (True, False, False)
         assert waiting.note == (
             f"{said} kesimin ertesi günü çıkar (~19.11.2026, kesim günü tahmini), o güne kadar yapacak bir şey yok; "

@@ -117,8 +117,11 @@ class OpenAlertsOut(BaseModel):
 
 
 class WaitingOut(BaseModel):
+    """An account some of whose days in the month are still to come."""
+
     account: AccountRefOut
-    waiting_for: str  # the document that closes the account's month, in a few Turkish words
+    waiting_for: str  # in a few Turkish words: "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek"
+    to_fetch: bool  # its document is there and nothing brings it by itself: the user downloads it
 
 
 class ClosingOut(BaseModel):
@@ -145,6 +148,10 @@ class ClosingOut(BaseModel):
     provisional: int  # rows only receipts and notices show
     unmatched: int  # receipt and notice rows the statements covering their days do not show
     waiting: list[WaitingOut]  # the accounts that hold the month open
+    # An ended month little of which is still to come, by what the same days held in the complete months before it: its
+    # figures read as they stand and it is shown as the finished month it is, with what will be added in words. In no
+    # average until it closes.
+    nearly_complete: bool
     # When an ended month should close: the cut of the last card statement it waits for. Null when no day can be
     # promised (an account list to download, a missing document, a check, a late statement) and for any other month.
     closes_by: date | None
@@ -267,7 +274,11 @@ def _closing(c: dashboard.Closing, labels: dict[str, str]) -> ClosingOut:
         income_note=c.income_note,
         provisional=c.provisional,
         unmatched=c.unmatched,
-        waiting=[WaitingOut(account=account_ref(a, labels), waiting_for=why) for a, why in c.waiting],
+        waiting=[
+            WaitingOut(account=account_ref(w.account, labels), waiting_for=w.what, to_fetch=w.to_fetch)
+            for w in c.waiting
+        ],
+        nearly_complete=c.nearly_complete,
         closes_by=c.closes_by,
         link=_link(c.link),
     )

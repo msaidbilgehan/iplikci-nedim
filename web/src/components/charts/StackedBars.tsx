@@ -2,8 +2,10 @@
 // its fixed colour slot, 2 px of the card between stacked segments, the data end rounded by 4 px; what is below zero
 // hangs under the axis, so its sign shows in its place and not in its colour alone. Months from `forecastFrom` on are
 // a forecast: lighter, after a dashed line marked "tahmin". A month the documents cover only partly is lighter too and
-// marked "eksik", or in the caller's words when it knows why: a month that waits for its statements says "bekliyor"
-// and the day it should close. A reference line (the typical month, from complete months only) is the caller's to
+// marked "eksik", or in the caller's words when it knows why: a month much of which its next statements add says
+// "artacak" and the day it should close. One little of which is still to come (nearly) is drawn as the whole ones; when
+// an average beside the chart leaves it out, a line under the legend says so. A reference line (the typical month, from
+// complete months only) is the caller's to
 // give; the chart computes no average of its own. The pointer shows a month's values; the table view shows them all,
 // or what the caller gives instead (a heat table). A month, or one series of it, may lead to its rows (open): a click
 // on its segment opens that series, a click beside the segments or on the month's name the whole month; the table's
@@ -54,8 +56,11 @@ interface StackedBarsProps {
   // Months the documents cover only partly (or a period cuts): drawn lighter and marked "eksik"; an average the
   // caller gives leaves them out.
   partial?: readonly string[];
+  // The partial months that ended with little of them still to come: drawn as the whole ones.
+  nearly?: readonly string[];
+  averaged?: boolean; // the caller gives an average, which leaves the partial months out: said beside the drawing
   // The partial months' own marks, by month, when the caller knows why they are not whole: a month not closed is not
-  // missing anything while it waits for its statements.
+  // missing anything while its next statements have yet to come.
   marks?: Readonly<Record<string, MonthMark>>;
   reference?: { label: string; value: number }; // a line across the chart, minor units
   totalLabel?: string; // what a column's sum is called: "Toplam", or "Net" for money in above and out below
@@ -100,6 +105,8 @@ export function StackedBars({
   currency = "TRY",
   forecastFrom,
   partial = [],
+  nearly = [],
+  averaged = false,
   marks = {},
   reference,
   totalLabel,
@@ -118,7 +125,10 @@ export function StackedBars({
   const shown = series.filter((s) => months.some((m) => (m.values[s.key] ?? 0) !== 0));
   const forecastIndex = forecastFrom ? months.findIndex((m) => m.month >= forecastFrom) : -1;
   const isForecast = (index: number) => forecastIndex >= 0 && index >= forecastIndex;
-  const isPartial = (index: number) => partial.includes(months[index]?.month ?? "");
+  const isPartial = (index: number) => {
+    const month = months[index]?.month ?? "";
+    return partial.includes(month) && !nearly.includes(month);
+  };
   const markOf = (index: number): MonthMark | undefined =>
     isPartial(index) && !isForecast(index) ? marks[months[index]?.month ?? ""] : undefined;
   const monthName = (index: number) => {
@@ -445,16 +455,25 @@ export function StackedBars({
   const partials = months.map((_, index) => index).filter((index) => isPartial(index) && !isForecast(index));
   const said = partials.filter((index) => markOf(index) !== undefined).length;
   const partialLegend = said === 0 ? "partialLegend" : said === partials.length ? "markedLegend" : "mixedLegend";
+  const context = averaged ? "averaged" : "";
+  const later = months.filter((m) => nearly.includes(m.month)).map((m) => formatMonth(m.month));
   const legend = (
-    <Legend
-      items={[
-        ...shown.map((s) => ({ key: s.key, label: s.label, swatch: SLOT_BG[s.slot] })),
-        ...(forecastIndex >= 0 ? [{ key: "forecast", label: t("forecastLegend"), swatch: "bg-chart-ink-2 opacity-40" }] : []),
-        ...(marked
-          ? [{ key: "partial", label: t(partialLegend), swatch: "bg-chart-ink-2 opacity-55" }]
-          : []),
-      ]}
-    />
+    <>
+      <Legend
+        items={[
+          ...shown.map((s) => ({ key: s.key, label: s.label, swatch: SLOT_BG[s.slot] })),
+          ...(forecastIndex >= 0
+            ? [{ key: "forecast", label: t("forecastLegend"), swatch: "bg-chart-ink-2 opacity-40" }]
+            : []),
+          ...(marked
+            ? [{ key: "partial", label: t(partialLegend, { context }), swatch: "bg-chart-ink-2 opacity-55" }]
+            : []),
+        ]}
+      />
+      {averaged && later.length > 0 ? (
+        <p className="text-xs text-zinc-600 dark:text-zinc-300">{t("nearlyNote", { months: later.join(", ") })}</p>
+      ) : null}
+    </>
   );
 
   const linked = (link: Destination | null, text: string) =>

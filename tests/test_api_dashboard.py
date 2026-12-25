@@ -405,6 +405,7 @@ def test_the_last_seven_months_closing_leads_to_the_oldest_month_still_open(demo
         {
             "account": {"id": TEB, "label": "TEB Vadesiz TL 123456789"},
             "waiting_for": "1–4 Temmuz için hesap dökümü eksik",
+            "to_fetch": True,
         }
     ]
     # July's income is what its list shows, not a certain figure: the salary of the 1st is in the days it misses.
@@ -428,7 +429,7 @@ def test_a_month_waiting_for_a_cards_statement_says_by_when_it_closes(garanti_ws
     # The card's statement of 5 October leaves the month's last days to the next one, cut on 4 November as it prints.
     waiting = october(date(2026, 11, 3))
     assert (waiting["status"], waiting["closes_by"]) == ("waiting", "2026-11-04")
-    assert [w["account"]["id"] for w in waiting["waiting"]] == [CARD]  # type: ignore[union-attr]
+    assert [(w["account"]["id"], w["to_fetch"]) for w in waiting["waiting"]] == [(CARD, False)]  # type: ignore[union-attr]
     # Days after that cut the statement is late: the month still waits for it, but no day is promised.
     late = october(date(2026, 11, 11))
     assert (late["status"], late["closes_by"]) == ("waiting", None)

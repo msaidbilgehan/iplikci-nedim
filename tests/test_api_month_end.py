@@ -141,9 +141,12 @@ def test_a_months_page_tells_each_accounts_closing_and_what_it_waits_for(demo_cl
     assert found["levels"] and all(s["code"] == "" for s in found["groups"] + found["categories"] + found["merchants"])
 
 
-def test_a_card_waiting_for_its_statement_says_its_cut(garanti_ws):
+def test_a_card_whose_next_statement_adds_the_months_last_days_says_its_cut(garanti_ws):
     found = get(client_for(garanti_ws), "/api/month-end/2026-10")
-    assert found["month"]["status"] == "waiting"
+    # The month is over; two documents tell nothing of how much its last days usually hold.
+    assert (found["month"]["status"], found["month"]["nearly_complete"]) == ("waiting", False)
+    added = "6–31 Ekim harcamaları 4 Kasım kesimli ekstreyle eklenecek"
+    assert found["month"]["summary"] == f"Garanti Bonus •1234: {added}. Rakamlar o zaman artabilir."
     card = next(a for a in found["accounts"] if a["account"]["id"] == CARD)
     # The statement names its successor's cut: the one that holds October's last days, named by it.
     assert (card["status"], card["next_cut"], card["next_cut_printed"], card["late"]) == (
@@ -152,7 +155,7 @@ def test_a_card_waiting_for_its_statement_says_its_cut(garanti_ws):
         True,
         False,
     )
-    assert card["waiting_for"] == "6–31 Ekim için 4 Kasım kesimli ekstre"
+    assert card["waiting_for"] == added and added not in card["note"]
 
     def on(day: date) -> dict:
         accounts = get(client_for(garanti_ws, day), "/api/month-end/2026-10")["accounts"]
@@ -165,7 +168,7 @@ def test_a_card_waiting_for_its_statement_says_its_cut(garanti_ws):
         (False, True),
     ]
     card = on(date(2026, 11, 12))
-    assert card["late"] and card["waiting_for"] == "6–31 Ekim için 4 Kasım kesimli ekstre (gecikti)"
+    assert card["late"] and card["waiting_for"] == f"{added} (ekstre gecikti)"
 
 
 def test_provisional_rows_and_receipts_no_statement_shows_are_listed_with_their_certainty(garanti_ws):

@@ -45,6 +45,7 @@ class TilesOut(BaseModel):
     last_month: str | None
     last_total: MoneyOut
     last_partial: bool
+    last_nearly_complete: bool  # partial, but it ended and little of it is still to come
     last_change: str | None  # against the up to three whole months before it, a decimal ("-0.12")
     last_base_months: int  # how many whole months that took: 0 to 3
 
@@ -57,7 +58,11 @@ class SliceOut(BaseModel):
 class MonthRowOut(BaseModel):
     month: str
     values: list[MoneyOut]  # one per slice, in the slices' order
-    partial: bool  # not whole: covered only partly, or cut by the period; drawn lighter, averaged nowhere
+    partial: bool  # not whole: covered only partly, or cut by the period; averaged nowhere
+    # Partial, but it ended and little of it is still to come (GET /api/month-end): drawn as the whole ones; the other
+    # partial months are drawn lighter. Never on cards narrowed by more than their days: of one account's or one
+    # category's money much may still come.
+    nearly_complete: bool
 
 
 class MonthTableOut(BaseModel):
@@ -90,7 +95,8 @@ class MerchantLineOut(BaseModel):
 
 class FlowMonthOut(BaseModel):
     month: str
-    partial: bool  # not whole: drawn lighter, averaged nowhere
+    partial: bool  # not whole: averaged nowhere
+    nearly_complete: bool  # partial, but it ended and little of it is still to come: drawn as the whole ones
     income: MoneyOut
     expense: MoneyOut
     net: MoneyOut
@@ -150,7 +156,15 @@ def _share(value: object) -> str | None:
 def _table(t: spending.MonthTable) -> MonthTableOut:
     return MonthTableOut(
         slices=[SliceOut(key=s.key, slot=s.slot) for s in t.slices],
-        months=[MonthRowOut(month=m.month, values=[money(v) for v in m.values], partial=m.partial) for m in t.months],
+        months=[
+            MonthRowOut(
+                month=m.month,
+                values=[money(v) for v in m.values],
+                partial=m.partial,
+                nearly_complete=m.nearly_complete,
+            )
+            for m in t.months
+        ],
     )
 
 
@@ -168,6 +182,7 @@ def _tiles(t: spending.Tiles) -> TilesOut:
         last_month=t.last_month,
         last_total=money(t.last_total),
         last_partial=t.last_partial,
+        last_nearly_complete=t.last_nearly_complete,
         last_change=_share(round(t.last_change, 4) if t.last_change is not None else None),
         last_base_months=t.last_base_months,
     )
@@ -252,6 +267,7 @@ def spending_cards(request: Request, f: Annotated[Filter, Depends(filters)]) -> 
             FlowMonthOut(
                 month=m.month,
                 partial=m.partial,
+                nearly_complete=m.nearly_complete,
                 income=money(m.income),
                 expense=money(m.expense),
                 net=money(m.net),

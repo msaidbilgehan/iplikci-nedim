@@ -100,7 +100,7 @@ describe("StackedBars", () => {
   });
 
   it("marks a month the documents cover only partly: lighter, its word above it, named so in the table", async () => {
-    const { container } = renderChart({ partial: ["2026-09"] });
+    const { container } = renderChart({ partial: ["2026-09"], averaged: true });
     expect(within(screen.getByRole("img")).getByText("eksik")).toBeInTheDocument();
     expect(screen.getByText("Soluk sütunlar: eksik aylar, ortalamaya girmez")).toBeInTheDocument();
     expect(container.querySelectorAll("path[fill-opacity='0.55']")).toHaveLength(3);
@@ -108,19 +108,30 @@ describe("StackedBars", () => {
     expect(screen.getByRole("cell", { name: "Eylül 2026 (eksik ay)" })).toBeInTheDocument();
   });
 
-  it("marks a month in the caller's words, its word over the day it should close, and says it has not closed", async () => {
+  it("draws a month that ended with little still to come as the whole ones, and says no average holds it", async () => {
+    const { container } = renderChart({ partial: ["2026-09", "2026-10"], nearly: ["2026-09"], averaged: true });
+    expect(within(screen.getByRole("img")).getAllByText("eksik")).toHaveLength(1);
+    expect(container.querySelectorAll("path[fill-opacity='0.55']")).toHaveLength(2); // October's two segments alone
+    expect(
+      screen.getByText("Eylül 2026 ortalamaya girmez: son günlerin hareketleri sonraki belgelerle eklenecek."),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("tab", { name: "Tablo" }));
+    expect(screen.getByRole("cell", { name: "Eylül 2026" })).toBeInTheDocument();
+  });
+
+  it("marks a month in the caller's words, its word over the day it should close, and says it will change", async () => {
     renderChart({
       partial: ["2026-09", "2026-10"],
-      marks: { "2026-09": { word: "bekliyor", day: "~24.11" }, "2026-10": { word: "sürüyor" } },
+      marks: { "2026-09": { word: "artacak", day: "~24.11" }, "2026-10": { word: "sürüyor" } },
     });
     const image = within(screen.getByRole("img"));
-    expect(image.getByText("bekliyor")).toBeInTheDocument();
+    expect(image.getByText("artacak")).toBeInTheDocument();
     expect(image.getByText("~24.11")).toBeInTheDocument();
     expect(image.getByText("sürüyor")).toBeInTheDocument();
     expect(image.queryByText("eksik")).not.toBeInTheDocument();
-    expect(screen.getByText("Soluk sütunlar: henüz kapanmamış aylar, ortalamaya girmez")).toBeInTheDocument();
+    expect(screen.getByText("Soluk sütunlar: rakamı daha değişecek aylar")).toBeInTheDocument(); // no average here
     await userEvent.click(screen.getByRole("tab", { name: "Tablo" }));
-    expect(screen.getByRole("cell", { name: "Eylül 2026 (bekliyor, ~24.11)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Eylül 2026 (artacak, ~24.11)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Ekim 2026 (sürüyor)" })).toBeInTheDocument();
   });
 

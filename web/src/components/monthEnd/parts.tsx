@@ -9,7 +9,7 @@ import type { ExportKind, Labels, MonthStatus } from "../../api/types";
 import { cn } from "../../lib/cn";
 import { formatTime } from "../../lib/format";
 import { labelOf } from "../../lib/labels";
-import { MONTH_TONES } from "../dashboard/ClosingCard";
+import { monthTone } from "../dashboard/ClosingCard";
 import { DownloadLink } from "../ui/LinkButton";
 import { Status } from "../ui/Status";
 
@@ -21,9 +21,16 @@ export const ROW_LINK = cn(
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600",
 );
 
+interface MonthStatusMarkProps {
+  status: MonthStatus;
+  labels: Labels;
+  label?: string; // an account's status reads differently from a month's
+  nearly?: boolean; // the month ended with little still to come
+}
+
 /** A month's status, an account's in it too: its icon and its name, never the colour alone. */
-export function MonthStatusMark({ status, labels, label }: { status: MonthStatus; labels: Labels; label?: string }) {
-  return <Status tone={MONTH_TONES[status]}>{label ?? labelOf(labels, "MonthStatus", status)}</Status>;
+export function MonthStatusMark({ status, labels, label, nearly = false }: MonthStatusMarkProps) {
+  return <Status tone={monthTone(status, nearly)}>{label ?? labelOf(labels, "MonthStatus", status)}</Status>;
 }
 
 /** Whether a month ("2026-10") is a valid one to ask for. */

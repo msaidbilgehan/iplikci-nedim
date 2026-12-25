@@ -3,17 +3,18 @@
 // went: out is the spending, the money sent to people and the loan principal repaid, and left is the income less what
 // went out and what was saved, as the month-end page says. What was saved is what went into the savings, net (BES and
 // investments, currency, gold, deposits; docs/domain/interpretation.md, "Birikim"), its parts each leading to their
-// rows; a month that drew on its savings says what it took, and its verdict weighs the income without it. A month that ended but still waits for documents (a card's
-// statement covers its last days weeks later) is told at once, its figures and its verdict "for now" (şimdilik), with
-// what it waits for and by when; until v0.10.1 the story waited for the month to close and told the one before it
-// for weeks. The arrows beside its title go to the months before (?ay=). An ended month whose money in is not known
-// yet (its account lists cover too little of it) says so in its own sentence. Then the months as bars above and below
-// a line; where the story month's money went, by category; the next 30 days' money as a line with what is to be paid
-// and to come in; and what to do now, each with its button. Every chart says how to read it and has its table
-// (ChartFrame). The figures are the service's: a month's are its closing, the forecast is the calendar's, the advice
-// the assessment's steps; nothing typical is reckoned here. Every chart leads on: a month's money in to its income,
-// its money out to the rows that went out and its saving to its savings, a category to its rows of the month, a day of
-// the next 30 to what the calendar expects on it.
+// rows; a month that drew on its savings says what it took, and its verdict weighs the income without it. A month that
+// ended is told at once and as over, with what its next documents add in a line (a card's statement covers its last
+// days weeks later); while much of it is still to come (nearly_complete is false), its figures and its verdict are said
+// "for now" (şimdilik). Until v0.10.1 the story waited for the month to close and told the one before it for weeks, and
+// until v1.2.8 it called an ended month open. The arrows beside its title go to the months before (?ay=). An ended
+// month whose money in is not known yet (its account lists cover too little of it) says so in its own sentence. Then
+// the months as bars above and below a line; where the story month's money went, by category; the next 30 days' money
+// as a line with what is to be paid and to come in; and what to do now, each with its button. Every chart says how to
+// read it and has its table (ChartFrame). The figures are the service's: a month's are its closing, the forecast is the
+// calendar's, the advice the assessment's steps; nothing typical is reckoned here. Every chart leads on: a month's
+// money in to its income, its money out to the rows that went out and its saving to its savings, a category to its rows
+// of the month, a day of the next 30 to what the calendar expects on it.
 
 import type { TFunction } from "i18next";
 import { type ReactNode, useId, useState } from "react";
@@ -33,6 +34,7 @@ import { LineChart } from "../charts/LineChart";
 import { isUnclosed, type Unclosed, useMarkOf } from "../charts/marks";
 import { SLOT_BG } from "../charts/palette";
 import { StackedBars } from "../charts/StackedBars";
+import { AddedLater } from "../monthEnd/AddedLater";
 import { Failure, Loading } from "../QueryState";
 import { Card } from "../ui/Card";
 import {
@@ -64,6 +66,11 @@ function knownMonths(months: readonly MonthClosing[]): MonthClosing[] {
   return months.filter((m) => m.income !== null);
 }
 
+/** Whether a month's figures read as they stand: it closed, or it ended with little still to come. */
+function isWhole(month: MonthClosing): boolean {
+  return month.status === "closed" || month.nearly_complete;
+}
+
 const MONTH = "ay"; // the address names a month of the story's other than the newest (?ay=2026-09)
 
 export function Overview({ found }: { found: Dashboard }) {
@@ -78,8 +85,8 @@ export function Overview({ found }: { found: Dashboard }) {
     <div className="flex flex-col gap-6">
       <MonthStory found={found} month={story} months={ended} isLatest={story === latest} />
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <MonthsChart months={months} />
-        {story ? <WhereItWent month={story.month} isOpen={story.status !== "closed"} /> : null}
+        <MonthsChart months={months} told={story?.month ?? null} />
+        {story ? <WhereItWent month={story.month} isOpen={!isWhole(story)} /> : null}
       </div>
       <NextDays />
       <WhatToDo found={found} />
@@ -230,7 +237,7 @@ type Tone = "good" | "warning" | "critical";
 
 /**
  * The month's verdict, as İplikçi Nedim's (app.sayings): more went out than came in, little left, or a part left. A
- * month still open says it for now: its documents to come can only add to what went out.
+ * month much of which is still to come says it for now: its documents can only add to what went out.
  */
 function verdictOf(
   { moneyIn, moneyOut, saved, left }: Money,
@@ -313,7 +320,7 @@ function MonthStory({ found, month, months, isLatest }: MonthStoryProps) {
     saved: month.saving.minor,
     left: month.left.minor,
   };
-  const isOpen = month.status !== "closed";
+  const isOpen = !isWhole(month);
   const { tone, said } = verdictOf(money, isOpen, t);
   const over = money.left < 0;
   return (
@@ -367,7 +374,7 @@ function MonthStory({ found, month, months, isLatest }: MonthStoryProps) {
           {tone === "good" ? null : <ExclamationIcon className="mt-1 size-4 shrink-0" />}
           <span>{said}</span>
         </p>
-        {isOpen ? <OpenMonth month={month} /> : null}
+        {month.status === "closed" ? null : <OpenMonth month={month} />}
         {isLatest
           ? heldAfter(found.closing.months, month.month).map((held) => <HeldMonth key={held.month} month={held} />)
           : null}
@@ -427,44 +434,40 @@ function MonthNav({ months, current }: { months: readonly MonthClosing[]; curren
 }
 
 /**
- * The story's month ended but has not closed: what it waits for and by when, a missing document or a check, and that
- * its figures are the documents' so far; with the way to its month-end page.
+ * What the story's month still lacks, with the way to its month-end page: the last days its next documents add, when
+ * it ended and nothing is wrong; a missing document or a check, by account; or that it runs.
  */
 function OpenMonth({ month }: { month: MonthClosing }) {
   const { t } = useTranslation("dashboard");
-  const said =
-    month.status === "waiting"
-      ? t("overview.story.open", {
-          context: month.closes_by ? "" : "undated",
-          count: Math.max(month.waiting.length, 1),
-          month: month.month,
-          day: month.closes_by ?? "",
-        })
-      : month.status === "running"
-        ? t("overview.story.partial")
-        : t("overview.story.open", { context: month.status, month: month.month });
-  // What it waits for, by name: each account's document, its days and its cut, as the month-end page lists them.
-  const awaited = month.status === "running" ? [] : month.waiting;
-  return (
-    <div className={cn("flex flex-col gap-1", SMALL)}>
-      <p>{said}</p>
-      {awaited.length > 0 ? (
-        <>
-          <p>{t("overview.story.awaited")}</p>
+  switch (month.status) {
+    case "closed":
+      return null;
+    case "running":
+      return <p className={SMALL}>{t("overview.story.partial")}</p>;
+    case "waiting":
+      return (
+        <AddedLater
+          month={month.month}
+          link={month.link}
+          accounts={month.waiting}
+          much={!month.nearly_complete}
+        />
+      );
+    default:
+      return (
+        <div className={cn("flex flex-col gap-1", SMALL)}>
+          <p>{t("overview.story.open", { context: month.status, month: month.month })}</p>
           <ul className="list-disc pl-5">
-            {awaited.map((w) => (
+            {month.waiting.map((w) => (
               <li key={w.account.id}>
                 <span className="font-medium">{w.account.label}</span>: {w.waiting_for}
               </li>
             ))}
           </ul>
-        </>
-      ) : null}
-      {month.status === "running" ? null : (
-        <NextStep step={{ link: month.link, label: t("overview.story.heldOpen", { month: month.month }) }} />
-      )}
-    </div>
-  );
+          <NextStep step={{ link: month.link, label: t("overview.story.page", { month: month.month }) }} />
+        </div>
+      );
+  }
 }
 
 /**
@@ -481,32 +484,40 @@ function HeldMonth({ month }: { month: MonthClosing }) {
   return (
     <p className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", SMALL)}>
       <span>{t("overview.story.held", { month: month.month, amount: formatMoney(month.expense) })}</span>
-      <NextStep step={{ link: month.link, label: t("overview.story.heldOpen", { month: month.month }) }} />
+      <NextStep step={{ link: month.link, label: t("overview.story.page", { month: month.month }) }} />
     </p>
   );
 }
 
 // --- the months --------------------------------------------------------------------------------------------------
 
-function MonthsChart({ months }: { months: readonly MonthClosing[] }) {
+interface MonthsChartProps {
+  months: readonly MonthClosing[];
+  told: string | null; // the story's month, whose last days to come the story above says
+}
+
+function MonthsChart({ months, told }: MonthsChartProps) {
   const { t } = useTranslation("dashboard");
   if (months.length === 0) {
     return null;
   }
-  const closed = months.filter((m) => m.status === "closed");
+  const whole = months.filter(isWhole);
   // Money in beyond money out: what was set aside is still the user's, so a month that saved much is ahead too.
-  const ahead = closed.filter((m) => (m.income?.minor ?? 0) > m.out.minor).length;
+  const ahead = whole.filter((m) => (m.income?.minor ?? 0) > m.out.minor).length;
   const say =
-    closed.length === 0
+    whole.length === 0
       ? t("overview.months.sayNone")
-      : ahead === closed.length
-        ? t("overview.months.sayAll", { count: closed.length })
-        : t("overview.months.say", { count: closed.length, ahead });
+      : ahead === whole.length
+        ? t("overview.months.sayAll", { count: whole.length })
+        : t("overview.months.say", { count: whole.length, ahead });
   const markOf = useMarkOf();
   const unclosed = months.filter(unclosedMonth);
-  const partial = unclosed.map((m) => m.month);
-  // A month not closed says why over its column: one waiting for its statements is not missing anything.
-  const marks = Object.fromEntries(unclosed.map((m) => [m.month, markOf(m.status, m.closes_by)]));
+  // A month whose figures will still change says why over its column; one that ended with little to come is drawn as the
+  // others, and only a line under the chart says so, unless the story above does.
+  const changing = unclosed.filter((m) => !m.nearly_complete);
+  const partial = changing.map((m) => m.month);
+  const marks = Object.fromEntries(changing.map((m) => [m.month, markOf(m.status, m.closes_by)]));
+  const noted = unclosed.filter((m) => !(m.nearly_complete && m.month === told));
   const saving = months.some((m) => m.saving.minor !== 0);
   const series: StackSeries[] = [
     { key: "in", label: t("overview.months.in"), slot: IN_SLOT },
@@ -554,9 +565,9 @@ function MonthsChart({ months }: { months: readonly MonthClosing[] }) {
                     : t("overview.months.openMonth"),
           }}
         />
-        {unclosed.length > 0 ? (
+        {noted.length > 0 ? (
           <ul className="flex flex-col gap-1">
-            {unclosed.map((m) => (
+            {noted.map((m) => (
               <li key={m.month} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", SMALL)}>
                 <span>{unclosedSay(m, t)}</span>
                 <ScreenLink link={monthRows(m.month)}>{t("overview.months.rows", { month: m.month })}</ScreenLink>
@@ -576,16 +587,14 @@ function unclosedMonth(month: MonthClosing): month is UnclosedMonth {
 }
 
 /**
- * Why a month is not closed, under the chart: one waiting for its statements is not missing anything, and says how
- * many it waits for and when the last comes; one running runs on; one missing a document or wanting a check says so.
+ * What a month not closed still lacks, under the chart: one that ended is over, and its last days come with its next
+ * documents; one running runs on; one missing a document or wanting a check says so.
  */
 function unclosedSay(month: UnclosedMonth, t: TFunction<"dashboard">): string {
   if (month.status === "waiting") {
     return t("overview.months.unclosed.waiting", {
-      context: month.closes_by ? "" : "undated",
-      count: Math.max(month.waiting.length, 1),
+      context: month.nearly_complete ? "nearly" : "",
       month: month.month,
-      day: month.closes_by ?? "",
     });
   }
   return t(`overview.months.unclosed.${month.status}`, { month: month.month });
@@ -593,7 +602,7 @@ function unclosedSay(month: UnclosedMonth, t: TFunction<"dashboard">): string {
 
 // --- where the money went ------------------------------------------------------------------------------------------
 
-/** Where the story month's money went; a month still open says so far. */
+/** Where the story month's money went; a month whose figures will still change says so far. */
 function WhereItWent({ month, isOpen }: { month: string; isOpen: boolean }) {
   const { t } = useTranslation("dashboard");
   const range = monthDays(month);

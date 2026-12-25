@@ -1,6 +1,7 @@
 // A month's regular payments (F11): those paid this month with what was paid, and those expected and not seen yet
 // with the day they were expected. A paid one leads to its rows; the detailed view lists them all with what each
-// costs a month. A past month not closed may miss a payment on the days its documents do not cover: the card says so.
+// costs a month. A past month not closed may miss a payment on the days whose documents have yet to come: the card says
+// so.
 
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";

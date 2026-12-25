@@ -175,11 +175,14 @@ export function withKind(params: URLSearchParams, kind: string): URLSearchParams
   return next;
 }
 
-/** A month table as the stacked chart draws it: its slices as series, its months' values, its months not whole. */
+/**
+ * A month table as the stacked chart draws it: its slices as series, its months' values, its months not whole, and
+ * those of them that ended with little still to come, which are drawn as the whole ones.
+ */
 export function stackOf(
   table: MonthTable,
   label: (key: string) => string,
-): { series: StackSeries[]; months: MonthValues[]; partial: string[] } {
+): { series: StackSeries[]; months: MonthValues[]; partial: string[]; nearly: string[] } {
   return {
     series: table.slices.map((slice) => ({ key: slice.key, label: label(slice.key), slot: slotOf(slice.slot) })),
     months: table.months.map((row) => ({
@@ -187,6 +190,7 @@ export function stackOf(
       values: Object.fromEntries(table.slices.map((slice, index) => [slice.key, row.values[index]?.minor ?? 0])),
     })),
     partial: table.months.filter((row) => row.partial).map((row) => row.month),
+    nearly: table.months.filter((row) => row.nearly_complete).map((row) => row.month),
   };
 }
 

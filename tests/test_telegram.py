@@ -363,10 +363,10 @@ def test_a_card_statement_sent_again_is_answered_with_the_one_the_card_waits_for
     new, copy, same = paired.answers()
     assert new.endswith("Ekstre.pdf: arşive alındı (11 satır; bankanın toplamıyla tutarlı)")  # nothing to add
     awaited = (
-        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim için 4 Kasım kesimli ekstre "
-        "bekleniyor; ekstre kesimin ertesi günü çıkar (05.11.2026), o güne kadar yapacak bir şey yok; banka bu kartın "
-        "ekstresini size e-postayla göndermiyor: çıkınca bankanın uygulamasından indirip Belge ekle'den ya da Telegram "
-        "botundan gönderin."
+        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim harcamaları 4 Kasım kesimli "
+        "ekstreyle eklenecek; yeni ekstre kesimin ertesi günü çıkar (05.11.2026), o güne kadar yapacak bir şey yok; "
+        "banka bu kartın ekstresini size e-postayla göndermiyor: çıkınca bankanın uygulamasından indirip Belge "
+        "ekle'den ya da Telegram botundan gönderin."
     )
     became, told = copy.split("\n")
     assert became.endswith(

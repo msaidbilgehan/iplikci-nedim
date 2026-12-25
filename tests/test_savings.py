@@ -1,8 +1,10 @@
 """What a month sets aside (docs/domain/interpretation.md, "Birikim"): BES and investments, currency and gold bought
 with TL, and what comes into or leaves an account that holds savings; money moved within the savings adds nothing."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 
@@ -218,6 +220,28 @@ def verdict(month: Closing) -> sayings.Saying:
     )
     found = sayings.choose(sayings.Facts(True, facts, None, None, None, 0, None), date(2026, 11, 20))
     return next(s for s in found if s.situation is not sayings.Situation.SAVING)
+
+
+@pytest.mark.parametrize(
+    ("status", "nearly", "best", "whole"),
+    [
+        (MonthStatus.CLOSED, False, 4, True),  # the most money left of four closed months
+        (MonthStatus.WAITING, True, 0, True),  # over, with little still to come: said as it stands
+        (MonthStatus.WAITING, False, 0, False),  # over, with much still to come: said for now
+        (MonthStatus.MISSING, False, 0, False),
+    ],
+)
+def test_an_ended_month_is_said_for_now_only_while_much_of_it_is_still_to_come(cat, status, nearly, best, whole):
+    # Only a closed month is ever the best one: whatever its next documents add may still change the order.
+    before = [replace(told("8000", "10000", "0"), month=m) for m in ("2026-07", "2026-08", "2026-09")]
+    october = replace(told("2000", "10000", "0"), status=status, nearly_complete=nearly)
+    analysis = SimpleNamespace(dataset=build([], cat, {}))
+    story = sayings._story(analysis, [*before, october], date(2026, 11, 20))
+    assert story is not None
+    assert (story.month, story.best, story.whole) == ("2026-10", best, whole)
+    said = {s.reason for s in sayings.choose(sayings.Facts(True, story, None, None, None, 0, None), date(2026, 11, 20))}
+    now = "" if whole else "şimdilik "
+    assert f"Ekim 2026'da gelen paranın {now}%80'i elde kaldı." in said
 
 
 def test_money_taken_out_of_the_savings_is_not_what_the_income_left():

@@ -62,6 +62,10 @@ class MonthEndOut(BaseModel):
     unmatched: int  # receipts' rows the statements covering their days do not show
     income_note: str  # where the income comes from, or why it is as it is
     closes_by: date | None  # a month waiting for card statements: the last one's cut, when one can be promised
+    # An ended month little of which is still to come, by what the same days held in the complete months before it: its
+    # figures read as they stand and it is shown as the finished month it is, the summary saying what will be added. In
+    # no average until it closes.
+    nearly_complete: bool
     link: LinkOut
 
 
@@ -99,7 +103,7 @@ class MonthEndAccountOut(BaseModel):
 
     account: AccountRefOut
     status: MonthStatus
-    label: str  # the status as an account's closing reads it ("Bekleniyor", "Kontrol edin")
+    label: str  # the status as an account's closing reads it ("Tamam", "Bekleniyor", "Kontrol edin")
     blocking: bool  # the month waits for it; a brokerage account never holds a month open
     needed: int  # days of the month its documents should cover (in the current month, up to today)
     covered: int
@@ -114,8 +118,10 @@ class MonthEndAccountOut(BaseModel):
     to_come: bool  # the bank has yet to make it (it does the day after that cut): nothing is missing, none to fetch
     to_fetch: bool  # what closes its month is there and nothing brings it by itself: the user downloads it
     untracked: bool  # known only from a passbook: its days after it are not awaited
-    waiting_for: str  # what closes its month, in a few Turkish words: "19–31 Ekim için 18 Kasım kesimli ekstre"
-    note: str  # what there is to know about it this month, in one Turkish line
+    # What is still to come of its month, or what is wrong with it, in a few Turkish words: "19–31 Ekim harcamaları
+    # 18 Kasım kesimli ekstreyle eklenecek"; "" when nothing is.
+    waiting_for: str
+    note: str  # what else there is to know about it this month, in one Turkish line: it does not repeat waiting_for
 
 
 class MonthEndShareOut(BaseModel):
@@ -205,6 +211,7 @@ def _month(me: MonthEnd) -> MonthEndOut:
         unmatched=len(me.unmatched),
         income_note=me.income_note,
         closes_by=me.closes_by,
+        nearly_complete=me.nearly_complete,
         link=_link(Link(Screen.MONTH, me.month)),
     )
 

@@ -18,14 +18,14 @@ async function violations(page: Page): Promise<string[]> {
   return found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
 }
 
-test("bir ay listeden açılır, hesapların kapanışını gösterir ve önceki aya geçilir", async ({ page }) => {
+test("bir ay listeden açılır, hesapların belgelerini gösterir ve önceki aya geçilir", async ({ page }) => {
   await page.goto("/ay-sonu");
   await loaded(page);
   await page.getByRole("region", { name: "Aylar" }).getByRole("link", { name: "Ekim 2026" }).click();
   await expect(page).toHaveURL(/\/ay-sonu\/2026-10$/);
   await expect(page.getByRole("heading", { level: 1, name: "Ekim 2026" })).toBeVisible();
   await loaded(page);
-  const accounts = page.getByRole("region", { name: "Hesapların kapanışı" });
+  const accounts = page.getByRole("region", { name: "Hesapların belgeleri" });
   await expect(accounts.getByRole("link", { name: "TEB Vadesiz TL 123456789" })).toBeVisible();
 
   const months = page.getByRole("navigation", { name: "Aylar arasında gezinme" });

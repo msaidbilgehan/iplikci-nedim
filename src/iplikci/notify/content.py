@@ -211,7 +211,7 @@ def _plain(kind: EventKind, target: str, d: Mapping[str, Any]) -> str:
     """The events that carry no amount: the same text at both levels."""
     month = _month(target)
     if kind is E.MONTH_ENDED:
-        return f"{month} bitti; ay sonu sayfası hazır, ekstreleri bekleniyor."
+        return f"{month} bitti; ay sonu sayfası hazır. Kartların son günleri sonraki ekstreleriyle eklenecek."
     if kind is E.MONTH_CLOSED:
         return f"{month} kapandı: bütün belgeleri geldi ve doğrulandı."
     if kind is E.MONTH_NEEDS_CHECK:

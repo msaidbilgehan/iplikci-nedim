@@ -333,31 +333,43 @@ describe("TransactionsPage: the list", () => {
     expect(asked.at(-1)?.has("kind")).toBe(false);
   });
 
-  it("says what a month of the listed days still waits for, each account's document with its cut", async () => {
+  it("says in a line, not in a box, what the next documents add to a month of the listed days that is over", async () => {
     server.use(http.get("/api/transactions", () => HttpResponse.json({ ...TRANSACTIONS, open: [OPEN_OCTOBER] })));
     renderScreen(<TransactionsPage />, { path: "/islemler?from=2026-10-01&to=2026-10-31" });
-    const note = await screen.findByRole("region", { name: "Henüz kapanmamış aylar" });
-    expect(
-      within(note).getByText(
-        "Ekim 2026 henüz kapanmadı, ama eksik değil: ayın son günlerini kapsayan belgeler bekleniyor, sonuncusu " +
-          "24.11.2026 civarında gelir. Gelince o günlerin işlemleri bu listeye girer.",
-      ),
-    ).toBeInTheDocument();
-    const awaited = within(note).getAllByRole("listitem").map((item) => item.textContent);
-    expect(awaited).toEqual([
-      "TEB Bonus •1111: 14–31 Ekim için 12 Kasım kesimli ekstre",
-      "Garanti Bonus •2222: 25–31 Ekim için ~24 Kasım kesimli ekstre",
+    const note = await screen.findByRole("region", { name: "Listeye sonradan eklenecekler" });
+    expect(note).toHaveTextContent(/^Ekim 2026 bitti\. 2 hesabın kalan günleri sonraki belgeleriyle eklenecek\./);
+    expect(within(note).queryByRole("status")).not.toBeInTheDocument();
+    const added = within(note).getAllByRole("listitem").map((item) => item.textContent);
+    expect(added).toEqual([
+      "TEB Bonus •1111: 14–31 Ekim harcamaları 12 Kasım kesimli ekstreyle eklenecek.",
+      "Garanti Bonus •2222: 25–31 Ekim harcamaları ~24 Kasım kesimli ekstreyle eklenecek.",
     ]);
-    expect(within(note).getByRole("link", { name: "Ekim 2026 için ne bekleniyor?" })).toHaveAttribute(
-      "href",
-      "/ay-sonu/2026-10",
+    expect(within(note).getByRole("link", { name: "Ekim 2026" })).toHaveAttribute("href", "/ay-sonu/2026-10");
+  });
+
+  it("keeps the box for a month missing a document, which the user can do something about", async () => {
+    const missing = {
+      ...OPEN_OCTOBER,
+      status: "missing" as const,
+      accounts: [{ ...OPEN_OCTOBER.accounts[0]!, status: "missing" as const, waiting_for: "14–31 Ekim için ekstre eksik" }],
+    };
+    const running = { ...OPEN_OCTOBER, month: "2026-11", status: "running" as const, accounts: [], closes_by: null };
+    server.use(
+      http.get("/api/transactions", () => HttpResponse.json({ ...TRANSACTIONS, open: [missing, running] })),
     );
+    renderScreen(<TransactionsPage />, { path: "/islemler?from=2026-10-01&to=2026-11-15" });
+    const note = await screen.findByRole("region", { name: "Listeye sonradan eklenecekler" });
+    const box = within(note).getByRole("status");
+    expect(box).toHaveTextContent(/^Ekim 2026: bazı günlerin belgesi eksik\..*TEB Bonus •1111: 14–31 Ekim için ekstre eksik/);
+    expect(within(box).getByRole("link", { name: "Ekim 2026 sayfasını aç" })).toHaveAttribute("href", "/ay-sonu/2026-10");
+    // The month that runs is a line of its own.
+    expect(within(note).getByText(/^Kasım 2026 sürüyor/)).toBeInTheDocument();
   });
 
   it("says nothing of months when the listed days' months have all closed", async () => {
     renderScreen(<TransactionsPage />, { path: "/islemler?from=2026-10-01&to=2026-10-31" });
     expect(await table()).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Henüz kapanmamış aylar" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Listeye sonradan eklenecekler" })).not.toBeInTheDocument();
   });
 
   it("goes from a month's money in to every row of the month in one click", async () => {

@@ -2,13 +2,20 @@
 categories, merchants, money in and out by month and the three-month forecast, narrowed by the Transactions screen's
 filters; the forecast by every filter but the period. Averages use complete months only."""
 
+from dataclasses import replace
+from datetime import date
+from decimal import Decimal
+
 import pytest
 from fastapi.testclient import TestClient
 
-from iplikci import demo
+from iplikci import demo, month_end
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
+from iplikci.app.spending import spending
+from iplikci.app.transactions import Filter
 from iplikci.app.workspace import Workspace
+from iplikci.domain.codes import CARD_TYPES, MonthStatus
 
 TOKEN = "deneme-belirteci"
 BASE = "http://127.0.0.1:8643"
@@ -52,6 +59,30 @@ def test_the_monthly_average_leaves_out_a_month_the_documents_cover_only_partly(
     assert (tiles["average_months"], tiles["partial_months"]) == (9, 2)
     assert [m["month"] for m in found["by_group"]["months"] if m["partial"]] == ["2026-07", "2026-11"]
     assert tiles["income_average"]["minor"] > 0 and float(tiles["income_share"]) < 1
+
+
+def test_a_month_that_ended_with_little_still_to_come_is_drawn_as_the_others_and_averaged_nowhere(client):
+    # October's last days on one card come with its next statement, and usually hold a small part of the month.
+    a = client.app.state.context.analysis.get()  # type: ignore[attr-defined]
+    card = next(k for k, c in a.dataset.coverage.items() if "2026-10" in c and a.dataset.accounts[k].type in CARD_TYPES)
+    coverage = {**a.dataset.coverage, card: {**a.dataset.coverage[card], "2026-10": 0.6}}
+    rest = month_end.Rest("gider", Decimal(100), Decimal("0.04"), 6)
+    ended = [replace(me, status=MonthStatus.WAITING, rest=rest) if me.month == "2026-10" else me for me in a.months]
+    ended_october = replace(a, dataset=replace(a.dataset, coverage=coverage), months=ended)
+
+    def october(**narrowed: object) -> tuple[bool, bool]:
+        found = spending(ended_october, Filter(**narrowed))  # type: ignore[arg-type]
+        [row] = [m for m in found.by_group.months if m.month == "2026-10"]
+        [flow] = [m for m in found.flow if m.month == "2026-10"] or [row]
+        assert (flow.partial, flow.nearly_complete) == (row.partial, row.nearly_complete)
+        return row.partial, row.nearly_complete
+
+    assert october() == (True, True)
+    assert spending(ended_october, Filter()).tiles.average_months == 8  # one fewer than with October whole
+    assert spending(ended_october, Filter(end=date(2026, 10, 31))).tiles.last_nearly_complete
+    # Of one account's or one category's money much may still come, and a period that ends mid-month cuts it.
+    assert october(accounts=frozenset({card})) == october(groups=frozenset({"Yeme & İçme"})) == (True, False)
+    assert october(end=date(2026, 10, 20)) == (True, False)
 
 
 def test_the_last_month_is_compared_with_up_to_three_whole_months_before_it_and_says_how_many(client, found):

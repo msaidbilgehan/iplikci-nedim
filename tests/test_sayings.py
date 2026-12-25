@@ -24,12 +24,12 @@ def month(
     saving: str = "0",
     foreign: bool = False,
     best: int = 0,
-    closed: bool = True,
+    whole: bool = True,
 ) -> MonthFacts:
-    """An ended month, closed unless said: what was left is the income less what went out, what was saved a part of
-    it, as the month-end page says."""
+    """An ended month, its figures all in unless said: what was left is the income less what went out, what was saved a
+    part of it, as the month-end page says."""
     came, went, saved = Decimal(income), Decimal(out), Decimal(saving)
-    return MonthFacts("2026-10", came, went, came - went, Decimal(fees), saved, foreign, best, closed)
+    return MonthFacts("2026-10", came, went, came - went, Decimal(fees), saved, foreign, best, whole)
 
 
 def facts(
@@ -187,53 +187,49 @@ def test_the_best_of_the_closed_months_comes_before_its_verdict():
 @pytest.mark.parametrize(
     ("story", "situation", "mood", "reason"),
     [
-        (month(closed=False), Situation.GOOD, Mood.GOOD, "Ekim 2026'da gelen paranın şimdilik %49'u elde kaldı."),
+        (month(whole=False), Situation.GOOD, Mood.GOOD, "Ekim 2026'da gelen paranın şimdilik %49'u elde kaldı."),
         (
-            month(out="37600", closed=False),
+            month(out="37600", whole=False),
             Situation.THIN,
             Mood.WARNING,
             "Ekim 2026'da gelen paranın şimdilik yalnızca %6'sı elde kaldı.",
         ),
         (
-            month(out="40000", closed=False),
+            month(out="40000", whole=False),
             Situation.THIN,
             Mood.WARNING,
             "Ekim 2026'da gelen paranın şimdilik hepsi harcandı.",
         ),
         (
-            month(out="45000", closed=False),
+            month(out="45000", whole=False),
             Situation.OVERSPENT,
             Mood.CRITICAL,
             "Ekim 2026'da giden para, şimdiden gelen paradan fazla.",
         ),
         (
-            month(out="41000", saving="4500", closed=False),
+            month(out="41000", saving="4500", whole=False),
             Situation.OVERSPENT,
             Mood.CRITICAL,
             "Ekim 2026'da giden para, şimdiden gelen paradan fazla.",
         ),
         (
-            month(out="36000", saving="4500", closed=False),
+            month(out="36000", saving="4500", whole=False),
             Situation.GOOD,
             Mood.GOOD,
             "Ekim 2026'da gelen paranın şimdilik %10'u elde kaldı.",
         ),
         (
-            month(income="0", out="0", closed=False),
+            month(income="0", out="0", whole=False),
             Situation.QUIET,
             Mood.NEUTRAL,
             "Ekim 2026'da şimdilik ne gelir geldi ne harcama yapıldı.",
         ),
     ],
 )
-def test_a_month_still_waiting_for_documents_says_its_verdict_for_now(story, situation, mood, reason):
-    """Its card statements' last days may still add spending: what is left is so far, what went out beyond the money
-    in already did. A month that saved says so too, among the good news."""
+def test_a_month_much_of_which_is_still_to_come_says_its_verdict_for_now(story, situation, mood, reason):
+    """Its card statements' last days will add spending: what is left is so far, what went out beyond the money in
+    already did. A month that saved says so too, among the good news."""
     assert (situation, mood, reason) in said(facts(story=story))
-
-
-def test_a_month_still_open_is_never_the_best_one():
-    assert [s for s, _, _ in said(facts(story=month(best=6, closed=False)))] == [Situation.GOOD]
 
 
 # --- what else stands -------------------------------------------------------------------------------------------------
@@ -348,7 +344,7 @@ months = st.builds(
     saving=money,
     foreign_income=st.booleans(),
     best=st.sampled_from([0, 3, 7]),
-    closed=st.booleans(),
+    whole=st.booleans(),
 )
 every_facts = st.builds(
     Facts,

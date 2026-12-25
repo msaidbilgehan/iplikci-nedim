@@ -13,9 +13,9 @@ The situations are listed most pressing first. The first one's line is the one s
 among that situation's lines; the rest follow in order, for "Başka bir söz", each line once. A month's verdict is the
 Pano's own: the newest ended month whose income is known, closed or still waiting for its documents, what was left of
 its money in once what went out (spending, money sent to people, loan principal) and what was saved are taken off, as
-the month-end page says; "little left" below a tenth of it (web dashboard/Overview). A month still open says "for now"
-("şimdilik"), and only a closed one is compared with the closed months before it. This month against the typical one is
-the dashboard's comparison, with its conditions.
+the month-end page says; "little left" below a tenth of it (web dashboard/Overview). A month much of which is still to
+come says "for now" ("şimdilik"), and only a closed one is compared with the closed months before it. This month against
+the typical one is the dashboard's comparison, with its conditions.
 """
 
 from collections.abc import Iterator
@@ -165,9 +165,9 @@ class MonthFacts:
     saving: Decimal  # what was set aside (month_end.Totals.saving); below zero taken out of the savings
     foreign_income: bool  # income came into a foreign-currency account in it
     best: int  # how many closed months it left the most money of; 0 when it is not the best of BEST_OF or more
-    # Every document of it came and checks out; an open month's figures are the documents' so far: its card statements'
-    # last days may still add spending.
-    closed: bool = True
+    # Its figures read as they stand: every document of it came, or little is still to come (Closing.nearly_complete).
+    # Otherwise they are the documents' so far: its last days may still add much spending.
+    whole: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -226,12 +226,13 @@ def _going_negative(n: Negative) -> tuple[Situation, Mood, str]:
 def _verdict(m: MonthFacts) -> tuple[Situation, Mood, str]:
     """The month's verdict, as the Pano's: more went out than came in, little left, a part of it left, or nothing
     moved. What is left is the month-end page's: the income less the spending, the money sent to people and the loan
-    principal repaid; what was saved is a part of it, money in hand. A month still open says it for now: the documents
-    still to come can only add to what went out, so what went out beyond the money in already did ("şimdiden")."""
+    principal repaid; what was saved is a part of it, money in hand. A month much of which is still to come says it
+    for now: its documents can only add to what went out, so what went out beyond the money in already did
+    ("şimdiden")."""
     at = _in(m.month)
-    now = "" if m.closed else "şimdilik "
+    now = "" if m.whole else "şimdilik "
     if m.left < 0:
-        more = "gelen paradan fazlaydı" if m.closed else "şimdiden gelen paradan fazla"
+        more = "gelen paradan fazlaydı" if m.whole else "şimdiden gelen paradan fazla"
         return Situation.OVERSPENT, Mood.CRITICAL, f"{at} giden para, {more}."
     if m.income == 0:  # nothing went out either, or refunds only
         return Situation.QUIET, Mood.NEUTRAL, f"{at} {now}ne gelir geldi ne harcama yapıldı."
@@ -247,7 +248,7 @@ def _month(m: MonthFacts) -> Iterator[tuple[Situation, Mood, str]]:
     it."""
     at = _in(m.month)
     yield _verdict(m)
-    if m.best and m.closed:
+    if m.best:
         reason = f"{month_name(m.month)}, kapanan son {m.best} ay içinde en çok paranın kaldığı ay oldu."
         yield Situation.BEST_MONTH, Mood.GOOD, reason
     if m.foreign_income:
@@ -321,8 +322,8 @@ def _kept(income: Decimal, month: Closing) -> Decimal:
 
 def _story(a: Analysis, months: list[Closing], today: date) -> MonthFacts | None:
     """The Pano's story month: the newest ended month whose income is known, closed or still open, as the Pano tells
-    it (web dashboard/Overview). A closed one is the best when it left the most money of the closed months; an open one
-    is compared with none, as its last days may still add spending."""
+    it (web dashboard/Overview). A closed one is the best when it left the most money of the closed months; one not
+    closed is compared with none, as its last days may still add spending."""
     known = [(c, c.income) for c in months if c.status is not MonthStatus.RUNNING and c.income is not None]
     if not known:
         return None
@@ -335,7 +336,8 @@ def _story(a: Analysis, months: list[Closing], today: date) -> MonthFacts | None
     best = count if closed and good and count >= BEST_OF and all(left > b for b in before) else 0
     rows = [row for c in exchange.foreign_income(a.dataset, today).currencies for row in c.rows]
     foreign = any(month_of(row.day) == story.month for row in rows)
-    return MonthFacts(story.month, income, story.out, left, story.fees, story.saving, foreign, best, closed)
+    whole = closed or story.nearly_complete
+    return MonthFacts(story.month, income, story.out, left, story.fees, story.saving, foreign, best, whole)
 
 
 def _negative(board: Dashboard, today: date) -> Negative | None:

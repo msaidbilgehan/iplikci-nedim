@@ -232,8 +232,9 @@ eklediğiniz belgeleri okur.
 <details>
 <summary><b>Neden bazı rakamlar "şimdilik" diyor?</b></summary>
 
-Kart ekstresi ay bitince değil, kesim gününde gelir. Bir ayın bütün belgeleri gelene dek rakamları kesinleşmez;
-İplikçi Nedim hangi belgeyi ve ne zaman beklediğini yazar.
+Kart ekstresi ay bitince değil, kesim gününde gelir. Ay yeni bittiyse kart harcamalarının bir bölümü sonraki
+ekstrededir: rakamlar o yüzden "şimdilik"tir. İplikçi Nedim hangi günlerin hangi ekstreyle ekleneceğini yazar; geriye
+az bir şey kalınca ayı bitmiş ay olarak gösterir.
 </details>
 
 <details>

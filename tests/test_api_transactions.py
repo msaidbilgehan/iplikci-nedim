@@ -198,8 +198,9 @@ def test_a_month_of_the_listed_days_that_has_not_closed_says_what_it_waits_for_a
                 "account": {"id": "garanti-1234", "label": october["accounts"][0]["account"]["label"]},
                 "status": "waiting",
                 "days": [{"start": "2026-10-06", "end": "2026-10-31"}],
-                "waiting_for": "6–31 Ekim için 4 Kasım kesimli ekstre",
+                "waiting_for": "6–31 Ekim harcamaları 4 Kasım kesimli ekstreyle eklenecek",
                 "late": False,
+                "to_fetch": False,
             }
         ],
         "closes_by": "2026-11-04",

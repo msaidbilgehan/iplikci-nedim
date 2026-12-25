@@ -49,6 +49,7 @@ __all__ = [
     "Alert",
     "AlertKind",
     "AlertLevel",
+    "Awaited",
     "Closing",
     "Dashboard",
     "DataFreshness",
@@ -146,6 +147,15 @@ class OpenAlerts:
 
 
 @dataclass(frozen=True, slots=True)
+class Awaited:
+    """An account some of whose days in a month are still to come (month_end.AccountClose)."""
+
+    account: str
+    what: str  # what is still to come: "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek"
+    to_fetch: bool  # its document is there and nothing brings it by itself: the user downloads it
+
+
+@dataclass(frozen=True, slots=True)
 class Closing:
     """A month's closing (F11)."""
 
@@ -158,7 +168,7 @@ class Closing:
     income_note: str  # where the income comes from, or why it may be short (MonthEnd.income_note)
     provisional: int  # rows only receipts and notices show
     unmatched: int  # receipt and notice rows the statements do not show
-    waiting: list[tuple[str, str]]  # (account, what closes its month) of the accounts that hold the month open
+    waiting: list[Awaited]  # the accounts that hold the month open
     link: Link
     fees: Decimal = ZERO  # interest and fees, part of expense
     # What was set aside (month_end.Totals.saving): BES, investments, currency, gold, deposits; below zero what was
@@ -167,6 +177,8 @@ class Closing:
     people: Decimal = ZERO  # what was sent to people
     debt: Decimal = ZERO  # the loan principal repaid
     closes_by: date | None = None  # the cut of the last card statement the month waits for (MonthEnd.closes_by)
+    # It ended and little of it is still to come: shown as the finished month it is (MonthEnd.nearly_complete).
+    nearly_complete: bool = False
     saving_parts: list[SavingShown] = field(default_factory=list[SavingShown])  # the largest first
 
     @property
@@ -434,11 +446,11 @@ def alerts(ws: Workspace, a: Analysis, today: date, listed: list[Todo], at: date
 
 # --- the closing and the documents' freshness ------------------------------------------------------------------------
 
-# What holds an ended month open, as the closing card says it after the months' names.
+# What an ended month still lacks, as the closing card says it after the months' names.
 _OPEN = (
     (MonthStatus.MISSING, "belge eksik"),
     (MonthStatus.CHECK, "kontrol gerekiyor"),
-    (MonthStatus.WAITING, "ekstre bekleniyor"),
+    (MonthStatus.WAITING, "son günlerin hareketleri sonraki belgelerle eklenecek"),
 )
 
 
@@ -474,13 +486,14 @@ def closing(a: Analysis, today: date) -> LastMonths:
                 income_note=me.income_note,
                 provisional=len(me.provisional),
                 unmatched=len(me.unmatched),
-                waiting=[(ac.account.id, ac.waiting_for) for ac in me.open],
+                waiting=[Awaited(ac.account.id, ac.waiting_for, ac.to_fetch) for ac in me.open],
                 link=Link(Screen.MONTH, me.month),
                 fees=me.totals.fees,
                 saving=me.totals.saving,
                 people=me.totals.people,
                 debt=me.totals.debt,
                 closes_by=me.closes_by,
+                nearly_complete=me.nearly_complete,
                 saving_parts=transactions.saving_shown(me.month, me.totals.saving_parts),
             )
         )

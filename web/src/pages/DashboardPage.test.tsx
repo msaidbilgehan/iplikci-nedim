@@ -221,7 +221,9 @@ describe("DashboardPage", () => {
     const july = within(within(closing).getByRole("table")).getByText("Temmuz 2026").closest("tr")!;
     expect(within(july).getByText("Belge eksik")).toBeInTheDocument();
     expect(within(july).getByText("−9.039,99 TL")).toBeInTheDocument();
-    expect(within(july).getByText("Örnek Vadesiz TL: 1–4 Temmuz hesap dökümü eksik")).toBeInTheDocument();
+    expect(
+      within(july).getByText("Kapanması için eksik belge var: Örnek Vadesiz TL (1–4 Temmuz hesap dökümü eksik)."),
+    ).toBeInTheDocument();
     expect(within(july).getByText(/^gelir eksik olabilir: Örnek Vadesiz TL dökümü/)).toBeInTheDocument();
     const october = within(within(closing).getByRole("table")).getByText("Ekim 2026").closest("tr")!;
     expect(within(october).queryByText("hesap dökümlerindeki gelen para")).not.toBeInTheDocument(); // closed

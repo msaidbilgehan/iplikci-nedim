@@ -402,8 +402,9 @@ class Awaited:
     account: str
     status: MonthStatus  # waiting, missing or check
     days: list[tuple[date, date]]  # the filtered days it leaves open; none for a check, which is the month's
-    what: str  # what closes them, in a few Turkish words: "19–31 Ekim ekstresi, kesim ~18.11"
+    what: str  # in a few Turkish words: "19–31 Ekim harcamaları 18 Kasım kesimli ekstreyle eklenecek"
     late: bool  # the statement's cut passed days ago and it did not come
+    to_fetch: bool  # its document is there and nothing brings it by itself: the user downloads it
 
 
 @dataclass(frozen=True, slots=True)
@@ -432,7 +433,7 @@ def open_months(a: Analysis, f: Filter, today: date) -> list[OpenMonth]:
             found.append(OpenMonth(me.month, me.status, [], None))
             continue
         held = [
-            Awaited(ac.account.id, ac.status, days, ac.waiting_for, ac.late)
+            Awaited(ac.account.id, ac.status, days, ac.waiting_for, ac.late, ac.to_fetch)
             for ac in me.open
             if not f.accounts or ac.account.id in f.accounts
             if (days := [(max(lo, start), min(hi, end)) for lo, hi in ac.open if lo <= end and hi >= start])

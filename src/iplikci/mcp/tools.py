@@ -832,6 +832,7 @@ def _month_end(s: Session, args: Args) -> Json:
                     "month": me.month,
                     "status": me.status,
                     "statusLabel": me.label,
+                    "nearlyComplete": me.nearly_complete,
                     "closing": me.summary,
                     "totals": _totals(me.totals),
                     "provisional": len(me.provisional),
@@ -839,8 +840,8 @@ def _month_end(s: Session, args: Args) -> Json:
                 }
                 for me in closing.months(a, date.today())
             ],
-            "note": "status: closed (bütün belgeler geldi ve tutarlı), waiting, missing, check, running (bu ay). "
-            "Ayrıntı için month ile çağırın.",
+            "note": "status: closed (bütün belgeler geldi ve tutarlı), waiting (ay bitti; closing son günlerinin hangi "
+            "belgeyle ekleneceğini söyler), missing, check, running (bu ay). Ayrıntı için month ile çağırın.",
         }
     me = closing.month(a, args["month"], date.today())  # an older month than those with a page is built on request
     ds = a.dataset
@@ -848,6 +849,7 @@ def _month_end(s: Session, args: Args) -> Json:
         "month": me.month,
         "status": me.status,
         "statusLabel": me.label,
+        "nearlyComplete": me.nearly_complete,
         "closing": me.summary,
         "totals": _totals(me.totals),
         "incomeNote": me.income_note,
@@ -860,7 +862,7 @@ def _month_end(s: Session, args: Args) -> Json:
                 "statusLabel": month_end.ACCOUNT_STATUS[ac.status],
                 "coveredDays": ac.covered,
                 "neededDays": ac.needed,
-                "note": ac.note,
+                "note": ac.said,
                 "monthEndBalance": ac.balance,
                 "currency": ac.account.currency,
                 "nextCut": ac.next_cut.day if ac.next_cut else None,
@@ -2557,11 +2559,15 @@ TOOLS = (
         "month_end",
         "Ay sonu ve kapanış",
         "Ay sonu raporu ve ekstre ile kapanış. month verilmezse son aylar: her ayın durumu (closed: bütün "
-        "hesapların ekstresi/dökümü ayın tamamını kapsıyor, tutarlı ve dekontlar eşleşti; waiting: ekstre "
-        "bekleniyor; missing: belge eksik; check: kontrol gerekli; running: ay sürüyor), gider, gelir, birikim "
+        "hesapların ekstresi/dökümü ayın tamamını kapsıyor, tutarlı ve dekontlar eşleşti; waiting: ay bitti, bir ya "
+        "da birkaç hesabın son günleri sonraki belgesiyle eklenecek; missing: belge eksik; check: kontrol gerekli; "
+        "running: ay sürüyor), gider, gelir, birikim "
         "(saving: BES ve yatırımlara, döviz ve altına, vadeli ve yatırım hesaplarına net giden para; eksiyse "
         "birikimden kullanılan; savingParts parçaları), kalan (left: gelirden gider, kişilere giden ve kredi "
         "anaparası düşülünce; birikime ayrılan da içindedir, eldeki paradır). "
+        "Biten bir aya açık ya da kapanmamış demeyin: bitti deyin ve ne ekleneceğini söyleyin (closing). "
+        "nearlyComplete true ise eklenecek kısım küçüktür, rakamlar oldukları gibi okunur; false ise belirgin "
+        "değişecektir, bunu söyleyin. "
         "month ile o ayın ayrıntısı: hesap hesap hangi ekstre ya da döküm bekleniyor (sonraki kesim tarihi: "
         "nextCutPrinted true ise bir önceki ekstrenin yazdığı gün, değilse bir ay sonrasına göre tahmin), ay "
         "sonu bakiyeleri, gider dağılımı, düzenli ödemeler, ekstresi gelmeden dekontlardan işlenen geçici kayıtlar "

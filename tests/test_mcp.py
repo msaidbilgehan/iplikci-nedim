@@ -138,7 +138,8 @@ def test_an_imported_card_statement_that_is_there_already_says_which_one_the_car
     assert known["changes"] == 0
     [told] = known["awaited"]
     assert told.startswith(
-        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim için 4 Kasım kesimli ekstre bekleniyor"
+        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim harcamaları 4 Kasım kesimli "
+        "ekstreyle eklenecek"
     )
 
 

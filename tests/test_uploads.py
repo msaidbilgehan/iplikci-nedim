@@ -81,11 +81,11 @@ def test_a_card_statement_that_is_there_already_says_which_one_the_card_waits_fo
     ]
     [told] = copy["awaited"]
     assert told.startswith(
-        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim için 4 Kasım kesimli ekstre "
-        "bekleniyor; ekstre kesimin ertesi günü çıkar (05.11.2026), o güne kadar yapacak bir şey yok"
+        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim harcamaları 4 Kasım kesimli "
+        "ekstreyle eklenecek; yeni ekstre kesimin ertesi günü çıkar (05.11.2026), o güne kadar yapacak bir şey yok"
     )
     same = plan(garanti.bonus_statement(), date(2026, 11, 5))
-    assert "bekleniyor; ekstre çıktı; banka bu kartın" in same["awaited"][0]
+    assert "eklenecek; yeni ekstre çıktı; banka bu kartın" in same["awaited"][0]
     # A new statement, or an account's list, needs no such word.
     assert plan(garanti.bonus_statement(cut=date(2026, 9, 5)), date(2026, 11, 4))["awaited"] == []
     assert plan(FEBRUARY, date(2026, 11, 4))["awaited"] == []

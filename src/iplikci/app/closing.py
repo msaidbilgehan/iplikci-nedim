@@ -99,7 +99,7 @@ def awaited(a: Analysis, cards: Iterable[str], today: date) -> list[str]:
         me = month(a, month_of(max(cuts)), today)
         ac = next((x for x in me.accounts if x.account.id == card), None)
         if ac is not None and (ac.status is MonthStatus.WAITING or ac.quiet_days is not None):
-            found.append(f"{names[card]}: {ac.note}.")
+            found.append(f"{names[card]}: {ac.said}.")
     return found
 
 

@@ -1,8 +1,9 @@
-// What a chart says over a month that has not closed, as the month-end closing tells it (F11): a month waiting for
-// its statements is not missing anything and says the day it should close ("bekliyor", "~24.11"), the month that runs
-// runs on, one missing a document or wanting a check says so. The Pano's months mark their months by the dashboard's
-// closing, Değerlendirme's charts their partial months by the month-end list; a partial month the closing has closed
-// (a period cuts it) keeps the chart's own "eksik".
+// What a chart says over a month whose figures are not all in, as the month-end closing tells it (F11): one that ended
+// but much of which its next documents add says so and by when ("artacak", "~24.11"), the month that runs runs on, one
+// missing a document or wanting a check says so. One little of which is still to come (nearly complete) is drawn as the
+// finished month it is, without a mark; a table whose averages leave it out says its last days are still to be added.
+// The Pano's months mark their months by the dashboard's closing, Değerlendirme's charts their partial months by the
+// month-end list; a partial month the closing has closed (a period cuts it) keeps the chart's own "eksik".
 
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -11,7 +12,7 @@ import { useMonthEnds } from "../../api/queries";
 import type { MonthStatus } from "../../api/types";
 import { formatDayMonth } from "../../lib/format";
 
-/** Why a partial month is not whole, in the caller's words: "bekliyor" and "~24.11", the day it should close. */
+/** Why a partial month is not whole, in the caller's words: "artacak" and "~24.11", the day it should close. */
 export interface MonthMark {
   word: string; // over its column, short enough for a narrow one
   day?: string;
@@ -50,7 +51,12 @@ export function useClosingMarks(): Readonly<Record<string, MonthMark>> {
   return marks;
 }
 
-/** A partial month's name as a chart's tip and table write it: "Ekim 2026 (bekliyor, ~24.11)", or "(eksik ay)". */
+/** A nearly complete month's name in a table whose averages leave it out: "Ekim 2026 (son günleri eklenecek)". */
+export function nearlyName(name: string, t: TFunction<"charts">): string {
+  return t("markedMonth", { month: name, mark: t("markNames.nearly") });
+}
+
+/** A partial month's name as a chart's tip and table write it: "Ekim 2026 (artacak, ~24.11)", or "(eksik ay)". */
 export function partialName(name: string, mark: MonthMark | undefined, t: TFunction<"charts">): string {
   if (!mark) {
     return t("partialMonth", { month: name });

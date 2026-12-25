@@ -31,23 +31,43 @@ describe("MonthEndPage", () => {
     expect(within(items[0]!).getByText("Gider 840,50 TL · Gelir bilinmiyor · Kalan bilinmiyor")).toBeInTheDocument();
   });
 
-  it("says a past month not closed is reckoned from the documents it has, and may change", async () => {
+  it("says a month missing a document is reckoned from the ones it has, and may change", async () => {
     open();
     const items = within(within(await card("Aylar")).getByRole("list")).getAllByRole("listitem");
-    const partial = /^Ay kapanmadı: rakamlar eksik ya da kontrol bekleyen belgelerle hesaplandı/;
+    const partial = /^Rakamlar eksik ya da kontrol bekleyen belgelerle hesaplandı/;
     expect(within(items[4]!).getByText(partial)).toBeInTheDocument(); // July misses a list's first days
+    expect(within(items[1]!).getByText("Bitti")).toBeInTheDocument(); // October is over: its sentence says what is added
+    expect(within(items[1]!).getByText(/18 Kasım kesimli ekstreyle eklenecek/)).toBeInTheDocument();
+    expect(within(items[1]!).queryByText(partial)).not.toBeInTheDocument();
     expect(within(items[2]!).queryByText(partial)).not.toBeInTheDocument(); // September closed
     expect(within(items[0]!).queryByText(partial)).not.toBeInTheDocument(); // November runs: its own words say so
   });
 
-  it("says how many months are closed and leads to the newest one that is not", async () => {
+  it("leads first to the newest month missing a document or wanting a check, never past it to one that is over", async () => {
     open();
     const months = await card("Aylar");
-    expect(within(months).getByText("2 ay kapandı; 3 ay belge ya da kontrol bekliyor.")).toBeInTheDocument();
-    expect(within(months).getByRole("link", { name: "Ekim 2026 sayfasını aç" })).toHaveAttribute(
+    expect(
+      within(months).getByText("2 ayın belgesi eksik ya da kontrol istiyor; 2 ay kapandı."),
+    ).toBeInTheDocument();
+    expect(within(months).getByRole("link", { name: "Temmuz 2026 sayfasını aç" })).toHaveAttribute(
       "href",
-      "/ay-sonu/2026-10",
+      "/ay-sonu/2026-07",
     );
+  });
+
+  it("says a month is over whose last days its next documents add, when nothing is wrong", async () => {
+    const fine = MONTH_ENDS.months.map((m) =>
+      m.status === "missing" || m.status === "check" ? { ...m, status: "closed" as const } : m,
+    );
+    serve({ ...MONTH_ENDS, months: fine });
+    open();
+    const months = await card("Aylar");
+    expect(
+      within(months).getByText(
+        "Ekim 2026 bitti, son günlerin hareketleri sonraki belgelerle eklenecek; 4 ay kapandı.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(months).getByRole("link", { name: "Ekim 2026 sayfasını aç" })).toBeInTheDocument();
   });
 
   it("leads to the running month once every month before it is closed", async () => {
@@ -66,7 +86,7 @@ describe("MonthEndPage", () => {
     open();
     const statuses = await card("Durumlar");
     const names = within(statuses).getAllByRole("term").map((term) => term.textContent);
-    expect(names).toEqual(["Ay sürüyor", "Ekstre bekleniyor", "Belge eksik", "Kontrol gerekli", "Kapandı"]);
+    expect(names).toEqual(["Ay sürüyor", "Bitti", "Belge eksik", "Kontrol gerekli", "Kapandı"]);
     expect(within(statuses).getByText("Ayın bazı günlerini kapsayan belge yok.")).toBeInTheDocument();
   });
 

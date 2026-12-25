@@ -23,10 +23,10 @@ oradadır, bu belge onun Türkçe karşılığıdır.
   kişi ya da işyeri adı taşımaz. Eklenti de aynı cümleyi gösterir.
 - Yüz durumun rengini alır: iyi giderken logonun kendisi (yeşil), dikkat isteyen durumda turuncu, kritik durumda
   kırmızı, veri yokken ve sessiz ayda gri. Renk tek başına bir şey söylemez; söz ve cümlesi aynı şeyi söyler.
-- Ayın hükmü Pano'nunkiyle aynıdır: gelirin bilindiği, biten en yeni ay. Ay belgelerini hâlâ bekliyorsa (kartın ayın
-  son günlerini kapsayan ekstresi gelmediyse) cümle "şimdilik" der; gelecek belgeler gideni ancak artırabileceği için
-  gelenden fazla çıkan para "şimdiden" fazladır. Kalan, gelenin %10'undan azsa "az kaldı" sayılır. "Kapanan son N ay"
-  Pano'nun son yedi ayı içindeki kapanmış aylardır; en iyi ay en az üç kapanmış ay arasından, yalnızca kapanmış bir
+- Ayın hükmü Pano'nunkiyle aynıdır: gelirin bilindiği, biten en yeni ay. Ayın önemli bir kısmı daha eklenecekse (kart
+  harcamalarının bir bölümü sonraki ekstredeyse) cümle "şimdilik" der; gelecek belgeler gideni ancak artırabileceği
+  için gelenden fazla çıkan para "şimdiden" fazladır. Kalan, gelenin %10'undan azsa "az kaldı" sayılır. "Kapanan son N
+  ay" Pano'nun son yedi ayı içindeki kapanmış aylardır; en iyi ay en az üç kapanmış ay arasından, yalnızca kapanmış bir
   ay için seçilir.
 - Bu ayın tipik ayla karşılaştırması Pano'nun koşullarıyla yapılır: en az üç tam ay ve bugüne kadarki günlerin yarısını
   kapsayan belgeler. Fark %10'dan azsa söylenmez.

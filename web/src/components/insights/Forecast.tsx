@@ -140,6 +140,8 @@ function ForecastChart({ found, labels, params }: ForecastPartProps & { params: 
       series={series}
       months={[...actual.months, ...ahead.months]}
       partial={actual.partial}
+      nearly={actual.nearly}
+      averaged
       marks={marks}
       {...(found.months[0] ? { forecastFrom: found.months[0] } : {})}
       currency={found.totals[0]?.currency ?? "TRY"}

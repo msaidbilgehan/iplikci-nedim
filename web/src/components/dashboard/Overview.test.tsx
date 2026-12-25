@@ -199,10 +199,10 @@ describe("Overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("tells the newest ended month before it closes, for now, with what it waits for and by when", async () => {
-    // On 11 November October still waits for the card statements that cover its last days: it is told at once, not
-    // September for weeks more.
-    const card = (label: string, waiting_for: string) => ({ account: { id: label, label }, waiting_for });
+  it("tells the newest ended month as over at once, for now while much of it is still to come", async () => {
+    // On 11 November two cards' next statements still add October's last days: it is told at once, not September for
+    // weeks more, and as over; half of its spending is on those days, so its figures are said for now.
+    const card = (label: string, waiting_for: string) => ({ account: { id: label, label }, waiting_for, to_fetch: false });
     const months = DASHBOARD.closing.months.map(
       (month): MonthClosing =>
         month.month === "2026-10"
@@ -211,8 +211,8 @@ describe("Overview", () => {
               status: "waiting",
               closes_by: "2026-11-24",
               waiting: [
-                card("Örnek Kart •1234", "14–31 Ekim için 12 Kasım kesimli ekstre"),
-                card("Örnek Kart •5678", "25–31 Ekim için ~24 Kasım kesimli ekstre"),
+                card("Örnek Kart •1234", "14–31 Ekim harcamaları 12 Kasım kesimli ekstreyle eklenecek"),
+                card("Örnek Kart •5678", "25–31 Ekim harcamaları ~24 Kasım kesimli ekstreyle eklenecek"),
               ],
             }
           : month,
@@ -221,16 +221,11 @@ describe("Overview", () => {
     const story = await region("Ekim 2026: paranız ne durumda?");
     expect(within(story).getByText("Şimdilik kalan")).toBeInTheDocument();
     expect(within(story).getByText("Gelen paranın şimdilik %50'si elinizde kaldı. İyi gidiyor.")).toBeInTheDocument();
-    expect(
-      within(story).getByText(
-        "Ekim 2026 henüz kapanmadı: ayın son günlerini kapsayan 2 belge bekleniyor, sonuncusu 24.11.2026 civarında " +
-          "gelir. Rakamlar şimdiye kadar gelen belgelere göre; belgeler gelince giden artabilir, kalan azalabilir.",
-      ),
-    ).toBeInTheDocument();
-    expect(within(story).getByRole("link", { name: "Ekim 2026 için ne bekleniyor?" })).toHaveAttribute(
-      "href",
-      "/ay-sonu/2026-10",
+    expect(within(story).getByText(/bitti\./)).toHaveTextContent(
+      "Ekim 2026 bitti. 2 hesabın kalan günleri sonraki belgeleriyle eklenecek. Rakamlar bu belgelerle daha artacak.",
     );
+    expect(within(story).getByText(/14–31 Ekim harcamaları 12 Kasım kesimli ekstreyle eklenecek/)).toBeInTheDocument();
+    expect(within(story).getByRole("link", { name: "Ekim 2026" })).toHaveAttribute("href", "/ay-sonu/2026-10");
     // The month that runs is told after it, as before.
     expect(within(story).getByText("Kasım 2026 sürüyor: şimdiye kadar 4.200,00 TL harcandı.")).toBeInTheDocument();
     const where = await region("Paranız nereye gitti?");
@@ -239,7 +234,57 @@ describe("Overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what went out beyond the money in already, while the month waits for its documents", async () => {
+  it("tells a month that ended with little still to come as it stands, with that little in a line", async () => {
+    const months = DASHBOARD.closing.months.map(
+      (month): MonthClosing =>
+        month.month === "2026-10"
+          ? {
+              ...month,
+              status: "waiting",
+              nearly_complete: true,
+              closes_by: "2026-11-24",
+              waiting: [
+                {
+                  account: { id: "garanti-2222", label: "Garanti Bonus •2222" },
+                  waiting_for: "25–31 Ekim harcamaları 24 Kasım kesimli ekstreyle eklenecek",
+                  to_fetch: false,
+                },
+              ],
+            }
+          : month,
+    );
+    renderScreen(<Overview found={{ ...DASHBOARD, closing: { ...DASHBOARD.closing, months } }} />);
+    const story = await region("Ekim 2026: paranız ne durumda?");
+    expect(within(story).getByText("Kalan")).toBeInTheDocument();
+    expect(within(story).getByText("Gelen paranın %50'si elinizde kaldı. İyi gidiyor.")).toBeInTheDocument();
+    expect(within(story).getByText(/bitti\./)).toHaveTextContent(
+      /^Ekim 2026 bitti\. Garanti Bonus •2222: 25–31 Ekim harcamaları 24 Kasım kesimli ekstreyle eklenecek\.$/,
+    );
+    const where = await region("Paranız nereye gitti?");
+    expect(
+      await within(where).findByText("Ekim 2026'da 110.700,00 TL harcandı; en çok Kira: 75.000,00 TL."),
+    ).toBeInTheDocument();
+    // In the chart it is drawn as the closed months are and counted with them; the story above says what is added.
+    const chart = await region("Aylara göre gelen ve giden");
+    expect(within(chart).getByText("Rakamları belli 5 ayın hepsinde gelen para gideni geçti.")).toBeInTheDocument();
+    expect(within(chart).queryByText("artacak")).not.toBeInTheDocument();
+    expect(within(chart).queryByText(/^Ekim 2026 bitti/)).not.toBeInTheDocument();
+  });
+
+  it("says under the chart what is added to an ended month the story does not tell", async () => {
+    const months = DASHBOARD.closing.months.map(
+      (month): MonthClosing =>
+        month.month === "2026-10" ? { ...month, status: "waiting", nearly_complete: true } : month,
+    );
+    const found = { ...DASHBOARD, closing: { ...DASHBOARD.closing, months } };
+    renderScreen(<Overview found={found} />, { path: "/?ay=2026-09" });
+    const chart = await region("Aylara göre gelen ve giden");
+    expect(
+      within(chart).getByText("Ekim 2026 bitti; son günlerin hareketleri sonraki belgelerle eklenecek."),
+    ).toBeInTheDocument();
+  });
+
+  it("says what went out beyond the money in already, while much of the month is still to come", async () => {
     const months = DASHBOARD.closing.months.map(
       (month): MonthClosing =>
         month.month === "2026-10"
@@ -256,23 +301,36 @@ describe("Overview", () => {
     ).toBeInTheDocument();
   });
 
-  it("says a month held open without a day to promise, or by a missing document, in its own words", async () => {
+  it("asks for an account list only the user can bring, and says a month missing a document in its own words", async () => {
     const months = DASHBOARD.closing.months.map(
       (month): MonthClosing =>
         month.month === "2026-09"
-          ? { ...month, status: "missing", waiting: [{ account: CASH_REF, waiting_for: "1–9 Eylül hesap dökümü eksik" }] }
+          ? {
+              ...month,
+              status: "missing",
+              waiting: [{ account: CASH_REF, waiting_for: "1–9 Eylül için hesap dökümü eksik", to_fetch: true }],
+            }
           : month.month === "2026-10"
-            ? { ...month, status: "waiting", waiting: [{ account: CASH_REF, waiting_for: "25–31 Ekim hesap dökümü" }] }
+            ? {
+                ...month,
+                status: "waiting",
+                waiting: [
+                  {
+                    account: CASH_REF,
+                    waiting_for: "25–31 Ekim hareketleri hesap dökümüyle eklenecek",
+                    to_fetch: true,
+                  },
+                ],
+              }
             : month,
     );
     const { location } = renderScreen(<Overview found={{ ...DASHBOARD, closing: { ...DASHBOARD.closing, months } }} />);
     const story = await region("Ekim 2026: paranız ne durumda?");
-    expect(
-      within(story).getByText(
-        "Ekim 2026 henüz kapanmadı: ayın son günlerini kapsayan bir belge bekleniyor. Rakamlar şimdiye kadar gelen " +
-          "belgelere göre; belge gelince giden artabilir, kalan azalabilir.",
-      ),
-    ).toBeInTheDocument();
+    expect(within(story).getByText(/bitti\./)).toHaveTextContent(
+      /^Ekim 2026 bitti\. .*: 25–31 Ekim hareketleri hesap dökümüyle eklenecek\. Rakamlar bu belgelerle daha artacak\.$/,
+    );
+    expect(within(story).getByText("Belgesini bankadan indirip gönderin.")).toBeInTheDocument();
+    expect(within(story).getByRole("link", { name: "Belge ekle" })).toHaveAttribute("href", "/belge-ekle");
     await userEvent.click(within(story).getByRole("link", { name: "Önceki ay: Eylül 2026" }));
     expect(location()).toBe("/?ay=2026-09");
     const september = await region("Eylül 2026: paranız ne durumda?");
@@ -282,6 +340,7 @@ describe("Overview", () => {
           "eksik belgeler eklenince değişebilir.",
       ),
     ).toBeInTheDocument();
+    expect(within(september).getByText(/1–9 Eylül için hesap dökümü eksik/)).toBeInTheDocument();
   });
 
   it("goes to the months before and back to the newest, keeping the month in the address", async () => {
@@ -328,7 +387,7 @@ describe("Overview", () => {
           "özet o ayı gösterir. Şimdiye kadar gelen belgelere göre Ekim 2026'da 19.977,99 TL harcandı.",
       ),
     ).toBeInTheDocument();
-    expect(within(story).getByRole("link", { name: "Ekim 2026 için ne bekleniyor?" })).toHaveAttribute(
+    expect(within(story).getByRole("link", { name: "Ekim 2026 sayfasını aç" })).toHaveAttribute(
       "href",
       "/ay-sonu/2026-10",
     );
@@ -355,10 +414,10 @@ describe("Overview", () => {
     expect(screen.queryByRole("region", { name: "Aylara göre gelen ve giden" })).not.toBeInTheDocument();
   });
 
-  it("sums up the months' bars in words: how many closed months brought in more than went out", async () => {
+  it("sums up the months' bars in words: how many months whose figures are in brought in more than went out", async () => {
     renderScreen(<Overview found={DASHBOARD} />);
     const months = await region("Aylara göre gelen ve giden");
-    expect(within(months).getByText("Kapanan 5 ayın hepsinde gelen para gideni geçti.")).toBeInTheDocument();
+    expect(within(months).getByText("Rakamları belli 5 ayın hepsinde gelen para gideni geçti.")).toBeInTheDocument();
   });
 
   it("counts the closed months that brought in more, when one did not", async () => {
@@ -370,7 +429,7 @@ describe("Overview", () => {
     );
     renderScreen(<Overview found={{ ...DASHBOARD, closing: { ...DASHBOARD.closing, months } }} />);
     const chart = await region("Aylara göre gelen ve giden");
-    expect(within(chart).getByText("Kapanan 5 ayın 4'ünde gelen para gideni geçti.")).toBeInTheDocument();
+    expect(within(chart).getByText("Rakamları belli 5 ayın 4'ünde gelen para gideni geçti.")).toBeInTheDocument();
   });
 
   it("leads from a month's money in to its income, from its money out to its spending and from it to its rows", async () => {
@@ -396,7 +455,7 @@ describe("Overview", () => {
     expect(within(october).getByRole("link", { name: "Ekim 2026" })).toHaveAttribute("href", `/islemler?${days}`);
   });
 
-  it("marks a month that waits for its statements by the day it should close, not as missing anything", async () => {
+  it("marks a month much of which is still to come by the day the last of it comes, not as missing anything", async () => {
     const waiting = {
       ...DASHBOARD,
       closing: {
@@ -408,8 +467,16 @@ describe("Overview", () => {
                 status: "waiting" as const,
                 closes_by: "2026-11-24",
                 waiting: [
-                  { account: { id: "teb-1111", label: "TEB Bonus •1111" }, waiting_for: "14–31 Ekim için 12 Kasım kesimli ekstre" },
-                  { account: { id: "garanti-2222", label: "Garanti Bonus •2222" }, waiting_for: "25–31 Ekim için ~24 Kasım kesimli ekstre" },
+                  {
+                    account: { id: "teb-1111", label: "TEB Bonus •1111" },
+                    waiting_for: "14–31 Ekim harcamaları 12 Kasım kesimli ekstreyle eklenecek",
+                    to_fetch: false,
+                  },
+                  {
+                    account: { id: "garanti-2222", label: "Garanti Bonus •2222" },
+                    waiting_for: "25–31 Ekim harcamaları ~24 Kasım kesimli ekstreyle eklenecek",
+                    to_fetch: false,
+                  },
                 ],
               }
             : m.month === "2026-11"
@@ -420,11 +487,12 @@ describe("Overview", () => {
     };
     renderScreen(<Overview found={waiting} />);
     const months = await region("Aylara göre gelen ve giden");
-    expect(within(months).getByText("Soluk sütunlar: henüz kapanmamış aylar, ortalamaya girmez")).toBeInTheDocument();
-    const said = within(months).getByText(/^Ekim 2026 eksik değil/);
-    expect(said).toHaveTextContent(
-      "Ekim 2026 eksik değil: ayın son günlerini kapsayan 2 belge bekleniyor, sonuncusu 24.11.2026 civarında gelir.",
-    );
+    expect(within(months).getByText("Soluk sütunlar: rakamı daha değişecek aylar")).toBeInTheDocument();
+    expect(
+      within(months).getByText(
+        "Ekim 2026 bitti; son günlerin hareketleri sonraki belgelerle eklenecek, sütunu daha uzayacak.",
+      ),
+    ).toBeInTheDocument();
     expect(within(months).getByRole("link", { name: "Ekim 2026 işlemleri" })).toHaveAttribute(
       "href",
       "/islemler?from=2026-10-01&to=2026-10-31",
@@ -433,33 +501,8 @@ describe("Overview", () => {
     expect(within(months).getByText(/^Temmuz 2026: bazı günlerin belgesi eksik/)).toBeInTheDocument();
     await userEvent.click(within(months).getByRole("tab", { name: "Tablo" }));
     const table = within(within(months).getByRole("table"));
-    expect(table.getByRole("link", { name: "Ekim 2026 (bekliyor, ~24.11)" })).toBeInTheDocument();
+    expect(table.getByRole("link", { name: "Ekim 2026 (artacak, ~24.11)" })).toBeInTheDocument();
     expect(table.getByRole("link", { name: "Temmuz 2026 (belge eksik)" })).toBeInTheDocument();
-  });
-
-  it("names the documents the story's month waits for, each with its days and its cut", async () => {
-    const story = {
-      ...DASHBOARD,
-      closing: {
-        ...DASHBOARD.closing,
-        months: DASHBOARD.closing.months.map((m) =>
-          m.month === "2026-10"
-            ? {
-                ...m,
-                status: "waiting" as const,
-                closes_by: "2026-11-13",
-                waiting: [
-                  { account: { id: "teb-1111", label: "TEB Bonus •1111" }, waiting_for: "14–31 Ekim için 12 Kasım kesimli ekstre" },
-                ],
-              }
-            : m,
-        ),
-      },
-    };
-    renderScreen(<Overview found={story} />);
-    const card = await region("Ekim 2026: paranız ne durumda?");
-    const list = within(card).getByText("Beklenen belgeler:").nextElementSibling;
-    expect(list).toHaveTextContent("TEB Bonus •1111: 14–31 Ekim için 12 Kasım kesimli ekstre");
   });
 
   it("draws a month's saving beside its column, above the line, a part of what was left", async () => {
