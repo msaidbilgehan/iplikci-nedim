@@ -145,17 +145,27 @@ def test_a_card_waiting_for_its_statement_says_its_cut(garanti_ws):
     found = get(client_for(garanti_ws), "/api/month-end/2026-10")
     assert found["month"]["status"] == "waiting"
     card = next(a for a in found["accounts"] if a["account"]["id"] == CARD)
-    # The statement names its successor's cut: the one that holds October's last days, named by its own.
+    # The statement names its successor's cut: the one that holds October's last days, named by it.
     assert (card["status"], card["next_cut"], card["next_cut_printed"], card["late"]) == (
         "waiting",
         "2026-11-04",
         True,
         False,
     )
-    assert card["waiting_for"] == "6–31 Ekim, 6 Ekim–4 Kasım ekstresinde"
-    late = get(client_for(garanti_ws, date(2026, 11, 12)), "/api/month-end/2026-10")
-    card = next(a for a in late["accounts"] if a["account"]["id"] == CARD)
-    assert card["late"] and card["waiting_for"] == "6–31 Ekim, 6 Ekim–4 Kasım ekstresinde (gecikti)"
+    assert card["waiting_for"] == "6–31 Ekim için 4 Kasım kesimli ekstre"
+
+    def on(day: date) -> dict:
+        accounts = get(client_for(garanti_ws, day), "/api/month-end/2026-10")["accounts"]
+        return next(a for a in accounts if a["account"]["id"] == CARD)
+
+    # The bank makes it in the night after its cut: on the cut day there is nothing to download yet.
+    assert [(on(date(2026, 11, d))["to_come"], on(date(2026, 11, d))["to_fetch"]) for d in (3, 4, 5)] == [
+        (True, False),
+        (True, False),
+        (False, True),
+    ]
+    card = on(date(2026, 11, 12))
+    assert card["late"] and card["waiting_for"] == "6–31 Ekim için 4 Kasım kesimli ekstre (gecikti)"
 
 
 def test_provisional_rows_and_receipts_no_statement_shows_are_listed_with_their_certainty(garanti_ws):

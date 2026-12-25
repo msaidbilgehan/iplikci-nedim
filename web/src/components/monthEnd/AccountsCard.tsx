@@ -1,12 +1,13 @@
 // Each account's closing in one month (F11): its status as the account's closing reads it, what it waits for ("TEB
-// Bonus •4321: 19–31 Ekim, 19 Ekim–18 Kasım ekstresinde": a card statement runs from one cut to the next), and the
+// Bonus •4321: 19–31 Ekim için 18 Kasım kesimli ekstre": a card statement runs from one cut to the next), and the
 // service's note on it. The detailed view adds the days its documents cover, the next cut (the day the statement
 // before prints, or "~" a month on when it prints none), the documents themselves with their checks, the receipts and
 // the balance a list prints.
 //
-// A card whose awaited statement is not cut yet (to_come) reads "Henüz kesilmedi", never "Bekleniyor": the bank has not
-// printed it, so there is nothing to download. The card's sentence tells those apart from the lists the user fetches
-// and gives the last of those cuts, the earliest day the month can close.
+// A card whose awaited statement its bank has yet to make (to_come: up to its cut day, that day included) reads "Henüz
+// çıkmadı", never "Bekleniyor": there is nothing to download. The card's sentence tells the documents the user has to
+// fetch (to_fetch) from the accounts nothing can be done for yet, and gives the last cut to come, after which the month
+// can close.
 
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -30,18 +31,9 @@ interface AccountsCardProps {
 export function AccountsCard({ accounts, status, labels }: AccountsCardProps) {
   const { t } = useTranslation("monthEnd");
   const open = accounts.filter((a) => a.blocking && a.status !== "closed");
-  const toCome = open.filter((a) => a.to_come && a.next_cut);
-  const lastCut = toCome.reduce((day, a) => (a.next_cut && a.next_cut > day ? a.next_cut : day), "");
-  let say = t("accounts.sayClosed");
+  let say = open.length > 0 ? openSay(open, t) : t("accounts.sayClosed");
   if (status === "running") {
     say = open.length > 0 ? t("accounts.sayRunning", { count: open.length }) : t("accounts.sayRunningCovered");
-  } else if (toCome.length > 0 && toCome.length === open.length) {
-    say = t("accounts.sayOpenToCome", { count: toCome.length, day: formatDay(lastCut) });
-  } else if (toCome.length > 0) {
-    const split = { count: open.length, download: open.length - toCome.length, toCome: toCome.length };
-    say = t("accounts.sayOpenSplit", { ...split, day: formatDay(lastCut) });
-  } else if (open.length > 0) {
-    say = t("accounts.sayOpen", { count: open.length });
   }
   return (
     <Card title={t("accounts.title")}>
@@ -76,7 +68,27 @@ export function AccountsCard({ accounts, status, labels }: AccountsCardProps) {
   );
 }
 
-/** An account's badge: a statement whose cut is still ahead does not wait on the user, so it says so instead. */
+/**
+ * What holds an ended month open: how many documents the user has to download, how many accounts nothing can be done
+ * for yet (a statement not out, one on its way by e-mail, a quiet card), and the last cut the month waits for. An
+ * account to check is neither: its own line says what is wrong.
+ */
+function openSay(open: readonly MonthEndAccount[], t: TFunction<"monthEnd">): string {
+  const count = open.length;
+  if (open.some((a) => a.status === "check")) {
+    return t("accounts.sayOpen", { count });
+  }
+  const fetch = open.filter((a) => a.to_fetch).length;
+  const rest = count - fetch;
+  const lastCut = open.reduce((day, a) => (a.to_come && a.next_cut && a.next_cut > day ? a.next_cut : day), "");
+  const said =
+    fetch === 0
+      ? t("accounts.sayOpenNothing", { count })
+      : t("accounts.sayOpenFetch", { context: rest === 0 ? "all" : "", count, fetch, rest });
+  return lastCut ? `${said} ${t("accounts.sayEarliest", { day: formatDay(lastCut) })}` : said;
+}
+
+/** An account's badge: a statement its bank has yet to make does not wait on the user, so it says so instead. */
 function markOf(account: MonthEndAccount, t: TFunction<"monthEnd">): string {
   return account.to_come ? t("accounts.toCome") : account.label;
 }

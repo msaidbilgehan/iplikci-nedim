@@ -163,6 +163,11 @@ def test_a_cards_next_cut_is_the_day_its_statement_prints_and_a_later_one_is_rec
     ]
 
 
+def test_a_statement_can_be_had_the_day_after_its_cut():
+    # Banks make it in the night after the cut: on the cut day there is none yet.
+    assert Cut(date(2026, 12, 31), printed=True).out == date(2027, 1, 1)
+
+
 def test_a_statement_that_prints_no_next_cut_has_it_reckoned_the_same_day_a_month_on():
     s = Statement("kart", date(2026, 1, 31), "TRY", "ekstre.pdf", None, None)
     assert [s.cut_after(k) for k in (1, 2)] == [

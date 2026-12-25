@@ -211,8 +211,8 @@ describe("Overview", () => {
               status: "waiting",
               closes_by: "2026-11-24",
               waiting: [
-                card("Örnek Kart •1234", "14–31 Ekim, 14 Ekim–12 Kasım ekstresinde"),
-                card("Örnek Kart •5678", "25–31 Ekim, 25 Ekim–~24 Kasım ekstresinde"),
+                card("Örnek Kart •1234", "14–31 Ekim için 12 Kasım kesimli ekstre"),
+                card("Örnek Kart •5678", "25–31 Ekim için ~24 Kasım kesimli ekstre"),
               ],
             }
           : month,
@@ -408,8 +408,8 @@ describe("Overview", () => {
                 status: "waiting" as const,
                 closes_by: "2026-11-24",
                 waiting: [
-                  { account: { id: "teb-1111", label: "TEB Bonus •1111" }, waiting_for: "14–31 Ekim, 14 Ekim–12 Kasım ekstresinde" },
-                  { account: { id: "garanti-2222", label: "Garanti Bonus •2222" }, waiting_for: "25–31 Ekim, 25 Ekim–~24 Kasım ekstresinde" },
+                  { account: { id: "teb-1111", label: "TEB Bonus •1111" }, waiting_for: "14–31 Ekim için 12 Kasım kesimli ekstre" },
+                  { account: { id: "garanti-2222", label: "Garanti Bonus •2222" }, waiting_for: "25–31 Ekim için ~24 Kasım kesimli ekstre" },
                 ],
               }
             : m.month === "2026-11"
@@ -449,7 +449,7 @@ describe("Overview", () => {
                 status: "waiting" as const,
                 closes_by: "2026-11-13",
                 waiting: [
-                  { account: { id: "teb-1111", label: "TEB Bonus •1111" }, waiting_for: "14–31 Ekim, 14 Ekim–12 Kasım ekstresinde" },
+                  { account: { id: "teb-1111", label: "TEB Bonus •1111" }, waiting_for: "14–31 Ekim için 12 Kasım kesimli ekstre" },
                 ],
               }
             : m,
@@ -459,7 +459,7 @@ describe("Overview", () => {
     renderScreen(<Overview found={story} />);
     const card = await region("Ekim 2026: paranız ne durumda?");
     const list = within(card).getByText("Beklenen belgeler:").nextElementSibling;
-    expect(list).toHaveTextContent("TEB Bonus •1111: 14–31 Ekim, 14 Ekim–12 Kasım ekstresinde");
+    expect(list).toHaveTextContent("TEB Bonus •1111: 14–31 Ekim için 12 Kasım kesimli ekstre");
   });
 
   it("draws a month's saving beside its column, above the line, a part of what was left", async () => {

@@ -119,14 +119,6 @@ def range_text(ranges: list[tuple[date, date]]) -> str:
     )
 
 
-def period_words(lo: date, hi: date, reckoned: bool = False) -> str:
-    """A statement's days in words: '1–30 Kasım' within a month, '25 Ekim–23 Kasım' across two; '25 Ekim–~24 Kasım'
-    when its last day, the cut, is reckoned rather than printed."""
-    if (lo.year, lo.month) == (hi.year, hi.month) and not reckoned:
-        return range_text([(lo, hi)])
-    return f"{lo.day} {MONTHS[lo.month - 1]}–{'~' if reckoned else ''}{hi.day} {MONTHS[hi.month - 1]}"
-
-
 def _fails(s: Statement) -> bool:
     """A statement whose own check failed. One with nothing to check (a list without movements, a
     statement without a printed total) does not hold a month open."""
@@ -192,12 +184,12 @@ class AccountClose:
     # Cards: the cuts of the statements that will cover the open days, the next one first. The next is the day the
     # newest statement prints for it, else reckoned a month on; any later one is reckoned (Statement.cut_after).
     awaited: list[Cut] = field(default_factory=list[Cut])
-    late: bool = False  # the next cut passed days ago and its statement did not come
-    # The awaited statement's cut is still ahead: the bank has not printed it, so there is nothing to fetch and
-    # nothing is missing. A month whose last days fall after a card's cut always waits this way for a few weeks.
+    late: bool = False  # the next cut passed days ago and its statement did not come (never a quiet card's)
+    # The bank has yet to make the awaited statement: up to its cut day, that day included, there is none to fetch and
+    # nothing is missing (Cut.out). A month whose last days fall after a card's cut always waits this way for weeks.
     to_come: bool = False
     untracked: bool = False  # known only from a passbook: its days after it are not awaited
-    # A quiet card (analysis.Quiet): the month's days it was quiet, covered without a statement, and the card's record.
+    # A quiet card (analysis.Quiet): its record, and the month's days that count as covered without a statement.
     quiet: Quiet | None = None
     quiet_days: tuple[date, date] | None = None
     unmailed: bool = False  # a card whose bank does not e-mail its statements (analysis.unmailed_cards)
@@ -222,6 +214,17 @@ class AccountClose:
         are downloaded from the bank."""
         return self.is_card or self.account.type == AccountType.BROKERAGE
 
+    @property
+    def to_fetch(self) -> bool:
+        """The document that closes the month is there and nothing brings it by itself: the user downloads it. Never a
+        statement its bank has yet to make (to_come), one on its way by e-mail, nor a quiet card's, which its bank does
+        not print while nothing moves on the card."""
+        if self.status == MISSING:
+            return True
+        if self.status != WAITING or self.to_come or self.quiet is not None:
+            return False
+        return self.late or self.unmailed or not self.mailed
+
     def count(self, status: EvidenceStatus) -> int:
         return sum(line.status == status for line in self.receipts)
 
@@ -241,20 +244,24 @@ class AccountClose:
         return out
 
     def _awaited_statements(self) -> str:
-        """The card statements the open days come with, named by their days: "25 Ekim–23 Kasım ekstresinde" ("25
-        Ekim–~24 Kasım" when the cut is reckoned), and "… ve sonrakinde" when the days reach past its cut."""
+        """The card statements the open days come with, the first named by its cut as the statement itself and the
+        bank's app do: "18 Kasım kesimli ekstre" ("~18 Kasım" when the cut is reckoned), and "… ve sonraki" when the
+        days reach past it."""
         cut = self.awaited[0]
-        named = f"{period_words(self.last + timedelta(days=1), cut.day, reckoned=not cut.printed)} ekstresinde"
-        return named + (" ve sonrakinde" if len(self.awaited) > 1 else "")
+        named = f"{'' if cut.printed else '~'}{cut.day.day} {MONTHS[cut.day.month - 1]} kesimli ekstre"
+        return named + (" ve sonraki" if len(self.awaited) > 1 else "")
 
     @property
     def waiting_for(self) -> str:
-        """The document that closes the account's month, in a few words: a card's statement by the days it covers
-        ("25–31 Ekim, 25 Ekim–23 Kasım ekstresinde"), as a statement runs from one cut to the next, not by month."""
+        """The document that closes the account's month, in a few words: "19–31 Ekim için 18 Kasım kesimli ekstre". A
+        card's statement runs from one cut to the next, so a month's last days are on the one cut in the next month:
+        named by its days alone ("19 Ekim–18 Kasım ekstresinde") it was taken for the month's own statement."""
         if self.status == MISSING:
             return f"{range_text(self.open)} için {'ekstre' if self.mailed else 'hesap dökümü'} eksik"
+        if self.status == WAITING and self.awaited and self.quiet is not None:
+            return f"{range_text(self.open)}, kart hareketsizse ekstresiz kapanır"
         if self.status == WAITING and self.awaited:
-            return f"{range_text(self.open)}, {self._awaited_statements()}{' (gecikti)' if self.late else ''}"
+            return f"{range_text(self.open)} için {self._awaited_statements()}{' (gecikti)' if self.late else ''}"
         if self.status == WAITING and self.mailed:
             return f"{range_text(self.open)} ekstresi{' (gecikti)' if self.late else ''}"
         if self.status == WAITING:
@@ -272,6 +279,38 @@ class AccountClose:
             "düzenlemez; kartı kullandıysanız ekstresini ekleyin)"
         )
 
+    def _awaited_note(self) -> list[str]:
+        """What there is to know of the statement a card's open days wait for: that the month's own has come (the user
+        sends it again otherwise), when the bank makes the next one and who brings it. Where to download it reads as
+        something to do now, so it is said as such only once the statement is there."""
+        cut, days = self.awaited[0], range_text(self.open)
+        parts: list[str] = []
+        if self.quiet is not None:
+            if self.quiet_days is None:  # else the quiet days' own note says why
+                parts.append(f"{_day(self.quiet.cut)} ekstresinden beri kartta borç ve hareket yok")
+            parts.append(
+                f"{days} için yapacak bir şey yok: kart hareketsiz kalırsa, öbür belgeler {cut_text(self.awaited[-1])} "
+                "kesimini birkaç gün geçince ekstresiz kapanır"
+            )
+            return parts
+        if month_of(self.last) == month_of(self.open[0][0]):
+            parts.append(f"{MONTHS[self.last.month - 1]} ekstresi ({_day(self.last)} kesimli) geldi")
+        parts.append(f"{days} için {self._awaited_statements()} bekleniyor")
+        first = "ilki" if len(self.awaited) > 1 else "ekstre"
+        if not self.unmailed:
+            parts.append(f"{first} kesimden sonra e-postayla gelir{'' if cut.printed else ' (kesim günü tahmini)'}")
+            if self.late:
+                parts.append("beklenen tarih geçti: e-posta gelmediyse ekstreyi bankadan indirin")
+            return parts
+        fetch = "bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderin"
+        unmailed = "banka bu kartın ekstresini size e-postayla göndermiyor"
+        if self.to_come:
+            out = _day(cut.out) if cut.printed else f"~{_day(cut.out)}, kesim günü tahmini"
+            parts.append(f"{first} kesimin ertesi günü çıkar ({out}), o güne kadar yapacak bir şey yok")
+            return [*parts, f"{unmailed}: çıkınca {fetch}"]
+        there = "çıktı" if cut.printed or self.late else "çıkmış olmalı (kesim günü tahmini)"
+        return [*parts, f"{first} {there}", f"{unmailed}: {fetch}"]
+
     @property
     def note(self) -> str:
         """What there is to know about the account this month, in one line."""
@@ -283,29 +322,7 @@ class AccountClose:
                 )
             ]
         elif self.status == WAITING and self.awaited:
-            cut = self.awaited[0]
-            when = _day(cut.day) if cut.printed else f"~{_day(cut.day)}"
-            first = "ilki" if len(self.awaited) > 1 else "ekstre"
-            estimate = "" if cut.printed else " (kesim günü tahmini)"
-            parts = [f"{range_text(self.open)}, {self._awaited_statements()}"]
-            if self.to_come and self.unmailed:
-                # The bank prints it on the cut day: saying only where to download it reads like something to do now.
-                parts.append(
-                    f"{first} {when} kesiminde çıkacak{estimate}, o güne kadar yapacak bir şey yok; banka bu kartın "
-                    "ekstresini size e-postayla göndermiyor: kesimden sonra bankanın uygulamasından indirip Belge "
-                    "ekle'den ya da Telegram botundan gönderin"
-                )
-            elif self.unmailed:  # nothing will bring it: the user is told where it is, from the cut on
-                came = "çıktı" if self.late else f"çıkar{estimate}"
-                parts.append(
-                    f"{first} {when} kesiminde {came}; banka bu kartın ekstresini size e-postayla göndermiyor: "
-                    + ("" if self.late else "kesimden sonra ")
-                    + "bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderin"
-                )
-            else:
-                parts.append(f"{first} {when} kesiminden sonra e-postayla gelir{estimate}")
-                if self.late:
-                    parts.append("beklenen tarih geçti: e-posta gelmediyse ekstreyi bankadan indirin")
+            parts = self._awaited_note()
         elif self.status == WAITING and self.mailed:
             parts = [f"{range_text(self.open)} ekstresi e-postayla bekleniyor (ay sonu ekstresi)"]
             if self.late:
@@ -403,11 +420,13 @@ class MonthEnd:
     def closes_by(self) -> date | None:
         """When an ended month should close: the cut of the last card statement it waits for, as each card's next cut
         is reckoned from its earlier ones. None when no day can be promised: the month waits for an account list the
-        user downloads, misses a document or asks for a check, or a statement it waits for is late."""
+        user downloads, misses a document or asks for a check, a statement it waits for is late, or a quiet card's cut
+        has passed and the next document past it closes its days."""
         held = self.open
         if self.status != WAITING or not held:
             return None
-        cuts = [a.closes_by for a in held if a.status == WAITING and a.closes_by and not a.late]
+        dated = [a for a in held if a.status == WAITING and not a.late and (a.quiet is None or a.to_come)]
+        cuts = [a.closes_by for a in dated if a.closes_by]
         return max(cuts) if len(cuts) == len(held) else None
 
     @property
@@ -546,9 +565,9 @@ class _Shared:
                 untracked=untracked,
             )
             ac.unmailed = account in self.ds.unmailed
-            quiet = self.ds.quiet.get(account)
+            ac.quiet = quiet = self.ds.quiet.get(account)
             if quiet is not None and max(lo, quiet.days[0]) <= min(end, quiet.days[1]):
-                ac.quiet, ac.quiet_days = quiet, (max(lo, quiet.days[0]), min(end, quiet.days[1]))
+                ac.quiet_days = (max(lo, quiet.days[0]), min(end, quiet.days[1]))
             if not ac.is_card:
                 covering = next((s for s, a, b in self.periods if s.account == account and a <= hi <= b), None)
                 if covering is not None and acc.type == AccountType.BROKERAGE:
@@ -565,8 +584,8 @@ class _Shared:
                 ac.awaited = [newest.cut_after(skipped + 1)]
                 while ac.awaited[-1].day < waiting[-1]:
                     ac.awaited.append(newest.cut_after(skipped + len(ac.awaited) + 1))
-                ac.late = (self.today - ac.awaited[0].day).days > LATE_DAYS
-                ac.to_come = self.today < ac.awaited[0].day
+                ac.late = quiet is None and (self.today - ac.awaited[0].day).days > LATE_DAYS
+                ac.to_come = self.today < ac.awaited[0].out
             if acc.type == AccountType.BROKERAGE and status == WAITING:
                 # The brokerage statement covers a calendar month and comes in the first days of the next.
                 ac.late = (self.today - last_day(month_of(waiting[-1]))).days > 2 * LATE_DAYS

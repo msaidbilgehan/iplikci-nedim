@@ -1386,6 +1386,7 @@ export interface MonthEndAccountOut {
   next_cut_printed: boolean;
   late: boolean;
   to_come: boolean;
+  to_fetch: boolean;
   untracked: boolean;
   waiting_for: string;
   note: string;

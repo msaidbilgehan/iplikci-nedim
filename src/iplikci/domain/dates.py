@@ -2,7 +2,7 @@
 
 from calendar import monthrange
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 
 def add_months(day: date, n: int) -> date:
@@ -18,6 +18,13 @@ class Cut:
 
     day: date
     printed: bool
+
+    @property
+    def out(self) -> date:
+        """The first day the statement can be had. The bank makes it in the night after the cut, so on the cut day
+        there is none yet: the number of every Garanti statement carries the time it was made, the small hours of the
+        next day, and İş Bankası mails its statements the day after at the earliest."""
+        return self.day + timedelta(days=1)
 
 
 def cut_after(cut: date, printed_next: date | None, k: int = 1) -> Cut:

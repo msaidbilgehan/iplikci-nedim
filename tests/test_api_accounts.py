@@ -581,8 +581,9 @@ def test_a_quiet_card_holds_no_month_is_not_late_and_leaves_nothing_to_do(ws):
     fresh = page["account"]["freshness"]
     assert (fresh["late"], fresh["expected"], fresh["last"]) == (False, "2026-12-04", "2026-11-04")
     said = "04.11.2026 kesiminde ekstre beklenmedi: kartın borcu ve hareketi yoktu"
-    fetch = "banka e-postayla göndermiyor, uygulamasından indirip ekleyin"  # it was uploaded
-    assert fresh["note"] == f"son ekstre 05.10.2026; {said}; sonraki ~04.12.2026; {fetch}"
+    # It was uploaded, but nothing is there to download while the card is quiet.
+    used = "kartı kullandıysanız ekstresini ekleyin"
+    assert fresh["note"] == f"son ekstre 05.10.2026; {said}; sonraki ~04.12.2026; {used}"
     now = page["card"]["statement"]
     assert (now["current"]["start"], now["current"]["end"]) == ("2026-11-05", "2026-12-04")
     assert said in now["note"]

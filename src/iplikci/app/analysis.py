@@ -278,12 +278,11 @@ def document_gaps(ds: Dataset, today: date | None = None, horizon: int = 12) -> 
     for account, last in seen.items():
         if (newest - last).days > _CLOSED_DAYS or account in ds.closed:
             continue
-        # A quiet card's bank printed nothing for its skipped cuts: none of them is missing.
-        known = max(last, ds.quiet[account].until) if account in ds.quiet else last
         cov = ds.coverage.get(account, {})
         months = sorted(cov)
         inner = months[1:-1]  # the first and the last month are partial by nature
         holes = tuple(m for m in inner if m >= oldest and cov[m] < FULL)
-        if holes or (today - known).days > _BEHIND_DAYS:
+        # A quiet card's bank prints nothing while nothing moves on it: no statement of it is there to download.
+        if holes or (account not in ds.quiet and (today - last).days > _BEHIND_DAYS):
             gaps.append(Gap(ds.accounts[account].label, kind[account], last, (today - last).days, holes, account))
     return sorted(gaps, key=lambda g: (-g.behind, g.account))

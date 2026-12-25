@@ -451,9 +451,16 @@ ekstre gelmeden sayılır.
 
 - Kart ve yatırım ekstreleri e-postayla gelir (`mailed`).
   - v1.1.4: kartın en yeni ekstresini kesiminden sonraki 5 gün içinde gönderilmiş bir e-posta getirmediyse banka o
-    kartın ekstresini e-postayla göndermiyordur (`AccountClose.unmailed`). Not o zaman ekstrenin kesimde çıktığını
-    ve bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderilmesini söyler. Belgelerin
-    nasıl geldiği bilinmiyorsa (testler) ekstre e-postayla beklenir.
+    kartın ekstresini e-postayla göndermiyordur (`AccountClose.unmailed`). Not o zaman ekstrenin çıktığını ve
+    bankanın uygulamasından indirip Belge ekle'den ya da Telegram botundan gönderilmesini söyler. Belgelerin nasıl
+    geldiği bilinmiyorsa (testler) ekstre e-postayla beklenir.
+  - v1.2.6: ekstre kesim gününde henüz yoktur, banka onu kesimin gecesi yapar (`Cut.out`, kesimin ertesi günü). Her
+    Garanti ekstresinin numarası yapıldığı anı taşır: hepsi kesimin ertesi günü, sabaha karşı. İş Bankası en erken
+    ertesi gün postalar. Ekstre kesim günü dahil "Henüz çıkmadı"dır (`AccountClose.to_come`); not çıkacağı günü ve o
+    güne kadar yapacak bir şey olmadığını yazar.
+  - v1.2.6: kullanıcıdan yalnızca ortada olan ve kendiliğinden gelmeyecek belge istenir (`AccountClose.to_fetch`):
+    eksik belge, hesap dökümü, çıkmış ama e-postayla gelmeyen ya da geciken ekstre. Çıkmamış ekstre, yoldaki e-posta
+    ve durgun kartın ekstresi istenmez.
 - Hesap listelerini kullanıcı indirir; notları indirmeyi ister.
 - V1: banka e-postayla göndermiyorsa döküm elle istenmez; hesabın hareketleri bankanın e-postalarından çıkarılır (K21).
   - E-cüzdan, hesap açılınca bir kez gönderilir (`Statement.one_off`); ardından aylık döküm gelmez. Yalnızca e-cüzdanı
@@ -463,6 +470,12 @@ ekstre gelmeden sayılır.
   son kesimin bir ay sonrası, aynı gün (`Statement.cut_after`; tahmin "~" ile yazılır). Bankalar kesim gününü aydan
   aya birkaç gün oynattığı için tahmin çoğu ay tutmaz. Açık günler o kesimi de aşıyorsa sonraki ekstre de beklenir.
   Beklenen ilk ekstrenin kesiminden 5 günden fazla geçerse "gecikti" olur.
+  - Beklenen ekstre kesim günüyle adlandırılır: "19–31 Ekim için 18 Kasım kesimli ekstre" (v1.2.6). Günleriyle
+    adlandırılınca ("19 Ekim–18 Kasım ekstresinde") ayın kendi ekstresi sanılıyor, kullanıcı elindekini yeniden
+    gönderiyordu. Not, ayın kendi ekstresi geldiyse önce bunu yazar ("Ekim ekstresi (18.10.2026 kesimli) geldi").
+  - Durgun kartın sonraki ekstresi hiç gecikmez ve kullanıcıdan istenmez (v1.2.6): banka büyük olasılıkla onu da
+    düzenlemeyecektir. Açık günler, öbür belgeler o kesimi `LATE_DAYS` günden çok geçince ekstresiz kapanır; not bunu
+    yazar. Kesim geçtikten sonra o ay için kapanış günü söylenmez.
 
 **Toplamlar**
 

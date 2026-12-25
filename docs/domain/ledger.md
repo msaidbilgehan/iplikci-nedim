@@ -272,6 +272,8 @@ iki kez sayılıyordu.
       sıradaki kesimi `LATE_DAYS` = 5 günden çok geçtiyse o kesimin ekstresi hiç düzenlenmemiş sayılır.
     - Böyle her kesime kadar olan günler satırsız kapsanmış sayılır (`Quiet.skipped`). Ay sonu sonraki ekstreyi
       bunların ardından bekler.
+    - Durgun kartın indirilecek bir ekstresi yoktur: "gecikti" denmez, Yapılacaklar'da eksik belge sayılmaz
+      (v1.2.6). Önceden belgeler kesimi henüz beş gün geçmemişken takvim geçince ekstresi isteniyordu.
     - Kullanıcının kapandı dediği hesap zaten hiçbir şey beklemez.
     - 180 günden uzun durgun kalan kart (`ACTIVE_DAYS`), belgeleri duran her hesap gibi artık izlenmez: durgun
       günleri en yeni ekstresinden 180 gün sonra biter. Ay sonu, hesabın belgelerinin hâlâ gelip gelmediğine
@@ -283,8 +285,8 @@ iki kez sayılıyordu.
     `LATE_DAYS` gün içinde gönderilmiş hiçbir e-posta getirmediyse banka o kartın ekstresini kullanıcıya
     e-postayla göndermiyordur. Ekstre yüklemeyle, içe aktarmayla ya da Telegram'dan gelmiştir, ya da kullanıcının
     haftalar sonra istediği bir e-postayla (Garanti'nin "Geçmiş Dönem Kredi Kartı Ekstresi"). Ay sonu, yapılacaklar
-    ve Pano o kartın beklenen ekstresi için "e-postayla gelir" demez: ekstreyi bankanın uygulamasından indirip
-    eklemeyi söyler.
+    ve Pano o kartın beklenen ekstresi için "e-postayla gelir" demez: ekstreyi, çıktığı günden (kesimin ertesi
+    günü) başlayarak bankanın uygulamasından indirip eklemeyi söyler.
 - **Tam aylar:** ortalama, eğilim ve tahmin yalnızca tam aylardan hesaplanır (`insights.complete_months`). Bir hesabın
   ilk ayı, hesap sıfır bakiyeyle başladıysa tam sayılır.
 - **Gelir**

@@ -470,6 +470,10 @@ def test_freshness_flags_a_card_whose_next_statement_is_late(garanti_ws):
         "son döküm 31.10.2026",
     )
     assert fresh["link"] == link("accounts") and card["link"] == link("account", CARD)
+    # On the cut day the bank has not made it yet: it is to be downloaded once it is there.
+    [card, _] = board(garanti_ws, date(2026, 11, 4))["freshness"]["accounts"]
+    once = "banka e-postayla göndermiyor, çıkınca uygulamasından indirip ekleyin"
+    assert card["note"] == f"son ekstre 05.10.2026; sonraki 04.11.2026; {once}"
     late = board(garanti_ws, date(2026, 11, 11))["freshness"]
     card = late["accounts"][0]
     assert (card["late"], card["behind"], card["note"]) == (

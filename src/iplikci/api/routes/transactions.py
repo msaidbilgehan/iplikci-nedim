@@ -80,7 +80,7 @@ class AwaitedOut(BaseModel):
     account: AccountRefOut
     status: MonthStatus  # waiting, missing or check
     days: list[DaysOut]  # the filtered days it leaves open; none for a check, which is the month's
-    waiting_for: str  # what closes them, in a few Turkish words: "19–31 Ekim ekstresi, kesim ~18.11"
+    waiting_for: str  # what closes them, in a few Turkish words: "19–31 Ekim için ~18 Kasım kesimli ekstre"
     late: bool  # the statement's cut passed days ago and it did not come
 
 

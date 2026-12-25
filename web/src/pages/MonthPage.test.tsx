@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
 
+import type { MonthEndAccount } from "../api/types";
 import { renderScreen } from "../test/render";
 import { monthEndDetail, server } from "../test/server";
 import MonthPage from "./MonthPage";
@@ -10,6 +11,14 @@ import MonthPage from "./MonthPage";
 afterEach(() => localStorage.clear());
 
 const open = (month: string) => renderScreen(<MonthPage />, { path: `/ay-sonu/${month}`, route: "/ay-sonu/:ay" });
+/** Opens October with its accounts changed, and more of them beside, each like the closed list but for what it says. */
+function openWith(change: (a: MonthEndAccount) => MonthEndAccount, ...more: Partial<MonthEndAccount>[]) {
+  const detail = monthEndDetail();
+  const closed = detail.accounts.find((a) => a.status === "closed" && a.blocking)!;
+  const accounts = [...detail.accounts.map(change), ...more.map((own) => ({ ...closed, ...own }))];
+  server.use(http.get("/api/month-end/:month", () => HttpResponse.json({ ...detail, accounts })));
+  open("2026-10");
+}
 const card = (name: string) => screen.findByRole("region", { name });
 const detailed = () => localStorage.setItem("iplikci.view", "detailed");
 // A month's spending on the İşlemler screen: its days and the kinds the spending counts.
@@ -22,7 +31,7 @@ describe("MonthPage: the month and its accounts", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Ekim 2026" })).toBeInTheDocument();
     expect(await screen.findByText("Ekstre bekleniyor")).toBeInTheDocument();
     expect(
-      screen.getByText("Ekstresi beklenen hesap var: Örnek Kart •1234 (19–31 Ekim, 19 Ekim–18 Kasım ekstresinde)."),
+      screen.getByText("Ekstresi beklenen hesap var: Örnek Kart •1234 (19–31 Ekim için 18 Kasım kesimli ekstre)."),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Ay sonu" })).toHaveAttribute("href", "/ay-sonu");
   });
@@ -30,12 +39,14 @@ describe("MonthPage: the month and its accounts", () => {
   it("tells each account's closing and what it waits for", async () => {
     open("2026-10");
     const accounts = await card("Hesapların kapanışı");
-    expect(within(accounts).getByText("1 hesap ayı açık tutuyor.")).toBeInTheDocument();
+    expect(
+      within(accounts).getByText("1 hesap ayı açık tutuyor: belgesini bankadan indirmeniz gerekiyor."),
+    ).toBeInTheDocument();
     expect(within(accounts).getByRole("link", { name: "Örnek Kart •1234" })).toHaveAttribute(
       "href",
       "/hesaplar/teb-1234",
     );
-    expect(within(accounts).getByText("Beklenen: 19–31 Ekim, 19 Ekim–18 Kasım ekstresinde (gecikti)")).toBeInTheDocument();
+    expect(within(accounts).getByText("Beklenen: 19–31 Ekim için 18 Kasım kesimli ekstre (gecikti)")).toBeInTheDocument();
     expect(within(accounts).getByText("Gecikti")).toBeInTheDocument();
     expect(within(accounts).getByText("Ayı bekletmez")).toBeInTheDocument(); // the brokerage account
     expect(within(accounts).getAllByText("Kapandı")).toHaveLength(2);
@@ -72,43 +83,45 @@ describe("MonthPage: the month and its accounts", () => {
     expect(within(card1234).getByText("Sonraki kesim ~18.11.2026 (tahmini: ekstre yazmıyor)")).toBeInTheDocument();
   });
 
-  it("says a statement whose cut is still ahead does not wait on the user", async () => {
-    const detail = monthEndDetail();
-    const accounts = detail.accounts.map((a) => (a.next_cut ? { ...a, late: false, to_come: true } : a));
-    server.use(http.get("/api/month-end/:month", () => HttpResponse.json({ ...detail, accounts })));
-    open("2026-10");
+  it("says a statement its bank has yet to make does not wait on the user", async () => {
+    openWith((a) => (a.next_cut ? { ...a, late: false, to_come: true, to_fetch: false } : a));
     const closing = await card("Hesapların kapanışı");
     expect(
       within(closing).getByText(
-        "Ayı yalnızca henüz kesilmemiş 1 kart ekstresi açık tutuyor; sizde eksik belge yok. " +
-          "Ay en erken 18.11.2026 kesiminden sonra kapanır.",
+        "1 hesap ayı açık tutuyor; sizde eksik belge yok, şimdilik yapacağınız bir şey yok. " +
+          "Ay en erken 18.11.2026 kesiminden sonra kapanabilir.",
       ),
     ).toBeInTheDocument();
-    expect(within(closing).getByText("Henüz kesilmedi")).toBeInTheDocument();
+    expect(within(closing).getByText("Henüz çıkmadı")).toBeInTheDocument();
     expect(within(closing).queryByText("Bekleniyor")).not.toBeInTheDocument();
   });
 
-  it("tells a statement not cut yet apart from the lists the user downloads", async () => {
-    const detail = monthEndDetail();
-    const waiting = detail.accounts.map((a) => (a.next_cut ? { ...a, late: false, to_come: true } : a));
-    const closed = waiting.find((a) => a.status === "closed" && a.blocking)!;
-    const list = {
-      ...closed,
-      account: { ...closed.account, id: "ornek-9876", label: "Örnek Hesap •9876" },
-      status: "missing" as const,
-      label: "Belge eksik",
-      waiting_for: "25–31 Ekim için hesap dökümü eksik",
-    };
-    const accounts = [...waiting, list];
-    server.use(http.get("/api/month-end/:month", () => HttpResponse.json({ ...detail, accounts })));
-    open("2026-10");
+  it("counts only the documents the user has to download, never a statement not out or a quiet card's", async () => {
+    const quiet = { waiting_for: "19–31 Ekim, kart hareketsizse ekstresiz kapanır", next_cut: "2026-10-28" };
+    openWith(
+      (a) => (a.next_cut ? { ...a, late: false, to_come: true, to_fetch: false } : a),
+      { status: "waiting", label: "Bekleniyor", account: { id: "ornek-5678", label: "Örnek Kart •5678" }, ...quiet },
+      {
+        status: "missing",
+        label: "Belge eksik",
+        account: { id: "ornek-9876", label: "Örnek Hesap •9876" },
+        waiting_for: "25–31 Ekim için hesap dökümü eksik",
+        to_fetch: true,
+      },
+    );
     const closing = await card("Hesapların kapanışı");
     expect(
       within(closing).getByText(
-        "2 hesap ayı açık tutuyor: 1 hesabın dökümünü bankadan indirmeniz gerekiyor, " +
-          "1 kart ekstresi henüz kesilmedi. Ay en erken 18.11.2026 kesiminden sonra kapanabilir.",
+        "3 hesap ayı açık tutuyor: 1 hesabın belgesini bankadan indirmeniz gerekiyor, " +
+          "2 hesap için şimdilik yapacağınız bir şey yok. Ay en erken 18.11.2026 kesiminden sonra kapanabilir.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("says no more than how many accounts hold a month open that has something to check", async () => {
+    openWith((a) => (a.next_cut ? { ...a, status: "check", label: "Kontrol edin", to_fetch: false } : a));
+    const closing = await card("Hesapların kapanışı");
+    expect(within(closing).getByText("1 hesap ayı açık tutuyor.")).toBeInTheDocument();
   });
 
   it("says a month no account has documents for", async () => {

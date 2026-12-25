@@ -442,9 +442,10 @@ def test_a_card_quiet_for_longer_than_the_active_days_is_no_longer_followed(cate
     assert (len(quiet.skipped), quiet.until) == (5, date(2027, 3, 18))  # 18 April would be 182 days on
 
 
-def test_a_quiet_card_is_missing_a_document_only_once_even_its_skipped_cuts_are_long_behind(categorizer):
+def test_a_quiet_card_is_never_missing_a_document(categorizer):
+    # Its bank prints nothing while nothing moves on it, so there is no statement to download however long ago its
+    # newest one is; the account whose lists stopped is the one missing one.
     ds = ledger(categorizer, *paid_off(), reaching(date(2026, 11, 24)))
-    assert document_gaps(ds, today=date(2026, 12, 20)) == []  # 32 days after the skipped cut
-    later = document_gaps(ds, today=date(2027, 1, 10))  # no document for weeks: the next statement is due by now
-    [gap] = [g for g in later if g.id == QUIET_CARD.id]
-    assert (gap.id, gap.last, gap.behind) == (QUIET_CARD.id, date(2026, 10, 18), 84)  # its newest statement's day
+    assert document_gaps(ds, today=date(2026, 12, 20)) == []
+    [gap] = document_gaps(ds, today=date(2027, 1, 10))
+    assert gap.id != QUIET_CARD.id and gap.last == date(2026, 11, 24)

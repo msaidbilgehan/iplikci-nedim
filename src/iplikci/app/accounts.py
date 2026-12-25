@@ -267,7 +267,8 @@ def _freshness(
         if newest is not None and account not in ds.closed
         else None
     )
-    late = due is not None and (today - due[0]).days > due[1]
+    # A quiet card's bank prints nothing while nothing moves on it: its next statement is never late, nor there to fetch.
+    late = due is not None and quiet is None and (today - due[0]).days > due[1]
     if newest is None:
         note = "yalnızca dekont ve banka bildirimlerinden biliniyor"
     elif due is None:
@@ -276,8 +277,11 @@ def _freshness(
         when = _day(due[0]) if due[2] else f"~{_day(due[0])}"
         said = f"; {month_end.quiet_said(quiet)}" if quiet is not None else ""
         note = f"son ekstre {_day(newest.cut_date)}{said}; sonraki {when}" + (" (gecikti)" if late else "")
-        if account in ds.unmailed:
-            note += "; banka e-postayla göndermiyor, uygulamasından indirip ekleyin"
+        if quiet is not None:
+            note += "; kartı kullandıysanız ekstresini ekleyin"
+        elif account in ds.unmailed:
+            out = today > due[0]  # the bank makes it in the night after its cut (domain.dates.Cut.out)
+            note += f"; banka e-postayla göndermiyor, {'' if out else 'çıkınca '}uygulamasından indirip ekleyin"
     if quiet is not None:
         last = max(last, quiet.until)  # its days up to the skipped cuts are known: nothing moved on it
     return Freshness(
