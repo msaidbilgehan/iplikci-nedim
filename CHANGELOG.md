@@ -4,6 +4,27 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.8] — 2026-12-25 — Biten ay bitmiş görünür
+
+### Değişenler
+
+- Biten bir ay artık hiçbir ekranda sürüyormuş gibi görünmüyor. Kartın ayın son günlerini taşıyan ekstresi sonraki
+  ayda kesildiği için her ay, haftalarca "Ekstre bekleniyor", "henüz kapanmadı" ve "bekliyor" diyordu.
+  - **Ay sonu:** durumu "Bitti". Yanında ne ekleneceği ve önceki aylarda o günlerde ortalama ne kadar harcandığı yazar.
+  - **Pano:** ay grafikte öbür aylar gibi dolu renkte çizilir; "Kalan" ve hüküm "şimdilik" demez. Eklenecek olan
+    altındaki küçük bir satırdadır.
+  - **İşlemler:** listenin üstündeki kutu tek bir satıra indi. Kutu yalnızca belgesi eksik ya da bakılması gereken ay
+    için çıkar.
+  - **Değerlendirme:** ay dolu çizilir. Ortalamaya yine ancak bütün belgeleri gelince girer; grafiğin altı bunu söyler.
+- Ay yeni bittiyse harcamalarının önemli bir bölümü daha gelmemiştir. İplikçi Nedim bunu önceki ayların aynı günlerine
+  bakarak ölçer: eklenecek kısım büyükse sütun soluk kalır ve "artacak" yazar, rakamlar "şimdilik"tir.
+- Ay sayfasında tamam olan hesabın durumu "Tamam" oldu. "Kapandı", hesabın kendisi kapanmış gibi okunuyordu.
+
+### Düzeltilenler
+
+- Ayın ilk günlerinde önceki ayın bütün hesapları tek tek sayılıyor, ay sayfasını ve Pano'yu dolduruyordu. Üçten çok
+  hesap artık sayısıyla yazılıyor; liste istenince açılıyor.
+
 ## [1.2.7] — 2026-12-25 — Hareketsiz kartın boş ekstresi
 
 ### Düzeltilenler

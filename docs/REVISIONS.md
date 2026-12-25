@@ -11,6 +11,17 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-25 (88) — Biten ay bitmiş görünür (v1.2.8):
+  - [Yorum ve ay sonu kuralları](domain/interpretation.md), yeni "Biten ay" bölümü: `waiting` ayın etiketi "Bitti";
+    eklenecek kısmın önceki tam aylarla ölçülmesi (`month_end.Rest`) ve neredeyse tam ay (`nearly_complete`).
+    Kapanma kuralı, `month.closed` olayı, ortalamalar ve taban değişmedi.
+  - [Özellikler](v1/features.md): grafiklerin ortak kuralı, F04 (kutu yerine satır), F06 (hikâye ve aylar grafiği) ve
+    F11 (durumlar, hesapların "Tamam"ı). [Mimari](v1/architecture.md): `nearly_complete` alanı.
+    [ADR-0020](adr/0020-bridge-sayings.md) notu ve README'nin "şimdilik" sorusu aynı kurala uyarlandı.
+  - Kullanıcı Kasım bittiği hâlde neden iki ayın birden açık durduğunu sordu. Yalnızca cümlenin değişmesi
+    önerilince İşlemler'in kutusunu, ay sayfasını ve Pano'nun soluk sütununu gösterdi: ay her yerde bitmemiş
+    görünüyordu.
+
 - 2026-12-25 (87) — Hareketsiz kartın boş ekstresi (v1.2.7):
   - [Defter kuralları](domain/ledger.md), "Kapsama ve tam aylar": durgun kartın ekstresi şart değildir, ama banka boş
     bir ekstre çıkarabilir. [Yorum kuralları](domain/interpretation.md), [özellikler](v1/features.md) F11 ve

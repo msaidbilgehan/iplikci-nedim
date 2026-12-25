@@ -717,6 +717,23 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   zero to zero), and İş Bankası had printed such a one too. "A bank prints no statement for a quiet period", written
   since v1.1.4, was wrong. A quiet card's days still need none, so nothing changed but the words: the notes say the
   bank may print none, one it prints is empty, and sending it closes the days without waiting.
+- v1.2.8 (the same day): the user asked why two months stand open at once ("November is over and done"). I offered to
+  change one sentence, and they showed İşlemler's box, the month page and the Pano's pale column: an ended month read
+  as unfinished everywhere, for most of the next one, because a card's last days are always on the next cut.
+  - `waiting` is labelled "Bitti". `AccountClose.waiting_for` says what is still to come ("19–31 Ekim harcamaları 18
+    Kasım kesimli ekstreyle eklenecek"), `note` what else there is to know and `said` both in one line (the bot, Belge
+    ekle, MCP, Excel). An account whose documents are in reads "Tamam": "Kapandı" read as the account's own closing.
+    The rule for closing, `month.closed`, the averages (`complete_months`) and the baseline did not change.
+  - `month_end.Rest` measures what is still to come: what the open accounts held on the same days of the up to six
+    complete months before, a month on average, against the month's own figure. At most a tenth of it (`NEARLY`) makes
+    the month `nearly_complete`: drawn as the others and told without "şimdilik", one small line saying what will be
+    added. Above it (a month's first two weeks) the column stays pale ("artacak"). An account with under three such
+    months cannot be measured, so its month is not nearly complete.
+  - In `web/`, `components/monthEnd/AddedLater` is the one place that says it (Pano, İşlemler); `StackedBars` and
+    `HeatTable` take `nearly` beside `partial`, `averaged` when an average beside the chart leaves the partial months
+    out. `/api/spending` never calls a month nearly complete on a card narrowed by more than its days.
+  - Sentences name up to three accounts and count more (`_still_to_come`, `AddedLater`'s fold): in a month's first
+    days all of the month before's accounts are open, and naming nineteen of them filled the screen.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
