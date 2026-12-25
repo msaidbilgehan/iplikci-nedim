@@ -4,6 +4,16 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.7] — 2026-12-25 — Hareketsiz kartın boş ekstresi
+
+### Düzeltilenler
+
+- Ay sonu, borcu ve hareketi olmayan bir kart için "banka … ekstresini düzenlemez" diyordu. Bu doğru değildi: QNB ve İş
+  Bankası böyle bir dönem için boş ekstre de çıkarabiliyor.
+  - Not artık ekstrenin şart olmadığını söyler: banka çıkarmayabilir, çıkarsa da boştur.
+  - Boş ekstreyi gönderirseniz o günlerin beklemeden kapanacağını da yazar. Göndermezseniz günler, öbür belgeler
+    kesimi birkaç gün geçince yine kendiliğinden kapanır.
+
 ## [1.2.6] — 2026-12-25 — Banka çıkarmadan istenmeyen ekstre
 
 ### Düzeltilenler

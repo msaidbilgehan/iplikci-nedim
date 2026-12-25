@@ -566,10 +566,10 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   one its bank would never print, one its bank does not e-mail.
   - A quiet card (`analysis.quiet_cards`, `Dataset.quiet`): its newest statement leaves nothing to pay (zero or in
     credit, in every currency) and no installment to come, and nothing has moved on it since (no row, receipt or
-    notice on it, no payment to it: `analysis.card_payments_after`, which `insights.payments_after` uses). A bank prints
-    no statement for a period without spending or debt.
+    notice on it, no payment to it: `analysis.card_payments_after`, which `insights.payments_after` uses). A bank may
+    print no statement for a period without spending or debt (it may print an empty one too, v1.2.7).
   - Once the documents' newest day is more than `LATE_DAYS` (5, now in `analysis`) past a cut, that cut's statement
-    is taken as never printed (`Quiet.skipped`). Its days count as covered: the ledger's coverage (so
+    is not waited for (`Quiet.skipped`). Its days count as covered: the ledger's coverage (so
     `complete_months` and invoices), the month-end (`AccountClose.quiet`, `quiet_days`, `month_end.quiet_said`),
     `document_gaps`, Hesaplar's freshness and Şu an's card period. The next statement is awaited after the skipped
     ones.
@@ -713,6 +713,10 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     the to-do list: its days close once the other documents pass the cut.
   - A card statement sent again (`intake.sent_again`) is answered with what the card waits for (`closing.awaited`, in
     the words of that month's note): by the bot, on Belge ekle (`PlanOut.awaited`) and in MCP's import plan.
+- v1.2.7 (the same day): the quiet QNB card's empty statement of December came ("Dönem içi harcamanız yoktur", from
+  zero to zero), and İş Bankası had printed such a one too. "A bank prints no statement for a quiet period", written
+  since v1.1.4, was wrong. A quiet card's days still need none, so nothing changed but the words: the notes say the
+  bank may print none, one it prints is empty, and sending it closes the days without waiting.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

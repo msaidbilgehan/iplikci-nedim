@@ -11,6 +11,13 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-25 (87) — Hareketsiz kartın boş ekstresi (v1.2.7):
+  - [Defter kuralları](domain/ledger.md), "Kapsama ve tam aylar": durgun kartın ekstresi şart değildir, ama banka boş
+    bir ekstre çıkarabilir. [Yorum kuralları](domain/interpretation.md), [özellikler](v1/features.md) F11 ve
+    [banka biçimleri](domain/bank-formats.md), QNB aynı bilgiyle düzeltildi.
+  - 1.2.6 çıktıktan sonra kullanıcı, hareketsiz QNB kartının Aralık'ta kesilen boş ekstresini gönderdi. 1.1.4'ten beri
+    yazan "banka düzenlemez" varsayımının yanlış olduğu böyle görüldü; İş Bankası'nın da böyle bir ekstresi vardı.
+
 - 2026-12-25 (86) — Banka çıkarmadan istenmeyen ekstre (v1.2.6):
   - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Beklenen belgeler": ekstre kesimin ertesi günü vardır;
     kullanıcıdan yalnızca ortada olan ve kendiliğinden gelmeyecek belge istenir; beklenen ekstre kesim günüyle
