@@ -262,18 +262,21 @@ iki kez sayılıyordu.
 - **Kapsama:** her ayın bir hesabın belgelerince kapsanan payıdır.
   - İki kart ekstresi arasındaki boşluk, sonraki ekstre öncekinin toplamından başlıyorsa kapsanmış sayılır.
   - Kart ekstreleri kesim tarihinde biter; bu yüzden en yeni ay eksik kalır.
-  - **Durgun kart** (v1.1.4, `analysis.quiet_cards`): banka harcaması ve borcu olmayan dönem için ekstre düzenlemez.
-    Her ekstreyi e-postayla gönderen bir banka da böyle aylarda hiç ekstre göndermez; sonraki ekstre aynı bakiyeden
-    başlar ve bir üstteki kural o boşluğu ancak o ekstre gelince kapsar.
+  - **Durgun kart** (v1.1.4, `analysis.quiet_cards`): harcaması ve borcu olmayan bir dönem ekstre istemez. Banka o
+    dönem için hiç ekstre çıkarmayabilir (her ekstreyi e-postayla gönderen bir banka da böyle aylarda göndermeyebilir);
+    çıkarsa da ekstre boştur: satırsız, sıfırdan sıfıra (QNB ve İş Bankası'nda görüldü, v1.2.7; önceden hiç
+    çıkarılmadığı sanılıyordu). Sonraki ekstre iki durumda da aynı bakiyeden başlar ve bir üstteki kural o boşluğu
+    ancak o ekstre gelince kapsar.
     - Bir kredi kartı şu koşullarda durgundur: en yeni ekstresi ödenecek bir şey bırakmaz (bakiye sıfır ya da
       alacak, TL'de de dövizde de) ve sürecek bir taksit yazmaz. O ekstrenin kesiminden sonra kartta hiçbir şey
       görünmez: ne bir satır, dekont ya da bildirim ne de karta bir ödeme (`card_payments_after`).
     - Belgelerin ulaştığı en yeni gün (bir ekstrenin kesimi, bir listenin son günü ya da bir dekontun satırı)
-      sıradaki kesimi `LATE_DAYS` = 5 günden çok geçtiyse o kesimin ekstresi hiç düzenlenmemiş sayılır.
+      sıradaki kesimi `LATE_DAYS` = 5 günden çok geçtiyse o kesimin ekstresi beklenmez.
     - Böyle her kesime kadar olan günler satırsız kapsanmış sayılır (`Quiet.skipped`). Ay sonu sonraki ekstreyi
       bunların ardından bekler.
-    - Durgun kartın indirilecek bir ekstresi yoktur: "gecikti" denmez, Yapılacaklar'da eksik belge sayılmaz
-      (v1.2.6). Önceden belgeler kesimi henüz beş gün geçmemişken takvim geçince ekstresi isteniyordu.
+    - Durgun kartın ekstresi istenmez: "gecikti" denmez, Yapılacaklar'da eksik belge sayılmaz (v1.2.6). Önceden
+      belgeler kesimi henüz beş gün geçmemişken takvim geçince ekstresi isteniyordu. Kullanıcı boş ekstreyi
+      gönderirse günler beklemeden kapanır; not bunu söyler (v1.2.7).
     - Kullanıcının kapandı dediği hesap zaten hiçbir şey beklemez.
     - 180 günden uzun durgun kalan kart (`ACTIVE_DAYS`), belgeleri duran her hesap gibi artık izlenmez: durgun
       günleri en yeni ekstresinden 180 gün sonra biter. Ay sonu, hesabın belgelerinin hâlâ gelip gelmediğine

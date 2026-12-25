@@ -282,7 +282,7 @@ def document_gaps(ds: Dataset, today: date | None = None, horizon: int = 12) -> 
         months = sorted(cov)
         inner = months[1:-1]  # the first and the last month are partial by nature
         holes = tuple(m for m in inner if m >= oldest and cov[m] < FULL)
-        # A quiet card's bank prints nothing while nothing moves on it: no statement of it is there to download.
+        # A quiet card's statements are empty when its bank prints them at all: none of them is missing.
         if holes or (account not in ds.quiet and (today - last).days > _BEHIND_DAYS):
             gaps.append(Gap(ds.accounts[account].label, kind[account], last, (today - last).days, holes, account))
     return sorted(gaps, key=lambda g: (-g.behind, g.account))

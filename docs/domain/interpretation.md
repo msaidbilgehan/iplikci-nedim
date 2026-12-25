@@ -473,9 +473,10 @@ ekstre gelmeden sayılır.
   - Beklenen ekstre kesim günüyle adlandırılır: "19–31 Ekim için 18 Kasım kesimli ekstre" (v1.2.6). Günleriyle
     adlandırılınca ("19 Ekim–18 Kasım ekstresinde") ayın kendi ekstresi sanılıyor, kullanıcı elindekini yeniden
     gönderiyordu. Not, ayın kendi ekstresi geldiyse önce bunu yazar ("Ekim ekstresi (18.10.2026 kesimli) geldi").
-  - Durgun kartın sonraki ekstresi hiç gecikmez ve kullanıcıdan istenmez (v1.2.6): banka büyük olasılıkla onu da
-    düzenlemeyecektir. Açık günler, öbür belgeler o kesimi `LATE_DAYS` günden çok geçince ekstresiz kapanır; not bunu
-    yazar. Kesim geçtikten sonra o ay için kapanış günü söylenmez.
+  - Durgun kartın sonraki ekstresi hiç gecikmez ve kullanıcıdan istenmez (v1.2.6): banka onu çıkarmayabilir, çıkarsa
+    da boştur. Açık günler, öbür belgeler o kesimi `LATE_DAYS` günden çok geçince ekstresiz kapanır; not bunu ve boş
+    ekstre gönderilirse günlerin beklemeden kapanacağını yazar (v1.2.7). Kesim geçtikten sonra o ay için kapanış günü
+    söylenmez.
 
 **Toplamlar**
 

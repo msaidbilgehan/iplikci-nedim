@@ -375,7 +375,7 @@ def _card(ds: Dataset, account: str, statements: list[Statement]) -> Card:
     left = newest.total - paid if credit and newest.total is not None else None
     later = [t for t in ds.transactions if t.account == account and t.date > newest.cut_date]
     made = len({t.split_of or id(t) for t in later})  # payments: a split row's parts are one
-    # A quiet card's bank printed nothing for its skipped cuts: the period now runs from the last of them.
+    # A quiet card's statements of its skipped cuts are not waited for: the period now runs from the last of them.
     quiet = ds.quiet.get(account)
     cut = newest.cut_after(len(quiet.skipped) + 1 if quiet is not None else 1)
     since = quiet.until if quiet is not None else newest.cut_date

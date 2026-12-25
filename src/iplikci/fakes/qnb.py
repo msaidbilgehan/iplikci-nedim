@@ -51,7 +51,8 @@ def card_statement(
     """A QNB card statement exported as PDF ("Ekstre Hareketleri"): US-format amounts, a leading minus for a
     credit, and the rows' Turkish letters lost to the font. The due date is spelled out beside the card's number,
     its Turkish letters lost too; the summary's terms stand under it, the minimum payment's Ö lost to the font, and
-    a note under the last page's rows names the next statement's cut and due date, the legal one the minimum."""
+    a note under the last page's rows names the next statement's cut and due date, the legal one the minimum. A
+    period without a row says so above the table."""
     total = previous + sum((charged(p) for p in pages), Decimal(0))
     summary: list[Run] = [
         (40, 40, "QNB Kredi Kartı Ekstre Hareketleri"),
@@ -64,6 +65,8 @@ def card_statement(
         (300, 126, unmapped("Asgari Ödeme") + " Oranı : TL %40.00"),
         (300, 150, f"Nakit Avans Limiti : {us_amount(_CASH_LIMIT)} TL"),
     ]
+    if not any(pages):
+        summary.append((40, 128, unmapped("Dönem içi harcamanız yoktur")))
     if terms.due is not None:
         due = terms.due
         spelled = f"{due.day:02d} {MONTHS[due.month - 1]} {due.year}, {_WEEKDAYS[due.weekday()]}"

@@ -222,7 +222,7 @@ def _day(d: date) -> str:
 def _expected(account: AccountType, newest: Statement, skipped: int = 0) -> tuple[date, int, bool] | None:
     """When the statement after the newest is due, how many days later it is late (month_end.LATE_DAYS) and whether
     the day is known: a card's comes on the next cut its newest statement prints (else reckoned a month on), a quiet
-    card's on the one after the cuts its bank printed nothing for (skipped), a brokerage account's after the next month
+    card's on the one after the cuts nobody waited for (skipped), a brokerage account's after the next month
     ends. A list is downloaded or mailed when it is (K21): nothing is due."""
     if account in CARD_TYPES:
         cut = newest.cut_after(skipped + 1)
@@ -267,7 +267,7 @@ def _freshness(
         if newest is not None and account not in ds.closed
         else None
     )
-    # A quiet card's bank prints nothing while nothing moves on it: its next statement is never late, nor there to fetch.
+    # A quiet card's next statement is empty when its bank prints one at all: it is never late, nor asked for.
     late = due is not None and quiet is None and (today - due[0]).days > due[1]
     if newest is None:
         note = "yalnızca dekont ve banka bildirimlerinden biliniyor"

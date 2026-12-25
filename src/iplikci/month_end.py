@@ -153,7 +153,7 @@ def cut_text(cut: Cut) -> str:
 
 
 def quiet_said(q: Quiet) -> str:
-    """The statements a quiet card's bank did not print, said by their cuts: "18.11.2026 kesiminde ekstre beklenmedi:
+    """The statements of a quiet card nobody waited for, said by their cuts: "18.11.2026 kesiminde ekstre beklenmedi:
     kartın borcu ve hareketi yoktu" (analysis.Quiet)."""
     first, last = q.skipped[0], q.skipped[-1]
     cuts = (
@@ -217,8 +217,8 @@ class AccountClose:
     @property
     def to_fetch(self) -> bool:
         """The document that closes the month is there and nothing brings it by itself: the user downloads it. Never a
-        statement its bank has yet to make (to_come), one on its way by e-mail, nor a quiet card's, which its bank does
-        not print while nothing moves on the card."""
+        statement its bank has yet to make (to_come), one on its way by e-mail, nor a quiet card's, which is empty when
+        its bank prints one at all."""
         if self.status == MISSING:
             return True
         if self.status != WAITING or self.to_come or self.quiet is not None:
@@ -275,8 +275,8 @@ class AccountClose:
             return ""
         return (
             f"{range_text([self.quiet_days])} için ekstre beklenmiyor: {_day(self.quiet.cut)} ekstresinde ödenecek "
-            "borç yoktu ve kartta o günden beri hareket yok (banka harcama ve borç olmayan dönemin ekstresini "
-            "düzenlemez; kartı kullandıysanız ekstresini ekleyin)"
+            "borç yoktu ve kartta o günden beri hareket yok (banka böyle bir dönem için ekstre çıkarmayabilir, çıkarsa "
+            "da boştur; kartı kullandıysanız ekstresini ekleyin)"
         )
 
     def _awaited_note(self) -> list[str]:
@@ -289,8 +289,9 @@ class AccountClose:
             if self.quiet_days is None:  # else the quiet days' own note says why
                 parts.append(f"{_day(self.quiet.cut)} ekstresinden beri kartta borç ve hareket yok")
             parts.append(
-                f"{days} için yapacak bir şey yok: kart hareketsiz kalırsa, öbür belgeler {cut_text(self.awaited[-1])} "
-                "kesimini birkaç gün geçince ekstresiz kapanır"
+                f"{days} için bir şey yapmanız şart değil: kart hareketsiz kalırsa, öbür belgeler "
+                f"{cut_text(self.awaited[-1])} kesimini birkaç gün geçince ekstresiz kapanır; ekstresi çıkınca "
+                "gönderirseniz beklemeden kapanır"
             )
             return parts
         if month_of(self.last) == month_of(self.open[0][0]):

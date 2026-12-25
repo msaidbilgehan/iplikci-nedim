@@ -302,7 +302,7 @@ def test_without_the_money_it_lent_an_installment_stays_a_cash_advance(categoriz
     assert on_card == [(TransactionKind.CASH_ADVANCE, Decimal("740.00"))] * 3
 
 
-# --- a quiet card: a bank prints no statement for a period without spending or debt -----------------------------------
+# --- a quiet card: a period without spending or debt needs no statement -----------------------------------------------
 
 QUIET_CARD = Account("qnb-5678", "QNB Mastercard •5678", "QNB", AccountType.CREDIT_CARD, number="5678")
 PAID_ON = date(2026, 9, 19)  # the day the card's last debt was paid
@@ -443,7 +443,7 @@ def test_a_card_quiet_for_longer_than_the_active_days_is_no_longer_followed(cate
 
 
 def test_a_quiet_card_is_never_missing_a_document(categorizer):
-    # Its bank prints nothing while nothing moves on it, so there is no statement to download however long ago its
+    # While nothing moves on it a statement would be empty, so none of its is missing however long ago its
     # newest one is; the account whose lists stopped is the one missing one.
     ds = ledger(categorizer, *paid_off(), reaching(date(2026, 11, 24)))
     assert document_gaps(ds, today=date(2026, 12, 20)) == []

@@ -371,8 +371,8 @@ def paid_off_card(*later: ParseResult) -> list[ParseResult]:
 
 
 def test_a_month_waiting_only_for_a_quiet_cards_statement_closes_once_its_cut_has_passed(cat):
-    # The bank prints no statement for a period without spending or debt: on the 24th the documents are past the cut
-    # of 18 November and nothing moved on the card, so its October days need no statement.
+    # A period without spending or debt needs no statement: on the 24th the documents are past the cut of 18 November
+    # and nothing moved on the card, so its October days close without one.
     listed = listing(date(2026, 9, 1), date(2026, 11, 24))
     me = month(cat, date(2026, 11, 30), "2026-10", listed, *paid_off_card())
     quiet = by_label(me)["TEB Bonus •4321"]
@@ -384,8 +384,8 @@ def test_a_month_waiting_only_for_a_quiet_cards_statement_closes_once_its_cut_ha
     )
     assert quiet.note == (
         "19–31 Ekim için ekstre beklenmiyor: 18.10.2026 ekstresinde ödenecek borç yoktu ve kartta o günden beri "
-        "hareket yok (banka harcama ve borç olmayan dönemin ekstresini düzenlemez; kartı kullandıysanız ekstresini "
-        "ekleyin)"
+        "hareket yok (banka böyle bir dönem için ekstre çıkarmayabilir, çıkarsa da boştur; kartı kullandıysanız "
+        "ekstresini ekleyin)"
     )
     assert me.summary == (
         "Bütün hesapların belgeleri ayın tamamını kapsıyor ve tutarlı; TEB Bonus •4321 için ekstre beklenmiyor: borcu "
@@ -404,24 +404,28 @@ def test_a_month_waiting_only_for_a_quiet_cards_statement_closes_once_its_cut_ha
 
 
 def test_a_quiet_cards_next_statement_is_never_late_nor_asked_of_the_user(cat):
-    # On 28 December the documents still end at the cut of 18 December, so November waits for the card. Its bank
-    # printed nothing on 18 November and most likely prints nothing now: there is no statement to download.
+    # On 28 December the documents still end at the cut of 18 December, so November waits for the card. Its bank may
+    # print no statement, and one it prints is empty: it is not asked for, but sending it closes the days at once.
     listed = listing(date(2026, 9, 1), date(2026, 12, 18))
     me = month(cat, date(2026, 12, 28), "2026-11", listed, *paid_off_card())
     waiting = by_label(me)["TEB Bonus •4321"]
     assert (me.status, waiting.status) == (month_end.WAITING, month_end.WAITING)
     assert (waiting.late, waiting.to_come, waiting.to_fetch, me.closes_by) == (False, False, False, None)
     assert waiting.note.endswith(
-        "19–30 Kasım için yapacak bir şey yok: kart hareketsiz kalırsa, öbür belgeler ~18.12.2026 kesimini birkaç gün "
-        "geçince ekstresiz kapanır"
+        "19–30 Kasım için bir şey yapmanız şart değil: kart hareketsiz kalırsa, öbür belgeler ~18.12.2026 kesimini "
+        "birkaç gün geçince ekstresiz kapanır; ekstresi çıkınca gönderirseniz beklemeden kapanır"
     )
     # December holds none of the days without a statement: its note says itself why nothing is asked.
     december = by_label(month(cat, date(2026, 12, 28), "2026-12", listed, *paid_off_card()))["TEB Bonus •4321"]
     assert december.note == (
-        "18.10.2026 ekstresinden beri kartta borç ve hareket yok; 1–28 Aralık için yapacak bir şey yok: kart hareketsiz "
-        "kalırsa, öbür belgeler ~18.01.2027 kesimini birkaç gün geçince ekstresiz kapanır"
+        "18.10.2026 ekstresinden beri kartta borç ve hareket yok; 1–28 Aralık için bir şey yapmanız şart değil: kart "
+        "hareketsiz kalırsa, öbür belgeler ~18.01.2027 kesimini birkaç gün geçince ekstresiz kapanır; ekstresi çıkınca "
+        "gönderirseniz beklemeden kapanır"
     )
-    # Any document some days past the cut closes November, with no statement of the card.
+    # The empty statement the bank did print, or any document some days past the cut, closes November.
+    empty = card(date(2026, 12, 18), next_cut=date(2027, 1, 18))
+    closed = month(cat, date(2026, 12, 28), "2026-11", listed, *paid_off_card(empty))
+    assert closed.status == month_end.CLOSED and by_label(closed)["TEB Bonus •4321"].quiet is None
     listed = listing(date(2026, 9, 1), date(2026, 12, 24))
     assert month(cat, date(2026, 12, 28), "2026-11", listed, *paid_off_card()).status == month_end.CLOSED
 

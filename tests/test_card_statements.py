@@ -295,6 +295,14 @@ def test_a_qnb_statement_with_nothing_to_pay_reads_its_minimum_of_nought():
     assert (s.due_date, s.minimum_payment, s.credit_limit) == (None, Decimal(0), Decimal(120000))
 
 
+def test_a_qnb_statement_of_a_period_without_spending_or_debt_is_empty_and_verified():
+    # QNB prints one for a quiet card too: "Dönem içi harcamanız yoktur", from zero to zero, with the next cut.
+    terms = CardTerms(None, Decimal(0), Decimal(120000), date(2026, 12, 4))
+    s = only(read(qnb.card_statement(pages=((),), cut=date(2026, 11, 4), previous=Decimal(0), terms=terms)))
+    assert (s.previous, s.total, s.transactions, s.verified) == (Decimal(0), Decimal(0), [], True)
+    assert s.next_cut == date(2026, 12, 4)
+
+
 @pytest.mark.parametrize(
     "due", [date(2026, 2, 27), date(2026, 5, 29), date(2026, 8, 28), date(2026, 9, 28), date(2026, 12, 28)]
 )

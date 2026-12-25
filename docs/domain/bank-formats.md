@@ -466,6 +466,8 @@ uygulamasının paylaştığı, iki TEB hesabı arasındaki aktarmanın dekontu.
   ekstrelerde yoktur; o yüzden son ödeme tarihleri hiç okunmuyordu.)
 - Son sayfadaki not gelecek ekstreyi anlatır: "* Bir sonraki hesap kesim tarihiniz 04/11/2026, bir sonraki son ödeme
   tarihiniz 14/11/2026". İlki sonraki kesim olarak alınır.
+- QNB harcaması ve borcu olmayan dönem için de ekstre çıkarır: "Dönem içi harcamanız yoktur", satır yok, önceki bakiye
+  ve toplam 0.00. Doğrulanmış boş ekstredir; günlerini kapatır (v1.2.7).
 - Özet asgari tutarı ve kart limitini ABD biçimiyle yazar: "Asgari Ödeme Tutarı : 1,036.36 TL" (Ö'sü yazı tipine
   düşer), "Kredi Kartı Limiti : 120,000.00 TL". Ödenecek borcu olmayan ekstre asgari tutarı 0.00 yazar. Yanındaki
   "Asgari Ödeme Oranı", altındaki "Nakit Avans Limiti" ve "Kullanılabilir Limit" ile satırların altındaki yasal not

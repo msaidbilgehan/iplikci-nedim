@@ -88,7 +88,7 @@ def month(a: Analysis, month_: str, today: date) -> MonthEnd:
 
 def awaited(a: Analysis, cards: Iterable[str], today: date) -> list[str]:
     """What each of the cards (account ids) waits for after its newest statement, a line a card in the words Ay sonu
-    has for that statement's month: the next one with the day its bank makes it, or why a quiet card gets none.
+    has for that statement's month: the next one with the day its bank makes it, or why a quiet card needs none.
     Nothing for a card that waits for nothing (the user closed it, or its documents stopped long ago)."""
     names = account_labels(a)
     found: list[str] = []

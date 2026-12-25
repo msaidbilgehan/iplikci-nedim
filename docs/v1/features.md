@@ -533,12 +533,13 @@ MVP eşitliği · Çekirdek
   - henüz çıkmamış ekstre (v1.2.3, v1.2.6): banka ekstreyi kesimin gecesi yapar, bu yüzden kesim günü dahil durumu
     "Henüz çıkmadı"dır; not hangi gün çıkacağını ve o güne kadar yapacak bir şey olmadığını yazar. Kartın üstündeki
     cümle yalnızca kullanıcının indirmesi gereken belgeleri sayar, gerisi için "şimdilik yapacağınız bir şey yok" der,
-  - borcu olmayan ve kullanılmayan kart (v1.1.4): banka harcaması ve borcu olmayan dönem için ekstre düzenlemez.
+  - borcu olmayan ve kullanılmayan kart (v1.1.4): banka böyle bir dönem için ekstre çıkarmayabilir, çıkarsa da boştur.
     Kartın en yeni ekstresi ödenecek bir şey bırakmıyorsa ve o günden beri kartta hiçbir hareket görünmüyorsa
     (satır, dekont, bildirim, karta ödeme), belgeler sıradaki kesimi beş günden çok geçince o kesimin ekstresi
     beklenmez; günleri kapsanmış sayılır ve not bunu söyler ("19–31 Ekim için ekstre beklenmiyor: …"). Böyle bir
     kartın sonraki ekstresi de istenmez ve gecikmiş sayılmaz: not, kart hareketsiz kalırsa günlerin ekstresiz
-    kapanacağını yazar; Hesaplar, Pano ve Yapılacaklar da onu istemez (v1.2.6),
+    kapanacağını, ekstresi gönderilirse beklemeden kapanacağını yazar; Hesaplar, Pano ve Yapılacaklar da onu istemez
+    (v1.2.6, v1.2.7),
   - bankası e-postayla göndermeyen ekstre (v1.1.4): kartın en yeni ekstresini kesiminden sonraki beş gün içinde bir
     e-posta getirmediyse not "e-postayla gelir" demez; ekstreyi bankanın uygulamasından indirip Belge ekle'den ya da
     Telegram botundan göndermeyi söyler. Pano'nun gecikenler cümlesi ve Yapılacaklar da aynısını söyler,

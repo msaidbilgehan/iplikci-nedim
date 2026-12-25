@@ -64,7 +64,7 @@ TRANSFER_DAYS = (-1, 4)
 # followed: no statement is expected for it any more.
 ACTIVE_DAYS = 180
 # A card statement this long past its cut date is late: a bank that mails statements sends each within a few days of
-# its cut, and a quiet card's that has not come was never printed (quiet_cards).
+# its cut, and a quiet card's that has not come is no longer waited for (quiet_cards).
 LATE_DAYS = 5
 
 
@@ -90,14 +90,15 @@ class ReceiptLine:
 @dataclass(frozen=True, slots=True)
 class Quiet:
     """A credit card that went quiet: its newest statement leaves nothing to pay and no installment to come, and nothing
-    has moved on it since (no row, receipt or notice on the card, no payment to it). A bank prints no statement for a
-    period without spending or debt, and the next one starts from the same balance (statement_periods covers such a
-    gap once it comes). So the statements due by the documents' newest day are taken as never printed, and the days up
-    to the last of their cuts count as covered."""
+    has moved on it since (no row, receipt or notice on the card, no payment to it). A bank may print no statement for
+    a period without spending or debt, and one it does print is empty (QNB and İş Bankası print such ones: no row, from
+    zero to zero). The next one starts from the same balance either way (statement_periods covers such a gap once it
+    comes). So the statements due by the documents' newest day are not waited for, and the days up to the last of
+    their cuts count as covered."""
 
     account: str
     cut: date  # the newest statement's cut: quiet from the day after
-    skipped: tuple[Cut, ...]  # the cuts of the statements taken as never printed, oldest first: one at least
+    skipped: tuple[Cut, ...]  # the cuts of the statements not waited for, oldest first: one at least
 
     @property
     def until(self) -> date:
@@ -438,7 +439,7 @@ def quiet_cards(
 ) -> dict[str, Quiet]:
     """The credit cards that went quiet (Quiet), by account. How far time has gone is the documents' newest day (a
     statement's cut or a list's last day, a receipt's row), as for the accounts whose documents stopped (ACTIVE_DAYS):
-    a statement whose cut passed more than LATE_DAYS before it was never printed. A card quiet for longer than
+    a statement whose cut passed more than LATE_DAYS before it is not waited for. A card quiet for longer than
     ACTIVE_DAYS is no longer followed, as any account whose documents stopped: its quiet days end there. An account the
     user closed awaits nothing anyway."""
     reach = [s.cut_date for s in statements] + [line.txn.date for line in receipts]
