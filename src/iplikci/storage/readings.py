@@ -9,7 +9,7 @@ from collections.abc import Iterable
 from datetime import date
 from decimal import Decimal
 
-from ..domain.codes import AccountType, InvoiceKind, TransactionKind
+from ..domain.codes import AccountType, DocumentKind, InvoiceKind, TransactionKind
 from ..domain.models import (
     TRY,
     Account,
@@ -338,6 +338,16 @@ def kept_copy(db: Database, keys: Iterable[CopyKey]) -> str | None:
         if name is not None:
             return name
     return None
+
+
+def cards_read(db: Database, sha256: str) -> list[str]:
+    """The cards a kept document holds a statement of, by account id."""
+    rows = db.rows(
+        "SELECT DISTINCT s.account FROM statements s JOIN documents d ON d.sha256 = s.sha256 "
+        "WHERE s.sha256 = ? AND d.kind = ?",
+        (sha256, DocumentKind.CARD_STATEMENT),
+    )
+    return [str(r["account"]) for r in rows]
 
 
 def search(db: Database, query: str, limit: int = 50) -> list[tuple[str, str, str]]:

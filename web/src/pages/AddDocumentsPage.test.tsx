@@ -47,6 +47,7 @@ const PLAN: Plan = {
       document: null,
     },
   ],
+  awaited: [],
 };
 
 /** A file as a chosen folder gives it: with its place in the folder beside it. */

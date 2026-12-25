@@ -364,13 +364,16 @@ def _status(s: Session, args: Args) -> Json:
 def _plan_view(s: Session, p: intake.Plan, empty: str = "Alınacak belge yok.") -> Json:
     s.keep(p)
     changes = p.changes
-    return {
+    out: dict[str, Any] = {
         "plan_id": p.id,
         "changes": len(changes),
         "byAction": dict(Counter(intake.ACTION_LABELS.get(c.action, c.action) for c in changes)),
         "items": [intake.describe(c, s.ws) for c in changes[:200]],
         "note": "Hiçbir dosyaya dokunulmadı. Kullanıcı onaylarsa apply_inbox(plan_id) çağırın." if changes else empty,
     }
+    if again := intake.sent_again(s.ws, p.items):  # a card statement that is there already: what the card waits for
+        out["awaited"] = closing.awaited(s.current.get(), again, date.today())
+    return out
 
 
 def _import(s: Session, args: Args) -> Json:
@@ -2187,7 +2190,8 @@ TOOLS = (
         "Bu bilgisayardaki dosya, klasör, zip ya da mbox (e-posta arşivi) yollarındaki banka belgelerini okur ve "
         "arşive almanın planını plan_id ile döndürür; hiçbir dosyaya dokunmaz, asıllar hiçbir zaman taşınmaz. Plan "
         "her belge için ne olacağını söyler: yeni belge arşive (okunamayan ve para hareketi olmayan da), arşivde "
-        "olan için yalnızca kaynak kaydı, şirket belgesi hiç alınmaz. Arşive almak için kullanıcı onaylayınca "
+        "olan için yalnızca kaynak kaydı, şirket belgesi hiç alınmaz. Zaten arşivde olan bir kart ekstresi yeniden "
+        "verildiyse awaited kartın hangi ekstreyi beklediğini söyler. Arşive almak için kullanıcı onaylayınca "
         "apply_inbox.",
         _schema(
             ("paths",),

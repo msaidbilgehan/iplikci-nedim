@@ -203,6 +203,8 @@
     "renewed": "Plan yenilendi",
     "renewedText": "Planı gösterdikten sonra bir dosya değişti; yeni plan aşağıda. Uygun görürseniz yeniden onaylayın.",
     "nothing": "Alınacak belge yok",
+    "awaited_one": "Bu kartın ekstresi zaten vardı",
+    "awaited_other": "Bu kartların ekstresi zaten vardı",
     "plan": "Plan: {{actions}}",
     "planAction": "{{label}}: {{count}}",
     "caption": "Her dosyaya ne olacağı",

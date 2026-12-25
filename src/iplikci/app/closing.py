@@ -8,6 +8,7 @@ built again otherwise (month_end.build).
 """
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
@@ -15,9 +16,9 @@ from decimal import Decimal
 from .. import month_end
 from ..domain.codes import Certainty, EvidenceStatus, MonthStatus, StatementCheck
 from ..domain.models import Statement
-from ..insights import shift
+from ..insights import month_of, shift
 from ..month_end import ACCOUNT_STATUS, AccountClose, MonthEnd, Totals
-from .analysis import Analysis
+from .analysis import Analysis, account_labels
 from .rows import Rows, RowView, certainty_of, view
 
 # What the API names from here: the use cases, their records and the codes they carry.
@@ -32,6 +33,7 @@ __all__ = [
     "Regular",
     "StatementCheck",
     "Totals",
+    "awaited",
     "check_of",
     "month",
     "months",
@@ -81,6 +83,23 @@ def month(a: Analysis, month_: str, today: date) -> MonthEnd:
     found = next((m for m in _closed(a, today) if m.month == month_), None)
     if found is None:
         [found] = month_end.build(a.dataset, a.insights, today, months=[month_])
+    return found
+
+
+def awaited(a: Analysis, cards: Iterable[str], today: date) -> list[str]:
+    """What each of the cards (account ids) waits for after its newest statement, a line a card in the words Ay sonu
+    has for that statement's month: the next one with the day its bank makes it, or why a quiet card gets none.
+    Nothing for a card that waits for nothing (the user closed it, or its documents stopped long ago)."""
+    names = account_labels(a)
+    found: list[str] = []
+    for card in cards:
+        cuts = [s.cut_date for s in a.dataset.statements if s.account == card]
+        if not cuts:
+            continue
+        me = month(a, month_of(max(cuts)), today)
+        ac = next((x for x in me.accounts if x.account.id == card), None)
+        if ac is not None and (ac.status is MonthStatus.WAITING or ac.quiet_days is not None):
+            found.append(f"{names[card]}: {ac.note}.")
     return found
 
 

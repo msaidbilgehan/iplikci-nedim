@@ -3,6 +3,7 @@ folder is taken in without a plan once it is quiet."""
 
 import os
 import time
+from datetime import date
 from urllib.parse import quote
 
 import pytest
@@ -12,23 +13,27 @@ from iplikci.api.app import create_app
 from iplikci.api.context import Context
 from iplikci.app import background, uploads
 from iplikci.domain.codes import SourceKind
-from iplikci.fakes import vakifbank
+from iplikci.fakes import garanti, vakifbank
 from iplikci.ingest.inbox import InboxWatcher
 from iplikci.storage import audit, documents, events
 
-from conftest import FEBRUARY, put
+from conftest import FEBRUARY, add, put
 
 TOKEN = "deneme-belirteci"
 BASE = "http://127.0.0.1:8643"
 OWN_PAGE = {"Origin": BASE, "X-Iplikci": "1"}
 
 
-@pytest.fixture
-def client(ws) -> TestClient:
-    client = TestClient(create_app(Context(ws=ws, token=TOKEN)), base_url=BASE)
+def client_on(ws, today: date) -> TestClient:
+    client = TestClient(create_app(Context(ws=ws, token=TOKEN, today=lambda: today)), base_url=BASE)
     url = client.post("/api/login-links", headers={"Authorization": f"Bearer {TOKEN}"}).json()["url"]
     client.get(url, follow_redirects=False)
     return client
+
+
+@pytest.fixture
+def client(ws) -> TestClient:
+    return client_on(ws, date(2026, 11, 3))
 
 
 def upload(client: TestClient, name: str, data: bytes, batch: str = "") -> dict:
@@ -60,6 +65,30 @@ def test_an_upload_waits_for_its_plan_and_goes_into_the_vault_on_confirmation(cl
     with ws.db() as db:
         assert documents.sources(db, doc.sha256)[0].kind is SourceKind.UPLOAD
     assert not (ws.layout.staging / uploads.UPLOADS / first["batch"]).exists()  # the staging copy left
+
+
+def test_a_card_statement_that_is_there_already_says_which_one_the_card_waits_for(ws):
+    add(ws, "ekstre.pdf", garanti.bonus_statement())  # cut on 5 October, the next on 4 November
+
+    def plan(data: bytes, day: date) -> dict:
+        client = client_on(ws, day)
+        batch = upload(client, "ekstre.pdf", data)["batch"]
+        return client.post("/api/inbox/plan", json={"upload": batch}, headers=OWN_PAGE).json()
+
+    copy = plan(garanti.bonus_statement() + b"\n%", date(2026, 11, 4))
+    assert [i["label"] for i in copy["items"]] == [
+        "bu belge zaten var — bu dosyası da arşive alınacak, işlemleri bir kez sayılır"
+    ]
+    [told] = copy["awaited"]
+    assert told.startswith(
+        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim için 4 Kasım kesimli ekstre "
+        "bekleniyor; ekstre kesimin ertesi günü çıkar (05.11.2026), o güne kadar yapacak bir şey yok"
+    )
+    same = plan(garanti.bonus_statement(), date(2026, 11, 5))
+    assert "bekleniyor; ekstre çıktı; banka bu kartın" in same["awaited"][0]
+    # A new statement, or an account's list, needs no such word.
+    assert plan(garanti.bonus_statement(cut=date(2026, 9, 5)), date(2026, 11, 4))["awaited"] == []
+    assert plan(FEBRUARY, date(2026, 11, 4))["awaited"] == []
 
 
 def test_the_same_file_twice_in_a_batch_is_one_file(client):

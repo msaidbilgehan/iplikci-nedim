@@ -285,6 +285,16 @@ function PlanView({ plan, refused, renewed, applying, onApply, onReset }: PlanVi
           </Table>
         </>
       )}
+      {plan.awaited.length > 0 ? (
+        // A card statement sent again: the user is after a later one, so what the card waits for is said here too.
+        <Alert tone="neutral" title={t("upload.awaited", { count: plan.awaited.length })}>
+          <ul className="flex flex-col gap-1">
+            {plan.awaited.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {plan.changes > 0 ? (
           <Button onClick={() => void onApply()} disabled={applying}>

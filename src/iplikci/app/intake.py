@@ -61,7 +61,7 @@ COPY = "copy"
 # What a plan item is called, by its action (a document's status when it is kept, else the verdict).
 ACTION_LABELS = {
     DocumentStatus.PROCESSED: "arşive alınacak",
-    COPY: "aynı belgenin başka bir dosyası — arşive alınacak, defterde birleşir",
+    COPY: "bu belge zaten var — bu dosyası da arşive alınacak, işlemleri bir kez sayılır",
     DocumentStatus.UNREADABLE: "okunamadı — arşive alınacak, elle bakın",
     DocumentStatus.UNPROCESSED: "para hareketi yok — arşive alınacak",
     Verdict.KNOWN: "zaten arşivde",
@@ -73,7 +73,7 @@ ACTION_LABELS = {
 # What became of a plan item once the plan was applied, by its action: the Telegram bot's answer (ADR-0021).
 ACTION_DONE = {
     DocumentStatus.PROCESSED: "arşive alındı",
-    COPY: "aynı belgenin başka bir dosyası; arşive alındı, defterde birleşir",
+    COPY: "bu belge zaten vardı; bu dosyası da arşive alındı, işlemleri bir kez sayılır",
     DocumentStatus.UNREADABLE: "okunamadı; arşive alındı, Belgeler ekranında elle bakın",
     DocumentStatus.UNPROCESSED: "para hareketi yok; arşive alındı",
     Verdict.KNOWN: "zaten arşivde",
@@ -496,6 +496,19 @@ def describe(c: Candidate, ws: Workspace) -> dict[str, object]:
             "check": result.title or "",
         }
     return out
+
+
+def sent_again(ws: Workspace, items: Iterable[Candidate]) -> list[str]:
+    """The cards a statement the vault already held came again for, as another file of it or as its very bytes: their
+    account ids, each once. Who sends one again is usually after a later one: closing.awaited says which."""
+    found: dict[str, None] = {}
+    with ws.db() as db:
+        for c in items:
+            if c.action == COPY and c.result is not None:
+                found.update(dict.fromkeys(s.account for s in c.result.statements if not s.is_account))
+            elif c.verdict is Verdict.KNOWN:
+                found.update(dict.fromkeys(readings.cards_read(db, c.sha256)))
+    return list(found)
 
 
 def kind_counts(items: Iterable[Candidate]) -> Counter[DocumentKind]:

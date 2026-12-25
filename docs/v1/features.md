@@ -170,6 +170,9 @@ G1 · Çekirdek
   gönderilen belge, Belge ekle ekranındaki bir yükleme gibi alınır; göndermek onaydır, plan gösterilmez.
   - Bot belgeyi getiren iletiye yanıt verir: arşivdeki adı ve ne olduğu; ekstre ve hesap dökümünde satır sayısı ve
     denetimi. Zip ve e-posta dosyası belge belge yanıtlanır. Belgenin kaynağı "Telegram"dır.
+  - Zaten arşivde olan bir kart ekstresi yeniden gönderilirse bot belgenin zaten var olduğunu ve kartın neyi
+    beklediğini yazar: sonraki kesimi, ekstrenin çıkacağı günü ya da kart durgun olduğu için ekstre beklenmediğini,
+    Ay sonu'nun sözleriyle. Belge ekle ekranının planı ve MCP'nin içe aktarma planı da aynısını söyler (v1.2.6).
   - Fotoğraf, 20 MB'den büyük dosya, belge olmayan dosya ve gruptan gelen belge alınmaz; bot ne yapılacağını yazar.
     Başka bir sohbetten gelen hiçbir şey indirilmez ya da yanıtlanmaz (test edilir).
   - Her ileti bir kez işlenir; bir belge iki kez kuyruğa girmez, yarıda kalan indirme yeniden denenir (test edilir).

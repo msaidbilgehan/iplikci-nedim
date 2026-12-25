@@ -35,9 +35,10 @@ from ..notify.channels import CONFLICT, FILE_LIMIT, TOO_LARGE, Fetch, Post, Send
 from ..settings import config
 from ..storage import audit, feed_state, jobs
 from ..storage.db import Database
-from . import intake, kinds, notify, sync, uploads
+from . import closing, intake, kinds, notify, sync, uploads
+from .analysis import analyze
 from .notify import BOT, OFFSET, PAIRING, NotifyError, PostFor
-from .workspace import Workspace
+from .workspace import Busy, Workspace
 
 log = logging.getLogger("iplikci.telegram")
 
@@ -400,14 +401,27 @@ def _drop_empty(folder: Path) -> None:
 
 
 def said(ws: Workspace, applied: intake.Applied) -> str:
-    """The answer to a document sent to the bot: what became of each document in it (a zip's, an e-mail's)."""
+    """The answer to a document sent to the bot: what became of each document in it (a zip's, an e-mail's), and for a
+    card statement that was there already what the card waits for (closing.awaited)."""
     lines = [_line(ws, c) for c in applied.items if c.verdict is not intake.Verdict.ARCHIVE]
     if not lines:
         return "Dosyada belge bulunamadı."
     shown = lines[:_SHOWN]
     if len(lines) > _SHOWN:
         shown.append(f"… ve {len(lines) - _SHOWN} belge daha; hepsi Belgeler ekranında.")
-    return "\n".join(shown)
+    return "\n".join(shown + _awaited(ws, applied))
+
+
+def _awaited(ws: Workspace, applied: intake.Applied) -> list[str]:
+    """What the cards whose statement was there already wait for (closing.awaited)."""
+    again = intake.sent_again(ws, applied.items)
+    if not again:
+        return []
+    try:
+        a = analyze(ws)
+    except Busy:  # another process holds the documents: they are taken in, and the answer stands without it
+        return []
+    return closing.awaited(a, again, a.today)
 
 
 def _line(ws: Workspace, c: intake.Candidate) -> str:

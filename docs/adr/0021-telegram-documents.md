@@ -53,6 +53,9 @@ kanalını ve [ADR-0009](0009-network-egress-policy.md)'un Telegram bağlantıs�
   bunu anahtarın altında söyler; kullanıcı belgeyi sohbetten silebilir.
 - Yanıtlara ayrıntı düzeyi (ADR-0010) uygulanmaz. Belgenin kendisi zaten Telegram'dan geçti; yanıt ondan fazlasını
   söylemez ve tutar taşımaz.
+  - Not (2026-12-25, v1.2.6): zaten arşivde olan bir kart ekstresine verilen yanıt, kartın hangi ekstreyi beklediğini
+    de yazar: sonraki kesim, ekstrenin çıkacağı gün, bankanın onu e-postayla gönderip göndermediği ya da kartın
+    hareketsiz olduğu. Tutar yine yazılmaz.
 - İndirme adresi belirteci taşır (`/file/bot<belirteç>/…`). Hata iletileri ve günlük adresi yazmaz.
 - İndirilen belge güvenilmeyen girdidir: her belge gibi kendi sürecinde okunur (ADR-0005), adı yükleme gibi
   temizlenir.

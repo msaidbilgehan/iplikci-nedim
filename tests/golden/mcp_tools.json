@@ -81,7 +81,7 @@
   {
     "name": "import_documents",
     "title": "Belge içe aktar",
-    "description": "Bu bilgisayardaki dosya, klasör, zip ya da mbox (e-posta arşivi) yollarındaki banka belgelerini okur ve arşive almanın planını plan_id ile döndürür; hiçbir dosyaya dokunmaz, asıllar hiçbir zaman taşınmaz. Plan her belge için ne olacağını söyler: yeni belge arşive (okunamayan ve para hareketi olmayan da), arşivde olan için yalnızca kaynak kaydı, şirket belgesi hiç alınmaz. Arşive almak için kullanıcı onaylayınca apply_inbox.",
+    "description": "Bu bilgisayardaki dosya, klasör, zip ya da mbox (e-posta arşivi) yollarındaki banka belgelerini okur ve arşive almanın planını plan_id ile döndürür; hiçbir dosyaya dokunmaz, asıllar hiçbir zaman taşınmaz. Plan her belge için ne olacağını söyler: yeni belge arşive (okunamayan ve para hareketi olmayan da), arşivde olan için yalnızca kaynak kaydı, şirket belgesi hiç alınmaz. Zaten arşivde olan bir kart ekstresi yeniden verildiyse awaited kartın hangi ekstreyi beklediğini söyler. Arşive almak için kullanıcı onaylayınca apply_inbox.",
     "inputSchema": {
       "type": "object",
       "properties": {

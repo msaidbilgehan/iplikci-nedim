@@ -1848,6 +1848,7 @@ export interface PlanOut {
   changes: number;
   by_action: Record<string, number>;
   items: PlanItemOut[];
+  awaited: string[];
 }
 
 export interface PriceChangeOut {

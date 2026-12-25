@@ -37,6 +37,7 @@ const PLAN: Plan = {
       },
     },
   ],
+  awaited: [],
 };
 
 const open = (path = "/belgeler") => renderScreen(<DocumentsPage />, { path });
@@ -312,6 +313,26 @@ describe("DocumentsPage: adding documents", () => {
     expect(plans).toBe(2);
   });
 
+  it("says what a card waits for when its statement was there already", async () => {
+    // The service's words: the next statement and the day its bank makes it.
+    const awaited = [
+      "Örnek Kart •1234: Ekim ekstresi (18.10.2026 kesimli) geldi; 19–31 Ekim için 18 Kasım kesimli ekstre bekleniyor.",
+    ];
+    server.use(
+      http.post("/api/uploads", () =>
+        HttpResponse.json({ batch: "0123456789abcdef", status: "eklendi", name: "ekstre.pdf", reason: "" }),
+      ),
+      http.post("/api/inbox/plan", () =>
+        HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, items: [], awaited }),
+      ),
+    );
+    open();
+    await userEvent.upload(screen.getByLabelText("Dosya seç", { selector: "input" }), new File(["x"], "ekstre.pdf"));
+    expect(await screen.findByText("Alınacak belge yok")).toBeInTheDocument();
+    expect(screen.getByText("Bu kartın ekstresi zaten vardı")).toBeInTheDocument();
+    expect(screen.getByText(awaited[0]!)).toBeInTheDocument();
+  });
+
   it("names the files the service refused and why", async () => {
     server.use(
       http.post("/api/uploads", () =>
@@ -322,7 +343,7 @@ describe("DocumentsPage: adding documents", () => {
           reason: "desteklenmeyen dosya türü",
         }),
       ),
-      http.post("/api/inbox/plan", () => HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, items: [] })),
+      http.post("/api/inbox/plan", () => HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, items: [], awaited: [] })),
     );
     open();
     await userEvent.upload(screen.getByLabelText("Dosya seç", { selector: "input" }), new File(["x"], "notlar.txt"), {

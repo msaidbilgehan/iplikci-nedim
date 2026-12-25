@@ -129,6 +129,19 @@ def test_import_then_apply_keeps_the_documents_where_they_were(server, ws, tmp_p
     assert nothing["changes"] == 0 and nothing["note"] == "Bu yollarda yeni belge yok."
 
 
+def test_an_imported_card_statement_that_is_there_already_says_which_one_the_card_waits_for(server, ws, tmp_path):
+    folder = put(tmp_path / "Downloads" / "ekstre.pdf", garanti.bonus_statement()).parent
+    new, _ = call(server, "import_documents", paths=[str(folder)])
+    assert "awaited" not in new
+    call(server, "apply_inbox", plan_id=new["plan_id"])
+    known, _ = call(server, "import_documents", paths=[str(folder)])
+    assert known["changes"] == 0
+    [told] = known["awaited"]
+    assert told.startswith(
+        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim için 4 Kasım kesimli ekstre bekleniyor"
+    )
+
+
 def test_fetch_email_without_an_account_says_how_to_set_it_up(server):
     text, failed = call(server, "fetch_email")
     assert failed and text == "E-posta bağlantısı kurulmadı."

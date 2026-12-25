@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from ...app import intake, uploads
+from ...app import closing, intake, uploads
 from ...app.workspace import Busy, StalePlan
 from ..context import Context, context_of
 from ..problems import Problem
@@ -62,6 +62,7 @@ class PlanOut(BaseModel):
     changes: int
     by_action: dict[str, int]
     items: list[PlanItemOut]
+    awaited: list[str]  # for each card whose statement was there already: what it waits for, in a Turkish line
 
 
 class ApplyIn(BaseModel):
@@ -132,7 +133,20 @@ def plan(request: Request, body: PlanIn) -> PlanOut:
         changes=len(changes),
         by_action=by_action,
         items=[PlanItemOut.model_validate(intake.describe(c, context.ws)) for c in changes[:500]],
+        awaited=_awaited(context, found),
     )
+
+
+def _awaited(context: Context, found: intake.Plan) -> list[str]:
+    """What the cards whose statement is there already wait for; nothing while the documents are being read, as the
+    plan stands without it."""
+    cards = intake.sent_again(context.ws, found.items)
+    if not cards:
+        return []
+    try:
+        return closing.awaited(context.analysis.get(), cards, context.today())
+    except Busy:
+        return []
 
 
 @router.post("/api/inbox/apply")

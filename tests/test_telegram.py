@@ -7,15 +7,16 @@ import json
 import threading
 import zipfile
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
 from iplikci import cli, egress
 from iplikci.app import background, intake, kinds, notify, telegram
+from iplikci.app.analysis import analyze
 from iplikci.app.workspace import Busy, Workspace
 from iplikci.domain.codes import Actor, Channel, ChannelStage, SourceKind
-from iplikci.fakes import teb
+from iplikci.fakes import garanti, teb
 from iplikci.ingest.telegram import BotWatcher, Heard
 from iplikci.notify import channels
 from iplikci.notify.channels import FILE_LIMIT, TOO_LARGE, SendError
@@ -347,6 +348,42 @@ def test_the_same_document_sent_again_is_told_known(ws, paired):
     assert run_documents(ws) == [1, 0]
     assert len(archive(ws)) == 1
     assert paired.answers()[1] == "ocak-yeniden.xls: zaten arşivde"
+
+
+def test_a_card_statement_sent_again_is_answered_with_the_one_the_card_waits_for(ws, paired, monkeypatch):
+    # Asked for the statement cut on 4 November, on that very day the user finds only the last one in the bank's app:
+    # another file of it first, then the same bytes.
+    monkeypatch.setattr(telegram, "analyze", lambda ws: analyze(ws, today=date(2026, 11, 4)))
+    october = garanti.bonus_statement()
+    paired.document(1, "ekstre.pdf", october)
+    paired.document(2, "ekstre-yeniden.pdf", october + b"\n%")
+    paired.document(3, "ekstre.pdf", october)
+    telegram.listen(ws, wait=0)
+    assert run_documents(ws) == [1, 1, 0]
+    new, copy, same = paired.answers()
+    assert new.endswith("Ekstre.pdf: arşive alındı (11 satır; bankanın toplamıyla tutarlı)")  # nothing to add
+    awaited = (
+        "Garanti Bonus •1234: Ekim ekstresi (05.10.2026 kesimli) geldi; 6–31 Ekim için 4 Kasım kesimli ekstre "
+        "bekleniyor; ekstre kesimin ertesi günü çıkar (05.11.2026), o güne kadar yapacak bir şey yok; banka bu kartın "
+        "ekstresini size e-postayla göndermiyor: çıkınca bankanın uygulamasından indirip Belge ekle'den ya da Telegram "
+        "botundan gönderin."
+    )
+    became, told = copy.split("\n")
+    assert became.endswith(
+        "Ekstre.pdf: bu belge zaten vardı; bu dosyası da arşive alındı, işlemleri bir kez sayılır "
+        "(11 satır; bankanın toplamıyla tutarlı)"
+    )
+    assert told == awaited
+    assert same.split("\n") == ["ekstre.pdf: zaten arşivde", awaited]
+
+    def busy(ws):
+        raise Busy("meşgul")
+
+    monkeypatch.setattr(telegram, "analyze", busy)  # another process reads the documents: the answer goes without it
+    paired.document(4, "ekstre.pdf", october)
+    telegram.listen(ws, wait=0)
+    run_documents(ws)
+    assert paired.answers()[3] == "ekstre.pdf: zaten arşivde"
 
 
 def test_a_zip_is_answered_document_by_document(ws, paired):
