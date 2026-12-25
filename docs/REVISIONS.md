@@ -11,6 +11,18 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2026-12-25 (86) — Banka çıkarmadan istenmeyen ekstre (v1.2.6):
+  - [Yorum ve ay sonu kuralları](domain/interpretation.md), "Beklenen belgeler": ekstre kesimin ertesi günü vardır;
+    kullanıcıdan yalnızca ortada olan ve kendiliğinden gelmeyecek belge istenir; beklenen ekstre kesim günüyle
+    adlandırılır.
+  - [Defter kuralları](domain/ledger.md), "Kapsama ve tam aylar": durgun kartın indirilecek bir ekstresi yoktur.
+  - [Özellikler](v1/features.md), F02, F06 ve F11; [ADR-0021](adr/0021-telegram-documents.md): botun, zaten arşivde
+    olan bir kart ekstresine yanıtı.
+  - Kullanıcı Garanti kartının Kasım ekstresini verdiği hâlde Ay sonu'nun hâlâ beklediğini gördü. Beklenen, o gün
+    kesilen bir sonraki ekstreydi: 1.2.3'ün "Henüz kesilmedi"si kesim günü başlarken kalkmış, ekran henüz
+    çıkmamış bir ekstreyi istemişti; bot da elindekini yeniden gönderen kullanıcıya neyin beklendiğini
+    söylememişti.
+
 - 2026-12-23 (85) — İki İş Bankası hesabı arasındaki havalenin dekontu (v1.2.5):
   - [Banka biçimleri](domain/bank-formats.md), İş Bankası: e-Dekont'un iki düzeni; havalede kullanıcının tarafını
     belgeyi açan ad söyler.

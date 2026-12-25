@@ -700,6 +700,20 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     `analysis.one_list_per_day` takes the list naming more of the day's other sides before the one reaching further;
     the annotation came back to its row by itself.
 
+- v1.2.6 (2026-12-25): the user sent a card's statement again and still saw "Bekleniyor": it was the day the next one
+  was cut, and v1.2.3's "Henüz kesilmedi" had gone at midnight.
+  - A bank makes a statement in the night after its cut (`Cut.out`, the day after): the number of every Garanti
+    statement carries the time it was made, and İş Bankası mails its own the next day at the earliest. So
+    `AccountClose.to_come` holds through the cut day (the badge is "Henüz çıkmadı" now), and "indirip gönderin" is said
+    from the day after.
+  - An awaited statement is named by its cut (`AccountClose.waiting_for`: "19–31 Ekim için 18 Kasım kesimli ekstre").
+    Named by its days, as since v0.10.3, it was taken for the month's own; the note first says that one has come.
+  - A document is asked of the user only when it is there and nothing brings it by itself (`AccountClose.to_fetch`,
+    MCP `toFetch`); the Ay sonu card counts by it. A quiet card's next statement is never late, to fetch or a gap in
+    the to-do list: its days close once the other documents pass the cut.
+  - A card statement sent again (`intake.sent_again`) is answered with what the card waits for (`closing.awaited`, in
+    the words of that month's note): by the bot, on Belge ekle (`PlanOut.awaited`) and in MCP's import plan.
+
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
 The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with no migrated data and collects its own.

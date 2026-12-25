@@ -4,6 +4,30 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.2.6] — 2026-12-25 — Banka çıkarmadan istenmeyen ekstre
+
+### Düzeltilenler
+
+- Ay sonu, beklediği kart ekstresini kesim günü gelince istiyordu ("Bekleniyor", "indirip gönderin"). Banka ekstreyi
+  kesimin gecesi hazırlar: kesim günü uygulamasında hâlâ bir önceki ekstre vardır, kullanıcı da onu yeniden
+  gönderiyordu.
+  - Ekstrenin durumu kesim günü dahil "Henüz çıkmadı"dır. Not hangi gün çıkacağını ve o güne kadar yapacak bir şey
+    olmadığını söyler; indirip göndermenizi ancak ekstre çıkınca ister.
+  - Beklenen ekstre kesim günüyle adlandırılır: "19–31 Ekim için 18 Kasım kesimli ekstre". Önceki yazılış ("19–31
+    Ekim, 19 Ekim–18 Kasım ekstresinde") Ekim'in kendi ekstresi sanılabiliyordu. Not, ayın kendi ekstresi geldiyse
+    bunu da yazar.
+  - Hesapların kapanışı bölümü yalnızca indirmeniz gereken belgeleri sayar; öbür hesaplar için şimdilik yapacağınız
+    bir şey olmadığını söyler.
+- Borcu ve hareketi olmayan bir kartın sonraki ekstresi, banka onu büyük olasılıkla hiç çıkarmayacağı hâlde birkaç gün
+  "gecikti, indirip gönderin" diye istenebiliyordu. Ay sonu, Hesaplar, Pano ve Yapılacaklar böyle bir kartın
+  ekstresini artık istemez: kart hareketsiz kalırsa günleri ekstresiz kapanır.
+
+### Değişenler
+
+- Zaten arşivde olan bir kart ekstresini yeniden gönderdiğinizde Telegram botu, belgenin zaten var olduğunu ve kartın
+  hangi kesimin ekstresini beklediğini yazar. Belge ekle ekranı da planın altında aynısını söyler. Önceden yalnızca
+  "aynı belgenin başka bir dosyası" yazıyordu.
+
 ## [1.2.5] — 2026-12-23 — İki İş Bankası hesabı arasındaki havalenin dekontu
 
 ### Düzeltilenler
