@@ -79,14 +79,16 @@ function useOpen(): [open: string, line: (id: string) => { id: string; isOpen: b
   const [params, setParams] = useSearchParams();
   const open = params.get(OPEN) ?? "";
   const pressed = useRef(""); // the line opened by its own button, which is in view and has the focus
-  const isFirst = useRef(true);
+  const before = useRef(open); // the line open until now; the page's first one leaves the focus where a page begins
   useEffect(() => {
-    const line = open && open !== pressed.current ? document.getElementById(lineId(open)) : null;
-    line?.scrollIntoView({ block: "center", behavior: "instant" });
-    if (!isFirst.current) {
-      line?.querySelector("button")?.focus({ preventScroll: true }); // the link was in a line that closed
+    if (open && open !== pressed.current) {
+      const line = document.getElementById(lineId(open));
+      line?.scrollIntoView({ block: "nearest", behavior: "instant" }); // its name in view, however long it is
+      if (open !== before.current) {
+        line?.querySelector("button")?.focus({ preventScroll: true }); // the link was in a line that closed
+      }
     }
-    isFirst.current = false;
+    before.current = open;
     pressed.current = "";
   }, [open]);
   const toggle = (id: string): void => {

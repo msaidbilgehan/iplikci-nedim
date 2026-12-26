@@ -240,6 +240,9 @@
   min-height: 3.25rem;
   padding-block: 0.375rem;
 }
+:root[data-look="thread"] .settings .line:focus-visible {
+  outline-offset: -2px; /* its text begins right under it */
+}
 .settings .line span {
   font-size: 0.9375rem;
   font-weight: 500;
