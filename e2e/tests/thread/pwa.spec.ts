@@ -5,8 +5,8 @@
 import { expect, test } from "@playwright/test";
 
 test("arayüz uygulama olarak kurulabilir ve kabuğunu saklayan hizmet çalışanı başlar", async ({ page }) => {
-  await page.goto("/sistem");
-  await expect(page.getByRole("heading", { level: 1, name: "Sistem" })).toBeVisible();
+  await page.goto("/ayarlar");
+  await expect(page.getByRole("heading", { level: 1, name: "Ayarlar" })).toBeVisible();
   const manifest = await page.evaluate(async () => {
     const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
     const answer = await fetch(link?.href ?? "", { credentials: "omit" });

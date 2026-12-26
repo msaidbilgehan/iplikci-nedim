@@ -1,13 +1,13 @@
 // The end-to-end tests (ADR-0008, architecture §23): the service runs on a demo data folder built from fake
 // documents, the interface is the one the service serves from its build (`npm run build` in web/ first), and every
-// test runs in the light and the dark theme. Nothing here reaches the real data folder, the keychain or the network.
+// test runs in the light and the dark theme: tests/thread on the interface a browser opens, tests/classic on the older
+// one it can go back to (ADR-0027). Nothing here reaches the real data folder, the keychain or the network.
 
 import { defineConfig } from "@playwright/test";
 
-import { BASE_URL, STATE } from "./service";
+import { BASE_URL, CLASSIC_STATE, STATE } from "./service";
 
 export default defineConfig({
-  testDir: "./tests",
   globalSetup: "./global-setup.ts",
   globalTeardown: "./global-teardown.ts",
   fullyParallel: true,
@@ -28,7 +28,9 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "acik", use: { colorScheme: "light" } },
-    { name: "koyu", use: { colorScheme: "dark" } },
+    { name: "ip-acik", testDir: "./tests/thread", use: { colorScheme: "light" } },
+    { name: "ip-koyu", testDir: "./tests/thread", use: { colorScheme: "dark" } },
+    { name: "acik", testDir: "./tests/classic", use: { colorScheme: "light", storageState: CLASSIC_STATE } },
+    { name: "koyu", testDir: "./tests/classic", use: { colorScheme: "dark", storageState: CLASSIC_STATE } },
   ],
 });

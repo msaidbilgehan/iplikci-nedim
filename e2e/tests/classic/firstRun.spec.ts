@@ -1,6 +1,6 @@
 // The first run on the service itself (F17, ADR-0017): with nothing set up yet, opening the interface through a
 // one-time login link, as the installed app opens it, leads to the setup wizard by itself, and only once a session.
-// This file starts a service of its own on a new, empty data folder, not the demo's (../ownService.ts: its own free
+// This file starts a service of its own on a new, empty data folder, not the demo's (../../ownService.ts: its own free
 // port, the tests' made-up token, no channel and no rate provider). Each theme's project runs its own.
 
 import { rmSync } from "node:fs";
@@ -9,14 +9,15 @@ import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
-import { loginLink, type OwnService, startOwnService } from "../ownService";
-import { STATE_DIR } from "../service";
+import { loginLink, type OwnService, startOwnService } from "../../ownService";
+import { STATE_DIR } from "../../service";
 
 const STARTUP_MS = 90_000; // the first start makes the data folder, on a machine busy with the other tests
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
-// Not the demo's session: this service gives its own.
+// Not the demo's session: this service gives its own, and its address has to be told which interface is asked for.
 test.use({ storageState: { cookies: [], origins: [] } });
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem("iplikci.interface", "classic")));
 
 let service: OwnService | undefined;
 let base = "";

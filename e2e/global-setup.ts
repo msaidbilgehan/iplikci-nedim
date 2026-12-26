@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 
 import { request } from "@playwright/test";
 
-import { BASE_URL, PORT, RUN, STATE, STATE_DIR, TOKEN } from "./service";
+import { BASE_URL, CLASSIC_STATE, PORT, RUN, STATE, STATE_DIR, TOKEN } from "./service";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const STARTUP_MS = 60_000;
@@ -56,6 +56,8 @@ export default async function globalSetup(): Promise<void> {
   if (!opened.ok()) {
     throw new Error(`the login link did not open a session: HTTP ${opened.status()}`);
   }
-  await api.storageState({ path: STATE });
+  const state = await api.storageState({ path: STATE });
   await api.dispose();
+  const localStorage = [{ name: "iplikci.interface", value: "classic" }]; // web/src/lib/preferences.ts
+  writeFileSync(CLASSIC_STATE, JSON.stringify({ ...state, origins: [{ origin: BASE_URL, localStorage }] }));
 }
