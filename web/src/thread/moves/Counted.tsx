@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useAskTransaction, useCorrection } from "../../api/queries";
+import { askTransaction, useCorrection } from "../../api/queries";
 import type { TransactionDetail } from "../../api/types";
 import { shortName } from "../lib/names";
 import { NoRule, useLearn, useRuleUndo } from "../lib/useRuleEdit";
@@ -78,7 +78,6 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
   const correction = useCorrection(row.fingerprint);
   const learn = useLearn();
   const takeBack = useRuleUndo();
-  const ask = useAskTransaction();
   const fail = (error: unknown): void =>
     say(error instanceof NoRule ? t("row.noRule") : t("row.failed", { error: reasonOf(error) }));
   const setOwn = (chosen: string): Promise<unknown> => correction.mutateAsync({ category: chosen });
@@ -89,7 +88,7 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
   };
   /** Teach the place, its own word gone; when the rules say so already, there is nothing to teach. */
   const teach = async (chosen: string): Promise<void> => {
-    if (own && (await ask(row.fingerprint)).row.category === chosen) {
+    if (own && (await askTransaction(row.fingerprint)).row.category === chosen) {
       say(t("row.doneBack"), () => setOwn(own));
       return;
     }

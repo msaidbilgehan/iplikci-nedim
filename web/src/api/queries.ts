@@ -410,29 +410,21 @@ export function useMovesSummary(query: string, enabled = true) {
   });
 }
 
-const transactionQuery = (fingerprint: string) => ({
-  queryKey: keys.transaction(fingerprint),
-  queryFn: () =>
-    api.get<TransactionDetail>(
-      `${TRANSACTIONS}/${encodeURIComponent(fingerprint)}`,
-    ),
-});
+/**
+ * Asks for a row as the service tells it now: after a correction, what the rules say of it. Not through the query
+ * cache: each refresh after a change (refreshTransactions) cancels the cache's request for the row and starts it anew,
+ * and who waits for it gets the second cancellation as an error. On a slow computer a change then failed for no reason.
+ */
+export const askTransaction = (fingerprint: string): Promise<TransactionDetail> =>
+  api.get<TransactionDetail>(`${TRANSACTIONS}/${encodeURIComponent(fingerprint)}`);
 
 /** One row with where it is printed and why it is what it is; none asked without a fingerprint. */
 export function useTransaction(fingerprint: string) {
   return useQuery({
-    ...transactionQuery(fingerprint),
+    queryKey: keys.transaction(fingerprint),
+    queryFn: () => askTransaction(fingerprint),
     enabled: fingerprint !== "",
   });
-}
-
-/** Asks for a row as the service tells it now: after a correction, what the rules say of it. */
-export function useAskTransaction(): (
-  fingerprint: string,
-) => Promise<TransactionDetail> {
-  const client = useQueryClient();
-  return (fingerprint) =>
-    client.fetchQuery({ ...transactionQuery(fingerprint), staleTime: 0 });
 }
 
 /** The rows and their details asked again now and as the service's new analysis settles. */
@@ -1130,8 +1122,11 @@ export function useAlertRules() {
 /** The rules as they are now, asked of the service: what is written over them must not be made from an older list. */
 export function useNewestAlertRules(): () => Promise<AlertRules> {
   const client = useQueryClient();
-  return () =>
-    client.fetchQuery({ queryKey: keys.alertRules, queryFn: () => api.get<AlertRules>(ALERT_RULES), staleTime: 0 });
+  return async () => {
+    const rules = await api.get<AlertRules>(ALERT_RULES); // apart from the cache's own request, as askTransaction
+    client.setQueryData(keys.alertRules, rules);
+    return rules;
+  };
 }
 
 /** Save the whole list of rules; the service checks it first and refuses it whole, saying why. */

@@ -30,8 +30,8 @@ test("bir hesaba kendi adı verilir, seçilen hesapların işlemleri birlikte a�
   await page.goto(`/hesaplar/${id}`);
   await loaded(page);
   const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).not.toHaveText("Hesap"); // what stands there until the account comes
   const bank = (await heading.textContent()) ?? "";
-  expect(bank).not.toBe("Hesap");
 
   await page.getByRole("button", { name: "Adını değiştir" }).click();
   expect(await violations(page, "form")).toEqual([]);

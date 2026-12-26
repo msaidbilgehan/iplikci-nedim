@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { keys } from "../../api/queries";
 import { stubWindow } from "../../test/media";
 import { renderScreen } from "../../test/render";
 import {
@@ -553,6 +554,35 @@ describe("bir hareket", () => {
       expect(state).toMatchObject({ own: "", taught: 0 });
       await user.click(within(said.closest("section")!).getByRole("button", { name: "Geri al" }));
       await waitFor(() => expect(state.own).toBe("Kafe"));
+    });
+
+    it("does so however often the page asks for the movement again while the service is slow", async () => {
+      const state = serve();
+      let isSlow = false;
+      let answer = (): void => undefined;
+      const answered = new Promise<void>((resolve) => (answer = resolve));
+      server.use(
+        http.get(`/api/transactions/${PURCHASE.fingerprint}`, async () => {
+          if (isSlow) {
+            await answered;
+          }
+          return undefined; // as serve() tells it
+        }),
+      );
+      const { client } = open(`/islemler?satir=${PURCHASE.fingerprint}`);
+      await detail();
+      isSlow = true;
+      await choose(userEvent.setup(), RULE);
+      await waitFor(() => expect(state.own).toBe(""));
+      for (let again = 0; again < 3; again++) {
+        void client.invalidateQueries({ queryKey: keys.allTransactions }); // as after every change, while it settles
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      answer();
+      expect(
+        await screen.findByText("Bu hareket yeniden kuralın dediği gibi sayılıyor.", { selector: ".message span" }),
+      ).toBeVisible();
+      expect(state).toMatchObject({ own: "", taught: 0 });
     });
 
     it("says so when that kind is lost half way: the service went busy between two requests", async () => {
