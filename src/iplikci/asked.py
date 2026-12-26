@@ -317,7 +317,7 @@ class _Reader:
 
     # -- days ------------------------------------------------------------------------------------
     def _days(self, at: int) -> Read | None:
-        for read in (self._named_days, self._last_days, self._month, self._date, self._year):
+        for read in (self._month, self._named_days, self._last_days, self._date, self._year):
             found = read(at)
             if found is not None:
                 days, said, used = found
@@ -351,13 +351,12 @@ class _Reader:
         return (start, self.today), f"Son {count} {unit}" if counted else f"Son {unit}", 2 + counted
 
     def _month(self, at: int) -> tuple[Days, str, int] | None:
-        """ "kasım", "kasım 2025", "2025 kasım", "12 kasım", "12-15 kasım 2025": without a year the newest one that is
-        not after today."""
+        """ "kasım", "kasım 2025", "geçen yıl kasım", "12 kasım", "12-15 kasım 2025": without a year the newest one that
+        is not after today."""
         first = at
-        year = self._year_at(at)
-        if year is not None:
-            at += 1
-        between = _DAY.match(self._word(at)) if year is None else None
+        year, used = self._year_at(at) or (None, 0)
+        at += used
+        between = _DAY.match(self._word(at))
         if between is not None:
             at += 1
         month = _MONTH.match(self._word(at))
@@ -366,8 +365,9 @@ class _Reader:
         at += 1
         if _OF_MONTH.match(self._word(at)):
             at += 1
-        if year is None and (year := self._year_at(at)) is not None:
-            at += 1
+        if year is None:
+            year, used = self._year_at(at) or (None, 0)
+            at += used
         number = _MONTH_NUMBER[month.group(1)]
         days = (
             self._days_of(number, year, int(between.group(1)), int(between.group(2) or between.group(1)))
@@ -413,15 +413,20 @@ class _Reader:
         days = self._days_of(number, year, int(found.group(1)), int(found.group(1))) if 1 <= number <= 12 else None
         return None if days is None else (days, _span_said(days), 1)
 
-    def _year_at(self, at: int) -> int | None:
+    def _year_at(self, at: int) -> tuple[int, int] | None:
+        """The year the words from a place on say, and how many they are: "2025", "2025 yılının", "geçen yıl"."""
         found = _YEAR.match(self._word(at))
-        return int(found.group(1)) if found is not None and int(found.group(1)) <= self.today.year else None
+        if found is not None:
+            used = 2 if _OF_YEAR.match(self._word(at + 1)) else 1
+            return (int(found.group(1)), used) if int(found.group(1)) <= self.today.year else None
+        name, used = self._phrase(at, self.vocabulary.days) or ("", 0)
+        return (_relative(name, self.today)[0].year, used) if name.endswith(" yıl") else None
 
     def _year(self, at: int) -> tuple[Days, str, int] | None:
-        year = self._year_at(at)
-        if year is None or self._bounds(at) is not None:  # "2020 üstü" is an amount
+        found = self._year_at(at)
+        if found is None or self._bounds(at) is not None:  # "2020 üstü" is an amount
             return None
-        used = 2 if _OF_YEAR.match(self._word(at + 1)) else 1
+        year, used = found
         return (date(year, 1, 1), date(year, 12, 31)), str(year), used
 
     # -- amounts ---------------------------------------------------------------------------------
