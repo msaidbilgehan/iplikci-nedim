@@ -9,6 +9,9 @@ import { addDocument } from "../frame/AddSheet";
 import { Icon, type IconName } from "../parts/Icon";
 
 const TALL = 110;
+const WIDE = 760; // the room a large face and its strand want
+const LOOP = 60; // from a large loop's middle to the words before it
+const BEFORE = 150; // and to the middle of the large face after it
 const MIDDLE = 0.468; // where the drawing's chin is lowest and its crown highest, along its width
 const MAIL = "/ayarlar?acik=eposta";
 const STEPS: ReadonlyArray<readonly [icon: IconName, key: "reads" | "draws" | "tells"]> = [
@@ -56,24 +59,26 @@ export function Start() {
 }
 
 function FirstStrand() {
-  const [room, setRoom] = useState(0);
+  // How far it is from the button to the window's edge, and to the end of the words above it.
+  const [{ room, text }, setPlace] = useState({ room: 0, text: 0 });
   const mark = useRef<SVGSVGElement>(null);
   useLayoutEffect(() => {
-    const measure = (): void =>
-      setRoom(
-        document.documentElement.clientWidth - (mark.current?.parentElement?.getBoundingClientRect().right ?? 0),
-      );
+    const measure = (): void => {
+      const from = mark.current?.parentElement?.getBoundingClientRect().right ?? 0;
+      const words = mark.current?.closest(".start-say")?.querySelector("p")?.getBoundingClientRect().right ?? 0;
+      setPlace({ room: document.documentElement.clientWidth - from, text: words - from });
+    };
     measure();
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, []);
-  const isWide = room > 760;
+  const isWide = room > WIDE;
   const face = isWide ? { width: 200, height: 288 } : { width: 104, height: 150 };
   const end = room - (isWide ? 96 : 16) - face.width * (1 - MIDDLE);
   return (
     <>
       <svg ref={mark} width={Math.max(0, room)} height={TALL} aria-hidden="true">
-        {room ? <path d={strandTo(end, room, isWide)} /> : null}
+        {room ? <path d={strandTo(end, room, text)} /> : null}
       </svg>
       {room ? (
         <span
@@ -86,11 +91,14 @@ function FirstStrand() {
   );
 }
 
-/** The strand from the button to the face, with one loop on the way. */
-function strandTo(end: number, room: number, isWide: boolean): string {
+/** The strand from the button to the face, with one loop on the way: a large one beside the words above it where there
+ * is room for it, else a small one that fits under them. */
+function strandTo(end: number, room: number, text: number): string {
   const y = TALL - 2;
-  const big = isWide ? 1 : 0.62;
-  const at = Math.min(room * (isWide ? 0.3 : 0.42), end - 84 * big);
+  const beside = Math.max(room * 0.45, text + LOOP);
+  const isBeside = room > WIDE && beside <= end - BEFORE;
+  const big = isBeside ? 1 : 0.62;
+  const at = isBeside ? beside : Math.min(room * 0.42, end - 84 * big);
   const p = (x: number, up: number): string => `${Math.round(at + x * big)} ${Math.round(y - up * big)}`;
   const loop =
     `H${Math.round(at - 60 * big)}C${p(20, 0)} ${p(52, 34)} ${p(40, 66)}` +
