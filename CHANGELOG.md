@@ -36,6 +36,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   - Bir ödemenin hangi kartınıza gittiği daha iyi anlaşılır. Aynı bankada iki kartınız varsa birine ödediğiniz para
     yalnızca onun borcundan düşer; başka bankadaki kartınızı havaleyle ödediğinizde, sonraki ekstresi gelmeden de
     ödendiği bilinir.
+  - Kartınızda duran para (alacaklı kesilen ekstre, fazla ödediğiniz tutar) sonraki ekstresinden düşülür.
   - Kart ekstresinin istediği para, ödendiği bir belgede görünene ya da sonraki ekstre gelene dek beklenir.
   - Hangi hesaptan ödendiği belgelerde yazmayan bir ödeme (ilk faturanız, başka bankadan ödediğiniz kart) en çok ödeme
     yaptığınız hesaptan düşülür ve altında bu yazar. Önceden hiçbir hesaptan düşülmüyordu.
@@ -65,6 +66,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   yeniden okunur; o ayların geliri, gideri ve "Faiz ödemeyi bırakın" tutarı değişebilir.
 - Kartınızın ekstresi kesilmiş ama daha gelmemişken yaptığınız ödeme "kartta alacağınız" diye paranıza eklenmez. O
   ekstreye sayılır ve kartın sayfasında öyle yazar.
+- Bu ayın harcaması, kart ekstreleri daha gelmemişken "her zamankinden çok az" görünüyordu. Eksik belgeler her zamanki
+  harcamanızın onda birinden fazlasını taşıyorsa ay artık karşılaştırılmaz, erken olduğu yazar.
 - Bozdurduğunuz döviz, döviz hesabınızın dökümü gelmeden de o hesabın bakiyesinden düşer. O döküm gelene kadar aynı
   para hem döviz hem TL olarak sayılıyordu (kuru yazan Garanti ve Vakıfbank dökümlerinde).
 - Servisin cümleleri ("Düzenli ödemeler ekranında işaretleyin" gibi) bir ekranı adıyla göstermek yerine ne yapılacağını

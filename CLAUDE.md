@@ -771,7 +771,8 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     - Currency sold after the currency account's newest list is taken off its balance (`analysis.traded`,
       `gone_after`): the readers keep a trade's TL side alone.
     - A payment after a card's next cut, before that statement is in hand, is for it, never the user's money on the card
-      (`insights.card_stands`: `debt`, `credit`, `ahead`).
+      (`insights.card_stands`: `debt`, `credit`, `ahead`). What the card does hold (`credit`) pays its next statements
+      first (`CardUsual.left`).
     - `tests/test_forecast_truth.py` holds all of it against households whose every movement is known, with their
       documents late in every way. Change a rule of the forecast there first; draw many more households by raising
       `EXAMPLES`.
@@ -782,7 +783,9 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     the rule file and keeps what was written since. What comes out is checked by what it says (`_facts`), as a line in
     the wrong place would move a rule unseen; `POST /api/transactions/take-back` gives every row its own earlier
     category, tags and time. Never write a whole earlier file back. `say(text, undo)` tells an undo that failed.
-  - A month tells each category beside its usual amount (`month_end.CategoryLine`).
+  - A month tells each category beside its usual amount (`month_end.CategoryLine`). The running month is set beside a
+    usual one only while the days without a document usually hold a tenth of its spending at most (`MonthEnd.unseen`,
+    `Pace.comparable`): with the cards' statements to come it read as far cheaper than usual.
   - The service's sentences name no screen: they must be true in both interfaces.
   - A strand is one pixel in a pitch of two or more: it runs through the middle of a pixel (`lib/strands.onPixels`,
     `parts/Strands`' half pixel), or a plain screen shows a flat band. A class name built from a value (`s-${tone}`)

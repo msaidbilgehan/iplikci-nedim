@@ -984,6 +984,10 @@ G7 · Çekirdek · [K35](requirements.md#kararlar), [arayüzün tasarımı](../t
   yeniden çizilir. Hiçbir şey saklanmaz.
 - **Altında:** sizden beklenenler (F24), sonraki gelire kadar ödenecekler (geciken "12 Kasım’da bekleniyordu", bir
   payı sayılan kart "tamamı 25.000 TL" diye), son hareketler, bu ayın harcaması önceki ayların aynı günleriyle.
+  - Ödenecekler hesaplardan çıkanlardır. Kartlardan geçecek düzenli ödemeler ayrıca söylenir, sayısı ve toplamıyla:
+    ekstreleriyle ödenirler (`on_cards`). Hesaptan beklenen ödeme yoksa başlık "hesabınızdan" der.
+  - Bu ay, belgeleri karşılaştırmaya yetmiyorsa her zamankiyle kıyaslanmaz ([yorum
+    kuralları](../domain/interpretation.md)); şimdiye dek görünen harcama yazar.
 - **İlk gün:** belge yokken tek bir iş vardır, "Belge ekle"; ne olacağı üç satırda yazar. Sihirbaz (F17) kendiliğinden
   açılmaz, Ayarlar'dadır.
 - **Geniş pencerede ip yatar, telefonda sarkar:** ödemeler sarkan ipin yanında kendi günlerinde durur.

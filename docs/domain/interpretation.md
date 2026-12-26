@@ -298,6 +298,9 @@ nedenleri arasında sayılmaz.
         seferde ödeyen kullanıcının olağan tutarın yarısını bulan ödemesi ekstrenin tamamı sayılır, ne istediği henüz
         bilinmez; daha küçüğü bir parçadır ve kalanı beklenir. Hep parça parça ödeyenden (dönem başına en az iki ödeme)
         kalan her zaman beklenir.
+      - Kartta duran para (alacaklı kesilen ekstre ya da eldeki ekstrenin istediğinden fazla ödenen, `card_stands`)
+        sonraki harcamaları öder: sonraki ekstrenin olağan tutarından düşülür, artarsa ondan sonrakinden. Böyle bir
+        karttan hem alacaklı olup hem ona ödeme beklemek çelişkidir.
       - Kesim günü en yeni ekstrenin yazdığı sonraki kesimdir (yoksa bir ay sonrası), son ödeme günü ondan kartın son
         ekstrelerindeki kadar gün sonradır (hiçbiri yazmıyorsa 10 gün). En yeni ekstre borç yazıp son ödeme gününü
         yazmıyorsa o da böyle gününe konur.
@@ -549,6 +552,19 @@ ekstre gelmeden sayılır.
     da boştur. Açık günler, öbür belgeler o kesimi `LATE_DAYS` günden çok geçince ekstresiz kapanır; not bunu ve boş
     ekstre gönderilirse günlerin beklemeden kapanacağını yazar (v1.2.7). Kesim geçtikten sonra o ay için kapanış günü
     söylenmez.
+
+**Bu ayın karşılaştırılması**
+
+- Süren ay, önceki tam ayların (en çok altı, en az üç) aynı güne kadarki harcamasının medyanıyla karşılaştırılır
+  (`now.pace`).
+- Karşılaştırma ancak belgeler buna yetiyorsa yapılır (`Pace.comparable`):
+  - ayın bugüne kadarki günlerinin en az yarısı belgelerle kapsanmıştır (hesap başına ortalama),
+  - ve o aylarda bu günlere kadar harcananın en çok onda biri, bu ay belgesi gelmemiş günlere düşer
+    (`MonthEnd.unseen`). Her bankanın dökümü gelmişken kartların ekstreleri beklenebilir: açık günler azdır ama
+    harcamanın yarısını taşırlar. Yalnızca günlere bakılınca böyle bir ay her zamankinden çok ucuz görünüyordu
+    (v1.3.0'dan önce).
+- Yetmiyorsa ekranlar şimdiye dek belgelerde görünen harcamayı söyler ve karşılaştırmanın erken olduğunu yazar; İplikçi
+  Nedim'in sözü de o ayın gidişinden seçilmez.
 
 **Toplamlar**
 

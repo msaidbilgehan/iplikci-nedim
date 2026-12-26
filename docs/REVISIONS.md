@@ -27,6 +27,8 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
     ödemesi" bankanın sözü sayılmaz ([Garanti'nin satırları](domain/bank-formats.md)). Yorum kuralları: kesilmiş ama
     gelmemiş ekstreye yapılan ödeme kartta alacak değildir. İkisi 2026-12-15'te bulunmuştu; yeni sayfalar tam bu
     rakamlarla açılıyor.
+  - Yorum kuralları: kartta duran para sonraki ekstresinden düşülür; süren ay, belgesi gelmemiş günler her zamanki
+    harcamanın onda birinden fazlasını taşıyorsa karşılaştırılmaz.
   - Geri almak yalnızca o değişikliği geri alır (F15 ve F25; `take_back`, `/api/transactions/take-back`).
   - README yeni arayüzü anlatır; resimleri demonun kendi gününde çekilir. [Geliştirici rehberi](gelistirme.md) iki
     arayüzü ve resimlerin düzenini söyler.
