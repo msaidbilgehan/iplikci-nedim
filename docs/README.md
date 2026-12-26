@@ -5,7 +5,7 @@ Bütün belgeler Türkçedir; ajan talimatları deponun kökündeki `CLAUDE.md`'
 ## Okuma sırası
 
 1. [Revizyonlar](REVISIONS.md): hangi revizyon nerede, değişiklik kaydı.
-2. [V1 gereksinimleri](v1/requirements.md): kullanıcının istekleri ve yanıtları, ürün ilkeleri, kararlar (K1–K29),
+2. [V1 gereksinimleri](v1/requirements.md): kullanıcının istekleri ve yanıtları, ürün ilkeleri, kararlar (K1–K35),
    gereksinimler (G1–G13).
 3. [V1 mimarisi](v1/architecture.md): bileşenler, veri modeli, veri klasörü, API, MCP, güvenlik, hedefler.
 4. [V1 özellikleri](v1/features.md): ekran ekran davranış, kabul ölçütleri, MVP eşitlik listesi.
@@ -17,7 +17,8 @@ Bütün belgeler Türkçedir; ajan talimatları deponun kökündeki `CLAUDE.md`'
 
 | Belge | İçerik |
 |---|---|
-| [Mimari karar kayıtları](adr/README.md) | ADR-0001 … ADR-0024: neden böyle tasarlandı |
+| [Mimari karar kayıtları](adr/README.md) | ADR-0001 … ADR-0027: neden böyle tasarlandı |
+| [Arayüzün tasarımı](tasarim.md) | İpin kuralları tek sayfada: yerler, renkler, sözler, bir sayfanın kuruluşu |
 | [Desteklenen bankalar ve belgeler](desteklenen-bankalar.md) | Hangi bankanın hangi belgesinin okunduğu, dosya biçimi ve nereden geldiği (kullanıcılar için) |
 | [Geliştirici rehberi](gelistirme.md) | İlkeler, komutlar, kurulum paketlerinin her sistemde açılışı, README'nin görselleri |
 | [Sürüm yayını](yayin.md) | Bir sürümün GitHub'da nasıl yayımlandığı, imza anahtarı, kurulu kopyaların güncellemesi, Chrome Web Store |
@@ -25,7 +26,7 @@ Bütün belgeler Türkçedir; ajan talimatları deponun kökündeki `CLAUDE.md`'
 | [Defter kuralları](domain/ledger.md) | İşaret, türler, doğrulama, kanıt uzlaştırma, transferler, kur, kapsama |
 | [Kategori kuralları](domain/categorization.md) | Kural dosyası yapısı, katmanlar, eşleştirme sırası |
 | [Yorum ve ay sonu](domain/interpretation.md) | Düzenli ödemeler, alışkanlıklar, tahmin, varlıklar, ay kapanışı |
-| [İplikçi Nedim'in sözleri](İplikçi_Nedim_Sözler.md) | Pano'da ve eklentide paranın durumuna göre söylenen sözler, her birinin durumu |
+| [İplikçi Nedim'in sözleri](İplikçi_Nedim_Sözler.md) | Bugün'de (önceki arayüzde Pano'da) ve eklentide paranın durumuna göre söylenen sözler, her birinin durumu |
 | [V2 gereksinimleri](v2/requirements.md) | Strateji uzmanları ve yapay zekâ asistanı (gelecek) |
 | [Beyin fırtınası](BRAINSTORM.md) | Kararların çıktığı tartışma (kapandı; tarihçe) |
 

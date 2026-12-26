@@ -35,5 +35,6 @@ kullanıcı aksini söylemedikçe geçerlidir.
 | [0024](0024-extension-leads-to-download.md) | Programı bulamayan eklenti, son kurulum paketinin indirilmesine yeni bir sekmede yol gösterir; eklenti mağazada herkese açık | K31, K29, K14, K22 |
 | [0025](0025-sync-folder.md) | Veriler Google Drive'ın (ya da başka bir eşitleme uygulamasının) klasörü üzerinden bilgisayarlar arasında eşitlenir; klasör verilerin bilgisayar dışındaki kopyasıdır | K33, K14, K3 |
 | [0026](0026-gold-price-nbp.md) | Gram altının fiyatı Polonya Merkez Bankası'nın (NBP) açık API'sinden alınır | K34, K8 |
+| [0027](0027-two-interfaces.md) | Arayüz baştan tasarlanmış iptir; önceki arayüz Ayarlar'dan geri açılabilir | K35, G7 |
 
 Yeni kayıt: sıradaki numarayla `NNNN-kisa-ad.md`; başlık karar cümlesi olur; bu tabloya eklenir.

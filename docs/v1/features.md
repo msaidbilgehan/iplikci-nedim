@@ -13,7 +13,10 @@ Her özelliğin amacı, kabul ölçütleri (test edilebilir cümleler), önceli�
 
 ## Ortak kurallar
 
-Bütün ekranlar için geçerlidir:
+Bütün ekranlar için geçerlidir. 1.3.0'dan beri iki arayüz vardır ([ADR-0027](../adr/0027-two-interfaces.md)): F05–F11'in
+ekranları önceki arayüzdedir; yeni arayüzde aynı işlerin yerini F23–F26 söyler. Yeni arayüzün görünüş ve söz kuralları
+[Arayüzün tasarımı](../tasarim.md)'ndadır; aşağıdaki "Görünüm" ve grafik kuralları önceki arayüz ve ondan kalan sayfalar
+içindir. Rakamların, kesinliğin ve ortalamaların kuralları ikisinde de aynıdır.
 
 - **Dil ve biçim**
   - Arayüz Türkçedir. Tutarlar `1.234,56 TL`, tarihler `31.10.2026` biçimindedir.
@@ -946,6 +949,95 @@ G6 · Çekirdek (isteğe bağlı) · [K33](requirements.md#kararlar), [ADR-0025]
   ve "Eşitlemeyi kapat" düğmeleri vardır. Kapatınca klasör de veriler de olduğu gibi kalır.
   - Ölçüt: tur altı saat işini yapamazsa Pano'da uyarı çıkar ve `sync.failed` günde bir kez bildirilir.
 - Komut satırı: `iplikci esitleme durum | yerler | ac KLASÖR [--ad AD] | kapat | simdi | buradan [telegram|eposta]`.
+
+## F23 — Bugün ve ip
+
+G7 · Çekirdek · [K35](requirements.md#kararlar), [arayüzün tasarımı](../tasarim.md)
+
+- **Cümle:** sayfa, beklenen her şey ödenince ne kaldığını söyler ("Her şey ödenince 14.000 TL kalıyor") ve bir sonraki
+  gelire kaç gün olduğunu, belgelerin hangi güne kadar geldiğini yazar.
+- **İp:** ayı taşıyan son gelirden bir sonrakine kadar eldeki para, gün gün. Gelir katılır, ödeme ayrılır; altın teller
+  sonraki gelirden önce en aza inince kalandır.
+  - Sayılan, kullanıcının elindekidir: TL hesapları ile dövizin ve yatırımların bugünkü değeri. "Yalnız TL'ye bak"
+    yalnızca TL hesaplarını sayar; tarayıcı seçimi hatırlar.
+  - Belgelerin ulaştığı günler düz, sonrası kesiklidir. Tahmin F09'un öngörüsüdür, ikinci kez hesaplanmaz.
+  - Kart borçları kartların sonraki son ödeme günlerinde düşer; aylık tutarları değişmez.
+  - Ayı taşıyan bir gelir bilinmiyorsa önümüzdeki 30 gün çizilir ve sayfa bunu söyler.
+  - Ölçüt: kendi hesapları arasındaki aktarma ipi oynatmaz; TL için satılan döviz de.
+  - Ölçüt: TL hesapları yetmiyorsa ama döviz yetiyorsa hangi hesaptan ne kadar bozdurulacağı yazar.
+- **İpin üstündeki gün** farenin ya da klavyenin okuyla oynatılır: o gün elde ne vardı, ne olacak.
+- **"Bir şey alsam yeter mi?"** tutarı, günü ve nasıl ödeneceğini (hesaptan, karttan, taksitle) sorar; ip ona göre
+  yeniden çizilir. Hiçbir şey saklanmaz.
+- **Altında:** sizden beklenenler (F24), sonraki gelire kadar ödenecekler, son hareketler, bu ayın harcaması önceki
+  ayların aynı günleriyle.
+- **İlk gün:** belge yokken tek bir iş vardır, "Belge ekle"; ne olacağı üç satırda yazar. Sihirbaz (F17) kendiliğinden
+  açılmaz, Ayarlar'dadır.
+- **Geniş pencerede ip yatar, telefonda sarkar:** ödemeler sarkan ipin yanında kendi günlerinde durur.
+
+## F24 — Sizden beklenenler
+
+G7, G8 · Çekirdek
+
+Program kullanıcıdan bir şey beklediğinde soru olarak sorar; en acili üsttedir, aynı anda biri açıktır, yanıtlanan gider.
+
+| Soru | Ne zaman | Yanıtlar |
+|---|---|---|
+| Adınızı bankalar nasıl yazıyor? | Hareket var, ayarlarda ad yok | adı yazmak |
+| … için son gün … | Üç gün içinde kullanıcının yapacağı ödeme (ekstre, fatura) | ödedim, karta bak |
+| Bir şey durdu | E-posta alımı, eklenti, yedek ya da eşitleme çalışmıyor | oraya git, yarın yeniden sor |
+| Bitirdiğiniz … yine para çekti | Bitti denen ödeme son 30 günde yine geldi | iade isteyeceğim, yeniden başlattım |
+| … iki kez çekmiş olabilir | Aynı yer aynı gün aynı tutarı iki kez aldı (100 TL ve üstü; süren aboneliklerin satırları sayılmaz) | ikisi de doğru, iade isteyeceğim |
+| … iadesi geldi mi? | "İade isteyeceğim" dendikten 15 gün sonra ya da iade gelince | geldi, bekliyorum, vazgeçtim |
+| … her ay mı ödüyor? | Ayı taşıyan bir gelir bilinmiyor ve biri son iki ayda da ödedi | evet, hayır |
+| "…" neydi? | Hiçbir kuralın tanımadığı yer | bir tür seçmek |
+| Öbür yapılacaklar (F19) | eksik belge, görünmeyen dekont, okunamayan belge… türü birlikte | göster, belge ekle, böyle kalsın |
+
+- Ölçüt: yanıt sorunun anahtarıyla serviste saklanır: başka tarayıcıda da yanıtlıdır, "Geri al" onu geri getirir.
+- Ölçüt: tür seçilince kural, o yerin hareketlerini ve yalnızca onları tutan desenle yazılır (F15); alttaki ileti kural
+  dosyasını eski haline getirir.
+- Bütün maddeler listesi `/yapilacaklar`'dadır.
+
+## F25 — Hareketler ve yazılanı anlayan arama
+
+G2, G7 · Çekirdek
+
+- **Cümle ve yıl:** bulunan hareketlerin ne kadar getirdiği ve götürdüğü; üstte on iki ayın çizgisi: gelen yukarı, giden
+  aşağı. Bir aya basınca liste o aya iner.
+- **Arama kutusu** yazılanı anlar: ay ve günler ("kasım market", "geçen ay", "son 30 gün"), tutar ("2000 üstü", "500 ile
+  1000 arası") ve hareketin ne olduğu ("gelenler", "taksit", "kenara"). Virgül parçaları ayırır, tırnak yazıldığı gibi
+  arar (F04). Sözler `rules/search.yaml`'dadır, kodda değil.
+  - Ölçüt: kutu ne anladığını yazar ("Ekim 2026 + “market”") ve aynı sözleri yazıldığı gibi aramayı önerir.
+  - Ölçüt: aynı arama eski listede, CSV'de ve saklanan aramalarda da aynı hareketleri verir.
+- **Kendi hesaplar arası aktarma bir kez görünür** ve öteki hesabın adını taşır; kenara konan ya da kenardan kullanılan
+  kısmı yazılır.
+- **Bir hareket** listenin yanında (telefonda sayfa olarak) açılır: ne sayıldığı ve neden, belgedeki satırı, öncekiler,
+  not. "Değiştir" o yeri bundan böyle ya da yalnız o hareketi değiştirir. Etiket, gereklilik, bölme ve bankanın yazdığı
+  "Daha fazlası" altındadır.
+- **Gelecek:** önümüzdeki 30 günün ödemeleri aynı listenin üstünde açılır; 60 günün takvimi (F09) oradan gider.
+
+## F26 — Aylar, Hesaplar, Düzenli, Belgeler ve Ayarlar
+
+G7 · Çekirdek
+
+- **Aylar:** biten en yeni ay açılır. Gelen, gittiği yerlere düşer; her birinin yanında alışılandan farkı yazar; kalan
+  altın olarak sürer. Altında değişenler, bu ay görünmeyen düzenli ödemeler, yapılabilecekler ve ne bırakacakları, en
+  büyükler ve ayın belgelerinin durumu (F11). "Uzun dönem" F10'dur.
+- **Hesaplar:** borçlar çıkınca kullanıcının olan (TL, euro, dolar ya da gram altın olarak), her hesap bir demet. Liste
+  üç taraftır: her gün için, kenarda, kart ve krediler. Neredeyse boş ve kapanmış hesaplar katlıdır. Bir hesap türüne
+  özel bilgisiyle açılır (F07): kartın borcu ve taksitleri, vadelinin günde ne kazandırdığı, altının değeri.
+- **Düzenli:** ayın ne kadarının baştan belli olduğu; ödemeler türlerine göre günleriyle. Bir ödeme ancak kendi hesabının
+  belgeleri o günü geçince "görünmedi" olur. Yanında son bir yılın zamlarının aya ne kattığı. "Bitti" bir basıştır ve geri
+  alınır.
+- **Belgeler:** her hesabın belgeleri bir ip; belgesi eksik günlerde ip kopuktur ve kopuğa basınca belge eklenir. Yanında
+  sırada hangi belgenin geleceği ve onu bankanın mı göndereceği, kullanıcının mı indireceği. Bir belge kendi sayfasında:
+  neyi kapsadığı, nasıl geldiği, tutarlılığı ve kendisi.
+- **Ayarlar:** her satır nasıl ayarlı olduğunu söyler ve yerinde açılır; adres açık satırı taşır (`?acik=`). Bildirim
+  kanalları ve uyarılar anahtardır, basılınca kaydedilir. Program → Arayüz satırında "Eski arayüze dön" durur.
+- **Haberler:** çan, bildirim kurallarının söylediklerini gün gün açar; her haber konusuna götürür, görülen "yeni"
+  olmaktan çıkar.
+- Ölçüt: ipin her sayfası iki temada, 1440 ve 390 pikselde axe'ın WCAG 2.2 AA denetiminden geçer ve yana taşmaz
+  (`e2e/tests/thread`).
+- Ölçüt: eski arayüzün her adresi ipte aynı konuyu açar (`web/src/thread/routes.test.tsx`).
 
 ## MVP eşitlik listesi
 

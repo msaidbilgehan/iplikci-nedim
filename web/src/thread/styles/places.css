@@ -335,6 +335,11 @@
   flex-wrap: wrap;
   gap: 0 1.5rem;
 }
+.news .after a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+}
 .news li {
   display: grid;
   grid-template-columns: 4rem minmax(0, 1fr);

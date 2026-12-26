@@ -1,5 +1,5 @@
-// The README's pictures (docs/gorseller/), made again by `npm run gorseller`: the end-to-end tests' service on the demo
-// data folder (the same setup and teardown), its screens photographed and recorded in the light theme unless a picture
+// The README's pictures (docs/gorseller/), made again by `npm run gorseller`: the interface on the end-to-end tests'
+// demo data folder, looked at on the day it was made for, photographed and recorded in the light theme unless a picture
 // says otherwise. Not a test run: `npx playwright test` leaves this folder out (playwright.config.ts reads ./tests).
 // Build web/ first, as for the tests; ffmpeg turns the recordings into GIFs.
 
@@ -9,9 +9,9 @@ import { BASE_URL, STATE } from "./service";
 
 export default defineConfig({
   testDir: "./gorseller",
-  globalSetup: "./global-setup.ts",
+  globalSetup: "./gorseller/setup.ts",
   globalTeardown: "./global-teardown.ts",
-  // One after another, in the file's order: the last picture changes the demo's rules for its notification.
+  // One after another: a recording needs the computer to itself.
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

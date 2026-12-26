@@ -1,14 +1,13 @@
-// The README's pictures, made again from the demo data folder (../gorseller.config.ts, `npm run gorseller`): each
-// screen once its data has loaded, in the light theme and the simple view unless its name says otherwise. The moving
-// ones are recorded with Chrome's own screencast, a frame each time the page changes, and turned into GIFs by ffmpeg
-// from the moment the page is drawn; Playwright's video recorder would need an ffmpeg of its own. A recording shows no
-// mouse pointer, so the two that point at something draw one. The setup wizard is photographed on a service of its own
-// on a new, empty data folder, as a first run sees it. Only the demo's fake documents are shown, and no screen with a
-// token or a folder's path. The pictures go to docs/gorseller/ at the repo's root (IPLIKCI_GORSELLER names another
-// folder); the frames stay in a temporary folder. The last picture changes the demo's rules, so it runs last.
+// The README's pictures, made again from the demo data folder (../gorseller.config.ts, `npm run gorseller`): each page
+// once its data has loaded, in the light theme unless its name says otherwise. The moving ones are recorded with
+// Chrome's own screencast, a frame each time the page changes, and turned into GIFs by ffmpeg from the moment the page
+// is drawn; Playwright's video recorder would need an ffmpeg of its own. A recording shows no mouse pointer, so they
+// draw one. The first day is photographed on a service of its own on a new, empty data folder. Only the demo's fake
+// documents are shown, and no page with a token or a folder's path. The pictures go to docs/gorseller/ at the repo's
+// root (IPLIKCI_GORSELLER names another folder); the frames stay in a temporary folder.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 
@@ -30,9 +29,8 @@ const DESKTOP = { width: 1280, height: 800 };
 const KB = 1024;
 const MB = 1024 * KB;
 const PNG_LIMIT = 450 * KB; // a picture in the README loads at once
-const HEADER = 56; // the top bar stays on top (Layout): a part scrolled to stops under it
+const ROOM = 20; // around a part photographed alone
 const LOADS = { timeout: 30_000 }; // the first page of a run may wait for the service's first analysis
-const SAVES = { timeout: 30_000 }; // a rule change: the service makes its analysis again before it answers
 
 // As the config's own `use`, for the browsers a picture opens itself (a recording, the dark theme).
 const BROWSER: BrowserContextOptions = {
@@ -65,9 +63,9 @@ test.afterAll(() => {
 
 // --- waiting for a screen -------------------------------------------------------------------------------------------
 
-/** Nothing loading, nothing failed, and the fonts and the images in view drawn. */
+/** Nothing loading, nothing failed, and the typeface and the images in view drawn. */
 async function settled(page: Page): Promise<void> {
-  await expect(page.getByRole("status", { name: "Yükleniyor…" })).toHaveCount(0, LOADS);
+  await expect(page.getByRole("status").filter({ hasText: "Yükleniyor…" })).toHaveCount(0, LOADS);
   await expect(page.getByText("Yüklenemedi")).toHaveCount(0);
   await expect(page.getByText("Oturum kapandı")).toHaveCount(0);
   await page.evaluate(async () => {
@@ -78,24 +76,10 @@ async function settled(page: Page): Promise<void> {
   });
 }
 
-async function screen(page: Page, heading: string): Promise<void> {
-  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible(LOADS);
-  await settled(page);
-}
-
-const months = (page: Page): Locator => page.getByRole("region", { name: "Aylara göre gelen ve giden" });
-const nextDays = (page: Page): Locator => page.getByRole("region", { name: "Önümüzdeki 30 gün" });
-
-/** The simple view's Pano with every part of its story drawn: the month, its charts, the next 30 days, the advice. */
-async function pano(page: Page): Promise<void> {
-  await expect(page.getByRole("heading", { level: 1, name: "Pano" })).toBeVisible(LOADS);
-  await expect(page.getByRole("region", { name: "İplikçi Nedim'in paranız hakkındaki sözü" })).toBeVisible(LOADS);
-  await expect(page.getByRole("region", { name: /: paranız ne durumda\?$/ })).toBeVisible(LOADS);
-  await expect(months(page).getByRole("img", { name: /yığılmış sütun grafiği/ })).toBeVisible(LOADS);
-  const where = page.getByRole("region", { name: "Paranız nereye gitti?" });
-  await expect(where.getByRole("listitem").first()).toBeVisible(LOADS);
-  await expect(nextDays(page).getByRole("img", { name: /çizgi grafiği/ })).toBeVisible(LOADS);
-  await expect(page.getByRole("region", { name: "Ne yapmalısınız?" })).toBeVisible(LOADS);
+/** A page with its first sentence said and everything on it drawn. */
+async function opened(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible(LOADS);
   await settled(page);
 }
 
@@ -121,35 +105,13 @@ function save(name: string, png: Buffer): void {
   writeFileSync(join(OUT, name), kept);
 }
 
-/** The window as it is; or, given a height, the page's top down to it. */
-async function photograph(page: Page, name: string, height?: number): Promise<void> {
-  const clip = height === undefined ? undefined : { x: 0, y: 0, width: DESKTOP.width, height };
-  save(name, await page.screenshot({ animations: "disabled", fullPage: clip !== undefined, clip }));
-}
-
-/** Where a part of the page starts and ends, from the page's top. */
-async function spans(parts: Locator): Promise<Array<{ top: number; bottom: number }>> {
-  return parts.evaluateAll((elements) =>
-    elements.map((element) => {
-      const box = element.getBoundingClientRect();
-      return { top: box.top + window.scrollY, bottom: box.bottom + window.scrollY };
-    }),
-  );
-}
-
-/**
- * Where a picture of the page's top ends, at most limit pixels down: between two of the items (a table's rows, a
- * list's cards), a little below the last that fits whole and before the next begins, so no item is cut in two.
- */
-async function between(items: Locator, limit: number): Promise<number> {
-  const found = await spans(items);
-  const fits = found.filter((item) => item.bottom <= limit).map((item) => item.bottom);
-  if (fits.length === 0) {
-    return limit;
-  }
-  const end = Math.max(...fits);
-  const next = Math.min(...found.filter((item) => item.top >= end - 0.5).map((item) => item.top), Infinity);
-  return Math.floor(Math.min(next, end + 16));
+/** The window as it is; or a part of the page alone, with a little room around it. */
+async function photograph(page: Page, name: string, part?: Locator): Promise<void> {
+  const box = await part?.boundingBox();
+  const clip = box
+    ? { x: Math.max(0, box.x - ROOM), y: box.y - ROOM, width: box.width + 2 * ROOM, height: box.height + 2 * ROOM }
+    : undefined;
+  save(name, await page.screenshot({ animations: "disabled", clip }));
 }
 
 // --- moving pictures ------------------------------------------------------------------------------------------------
@@ -217,11 +179,9 @@ function drawPointer(): void {
 }
 
 /** A page whose every change Chrome hands over as a frame, kept as a JPEG with the time it was drawn. */
-async function record(browser: Browser, { pointer }: { pointer: boolean }): Promise<Recording> {
+async function record(browser: Browser): Promise<Recording> {
   const context = await browser.newContext(BROWSER);
-  if (pointer) {
-    await context.addInitScript(drawPointer);
-  }
+  await context.addInitScript(drawPointer);
   const page = await context.newPage();
   const folder = mkdtempSync(join(scratch, "kayit-"));
   const drawn: Frame[] = [];
@@ -292,34 +252,6 @@ async function gif(recording: Recording, from: number, name: string, limit: numb
   throw new Error(`${name} is over ${limit / MB} MB even at 8 frames a second`);
 }
 
-/** The page scrolled, eased in and out over ms, until part stands just under the top bar (or the page ends). */
-async function glide(page: Page, part: Locator, ms: number): Promise<void> {
-  const [span] = await spans(part);
-  if (span === undefined) {
-    throw new Error(`${part.toString()} is not on the page`);
-  }
-  await page.evaluate(
-    ([to, duration]) =>
-      new Promise<void>((done) => {
-        const from = window.scrollY;
-        const end = Math.max(0, Math.min(to, document.documentElement.scrollHeight - window.innerHeight));
-        const start = performance.now();
-        const step = (time: number): void => {
-          const t = duration > 0 ? Math.min(1, (time - start) / duration) : 1;
-          const eased = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
-          window.scrollTo({ top: from + (end - from) * eased, behavior: "instant" });
-          if (t < 1) {
-            requestAnimationFrame(step);
-          } else {
-            done();
-          }
-        };
-        requestAnimationFrame(step);
-      }),
-    [span.top - HEADER - 16, ms] as const,
-  );
-}
-
 /** The middle of what a locator shows, where the mouse goes. */
 async function middle(part: Locator): Promise<{ x: number; y: number }> {
   const box = await part.boundingBox();
@@ -336,158 +268,98 @@ async function click(page: Page): Promise<void> {
   await page.mouse.up();
 }
 
-/** The mouse put aside on the menu's empty part, under its last item, where it covers nothing the picture shows. */
-async function putAside(page: Page): Promise<void> {
-  await page.mouse.move(120, DESKTOP.height - 140, { steps: 14 });
-}
-
 // --- the pictures ---------------------------------------------------------------------------------------------------
 
-test("yuzler.png: İplikçi Nedim'in dört yüzü, iyiden kötüye ve sessiz", () => {
-  // The interface's own faces (packaging/icons.py draws them from the logo), each in a cell of its own, side by side on
-  // a transparent ground: good, warning, critical, neutral.
-  const faces = ["logo.png", "face-warning.png", "face-critical.png", "face-neutral.png"].map((name) =>
-    join(import.meta.dirname, "..", "..", "web", "public", name),
-  );
-  const cells = faces.map((_, at) => `[${at}]pad=150:128:11:0:color=black@0[c${at}]`).join(";");
-  const out = join(scratch, "yuzler.png");
-  execFileSync("ffmpeg", [
-    ...["-v", "error", "-y"],
-    ...faces.flatMap((face) => ["-i", face]),
-    ...["-filter_complex", `${cells};[c0][c1][c2][c3]hstack=inputs=4,format=rgba`],
-    ...["-frames:v", "1", out],
-  ]);
-  save("yuzler.png", readFileSync(out));
-});
-
-test("pano.gif: sade Pano'nun hikâyesi yukarıdan aşağı", async ({ browser }) => {
-  const recording = await record(browser, { pointer: false });
+test("bugun.gif: ipin üstünde bir güne bakılır, bir şey almadan önce yetip yetmediği denenir", async ({ browser }) => {
+  const recording = await record(browser);
   const { page } = recording;
-  await page.goto("/");
-  await pano(page);
-  const from = now();
-  await page.waitForTimeout(2600); // İplikçi Nedim's line and the month's money, with its verdict
-  await glide(page, months(page), 1100); // the months as bars, and where the money went beside them
-  await page.waitForTimeout(2600);
-  await glide(page, nextDays(page), 1000);
-  await page.waitForTimeout(1600);
-  await glide(page, page.getByRole("region", { name: "Ne yapmalısınız?" }), 1000);
-  await page.waitForTimeout(2600);
-  await gif(recording, from, "pano.gif", 4 * MB);
-});
-
-test("grafikten-islemlere.gif: bir ayın giden sütununa tıklayınca o ayın işlemleri açılır", async ({ browser }) => {
-  const recording = await record(browser, { pointer: true });
-  const { page } = recording;
-  await page.goto("/");
-  await pano(page);
-  await glide(page, months(page), 0);
-  const chart = months(page).getByRole("img", { name: /yığılmış sütun grafiği/ });
-  // The newest month's money gone out: the last orange column, under the line. The mouse comes to it from the right,
-  // from the empty space under the chart beside it, so it passes over no other month and no other chart.
-  const out = await middle(chart.locator("path.fill-slot-2").last());
-  const where = await page.getByRole("region", { name: "Paranız nereye gitti?" }).boundingBox();
-  const start = { x: out.x + 220, y: Math.max(out.y + 60, (where?.y ?? 0) + (where?.height ?? 0) + 40) };
-  await page.mouse.move(start.x, start.y);
+  await opened(page, "/");
+  // The day on the thread stands where its slider's value is: half a thumb in from either end.
+  const slider = page.getByRole("slider");
+  const box = await slider.boundingBox();
+  const { value, max } = await slider.evaluate((input: HTMLInputElement) => ({
+    value: Number(input.value),
+    max: Number(input.max),
+  }));
+  const at = (day: number) => ({
+    x: (box?.x ?? 0) + 14 + (((box?.width ?? 0) - 28) * day) / max,
+    y: (box?.y ?? 0) + (box?.height ?? 0) / 2,
+  });
+  const today = at(value);
+  const later = at(Math.round(max * 0.86));
+  await page.mouse.move(today.x + 160, today.y + 210);
   await settled(page);
   const from = now();
-  await page.waitForTimeout(700);
-  await page.mouse.move(out.x, out.y, { steps: 28 });
-  await page.waitForTimeout(1500); // the month's figures in the chart's tip
-  await click(page);
-  await expect(page).toHaveURL(/\/islemler\?from=\d{4}-\d{2}-01&to=/, LOADS);
-  await screen(page, "İşlemler");
-  await expect(page.getByRole("region", { name: "Toplamlar" })).toBeVisible();
-  await putAside(page);
-  await page.waitForTimeout(300);
-  // The month the filters keep, the totals (what went out is the column's) and the rows they add up from.
-  await glide(page, page.getByText("Dönemin bütün işlemleri"), 900);
-  await page.waitForTimeout(2200);
-  await gif(recording, from, "grafikten-islemlere.gif", 3 * MB);
-});
-
-test("arama.gif: İşlemler'de virgülle iki şey birden aranır", async ({ browser }) => {
-  const recording = await record(browser, { pointer: true });
-  const { page } = recording;
-  await page.goto("/islemler");
-  await screen(page, "İşlemler");
-  const search = page.getByRole("searchbox", { name: "Ara" });
-  const box = await middle(search);
-  await page.mouse.move(box.x + 240, box.y + 260);
-  await settled(page);
-  const from = now();
+  await page.waitForTimeout(2200); // the sentence, and the thread it comes from
+  await page.mouse.move(today.x, today.y, { steps: 18 });
   await page.waitForTimeout(400);
-  await page.mouse.move(box.x + 120, box.y, { steps: 16 });
+  await page.mouse.down();
+  await page.mouse.move(later.x, later.y, { steps: 45 });
+  await page.waitForTimeout(1500); // what there will be on that day
+  await page.mouse.up();
+  const wish = await middle(page.getByRole("button", { name: "Bir şey alsam yeter mi?" }));
+  await page.mouse.move(wish.x, wish.y, { steps: 22 });
+  await page.waitForTimeout(300);
   await click(page);
-  await page.keyboard.type("migros", { delay: 110 });
-  await expect(page).toHaveURL(/\?q=migros$/, LOADS);
+  const form = page.getByRole("form", { name: "Bir şey alsam yeter mi?" });
+  await expect(form).toBeVisible();
+  await form.getByLabel("Kaç lira").focus();
+  await page.waitForTimeout(500);
+  await page.keyboard.type("60.000", { delay: 130 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Bunu alırsanız/);
+  await page.waitForTimeout(2600);
+  await gif(recording, from, "bugun.gif", 3 * MB);
+});
+
+test("arama.gif: Hareketler yazılanı anlar, bulunan hareket listenin yanında açılır", async ({ browser }) => {
+  const recording = await record(browser);
+  const { page } = recording;
+  await opened(page, "/islemler");
+  const box = await middle(page.getByRole("searchbox", { name: /Hareketlerde ara/ }));
+  await page.mouse.move(box.x - 60, box.y + 260);
   await settled(page);
-  await page.waitForTimeout(700);
-  await page.keyboard.type(", netflix", { delay: 110 });
-  const parts = page.getByRole("region", { name: "Aramanın parçaları" });
-  await expect(parts).toContainText("netflix", LOADS);
+  const from = now();
+  await page.waitForTimeout(900);
+  await page.mouse.move(box.x, box.y, { steps: 18 });
+  await click(page);
+  await page.keyboard.type("ekim market", { delay: 120 });
+  const list = page.getByRole("region", { name: "Bulunan hareketler" });
+  await expect(list).toContainText("Ekim 2026 + “market”", LOADS);
   await settled(page);
-  await putAside(page);
-  await page.waitForTimeout(1200); // how many rows each part finds, and their totals
-  await glide(page, parts, 800);
-  await page.waitForTimeout(1800);
+  await page.waitForTimeout(1800); // how it was understood, and what the movements come to
+  const line = await middle(list.getByRole("link").first());
+  await page.mouse.move(line.x - 120, line.y, { steps: 22 });
+  await page.waitForTimeout(300);
+  await click(page);
+  await expect(page).toHaveURL(/satir=/);
+  await settled(page);
+  await page.waitForTimeout(2600); // what it counts as and why, its line in the document, the ones before it
   await gif(recording, from, "arama.gif", 3 * MB);
 });
 
-test("takvim.png: önümüzdeki 60 günün ödemeleri ve gelirleri", async ({ page }) => {
-  await page.goto("/takvim");
-  await screen(page, "Takvim");
-  const rows = page.getByRole("region", { name: "Önümüzdeki 60 gün" }).getByRole("row");
-  await photograph(page, "takvim.png", await between(rows, DESKTOP.height));
-});
+for (const [name, address] of [
+  ["aylar.png", "/ay-sonu/2026-10"],
+  ["hesaplar.png", "/hesaplar"],
+  ["duzenli.png", "/abonelikler"],
+  ["belgeler.png", "/belgeler"],
+] as const) {
+  test(`${name}: ${address}`, async ({ page }) => {
+    await opened(page, address);
+    await photograph(page, name);
+  });
+}
 
-test("duzenli-odemeler.png: her ay ödenenler ve düzenli gelirler", async ({ page }) => {
-  await page.goto("/abonelikler");
-  await screen(page, "Düzenli ödemeler");
-  // Three rows of the monthly payments: the rent and the shopping, the bills and the subscriptions.
-  const cards = page.getByRole("region", { name: "Aylık ödemeler" }).locator("ul[aria-label] > li");
-  await photograph(page, "duzenli-odemeler.png", await between(cards, 1010));
-});
-
-test("degerlendirme.png: Değerlendirme'nin özeti, öne çıkanlar ve önerilen adımlar", async ({ page }) => {
-  await page.goto("/degerlendirme");
-  await screen(page, "Değerlendirme");
-  // Down to the end of the advice and of the finding beside it, before the next finding begins: no line cut in two.
-  const card = page.getByRole("region", { name: "Değerlendirme ve strateji" });
-  const [advice] = await spans(card.getByRole("region", { name: "Önerilen adımlar" }).getByRole("list"));
-  const findings = await spans(card.getByRole("region", { name: "Öne çıkanlar" }).getByRole("listitem"));
-  if (advice === undefined || findings.length === 0) {
-    throw new Error("Değerlendirme shows no advice or no finding");
-  }
-  const beside = findings.findIndex(
-    (finding, index) => finding.bottom >= advice.bottom - 40 && (findings[index + 1]?.top ?? Infinity) > advice.bottom,
-  );
-  const end = Math.max(advice.bottom, ...(beside < 0 ? findings : [findings[beside]]).map((f) => f?.bottom ?? 0));
-  const next = beside < 0 ? Infinity : (findings[beside + 1]?.top ?? Infinity);
-  await photograph(page, "degerlendirme.png", Math.floor(Math.min(end + 20, next)));
-});
-
-test("belge-ekle.png: bankadan indirilen belgeler bir klasörle eklenir", async ({ page }) => {
-  await page.goto("/belge-ekle");
-  await screen(page, "Belge ekle");
-  await photograph(page, "belge-ekle.png");
-});
-
-test("koyu-tema.png: ayrıntılı Pano koyu temada", async ({ browser }) => {
+test("koyu-tema.png: Bugün koyu temada", async ({ browser }) => {
   const context = await browser.newContext({ ...BROWSER, colorScheme: "dark" });
-  await context.addInitScript(() => window.localStorage.setItem("iplikci.view", "detailed"));
   const page = await context.newPage();
-  await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Pano" })).toBeVisible(LOADS);
-  await expect(page.getByRole("region", { name: "Net varlık" })).toBeVisible(LOADS);
-  await settled(page);
+  await opened(page, "/");
   await photograph(page, "koyu-tema.png");
   await context.close();
 });
 
-test("kurulum.png: ilk açılışta kurulum sihirbazı, boş bir veri klasöründe", async ({ browser }) => {
-  const home = join(STATE_DIR, "gorseller-ilk-acilis");
-  const service = await startOwnService(home, join(STATE_DIR, "gorseller-ilk-acilis.log"), 90_000);
+test("ilk-gun.png: belge yokken tek bir iş vardır", async ({ browser }) => {
+  const home = join(STATE_DIR, "gorseller-ilk-gun");
+  const service = await startOwnService(home, join(STATE_DIR, "gorseller-ilk-gun.log"), 90_000);
   try {
     const context = await browser.newContext({
       ...BROWSER,
@@ -495,12 +367,8 @@ test("kurulum.png: ilk açılışta kurulum sihirbazı, boş bir veri klasörün
       storageState: { cookies: [], origins: [] },
     });
     const page = await context.newPage();
-    await page.goto(await loginLink(service.base));
-    await expect(page).toHaveURL(`${service.base}/kurulum`, LOADS);
-    // Opened without a step, the wizard starts at the first one still to do: the user's names.
-    await expect(page.getByRole("heading", { level: 2, name: /^Adım 2\/\d+: Adınız/ })).toBeVisible(LOADS);
-    await screen(page, "Kurulum sihirbazı");
-    await photograph(page, "kurulum.png");
+    await opened(page, await loginLink(service.base));
+    await photograph(page, "ilk-gun.png");
     await context.close();
   } finally {
     await service.stop();
@@ -508,30 +376,22 @@ test("kurulum.png: ilk açılışta kurulum sihirbazı, boş bir veri klasörün
   }
 });
 
-// Last: it changes the demo's rules. A payment marked cancelled in October came again in November, and the
-// notification "İptalden sonra ödeme" lands in the box, as it would for the user.
-test("bildirimler.png: iptal edilen bir ödeme yine çekilince bildirim kutuya düşer", async ({ page }) => {
-  await page.goto("/abonelikler");
-  await screen(page, "Düzenli ödemeler");
-  const monthly = page.getByRole("region", { name: "Aylık ödemeler" });
-  await monthly.getByRole("button", { name: "İptal ettim: Netflix" }).click();
-  const panel = page.getByRole("dialog", { name: "Netflix" });
-  await panel.getByLabel("Son ödeme ayı").selectOption("2026-10");
-  await panel.getByRole("button", { name: "Önizle" }).click();
-  await panel.getByRole("button", { name: "Kaydet" }).click();
-  await expect(panel.getByText(/^Kaydedildi: Netflix/)).toBeVisible(SAVES);
-  await page.keyboard.press("Escape");
-
-  await page.goto("/bildirimler");
-  const notice = page
-    .getByRole("region", { name: "Bildirim kutusu" })
-    .getByRole("listitem")
-    .filter({ hasText: "İptalden sonra ödeme" });
-  // The notifications follow the analysis the rule change asked for.
-  await expect(async () => {
-    await page.reload();
-    await expect(notice).toBeVisible({ timeout: 2_000 });
-  }).toPass(SAVES);
-  await screen(page, "Bildirimler");
-  await photograph(page, "bildirimler.png");
+test("sorular.png: bitirilen bir abonelik yine para çekince sorulur", async ({ page }) => {
+  await opened(page, "/");
+  // The demo's Netflix is said to have ended in October; its payment of November is then one too many.
+  const status = await page.evaluate(async () => {
+    const answer = await fetch("/api/rules/categories", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Iplikci": "1" },
+      body: JSON.stringify({ action: "ended", merchant: "Netflix", month: "2026-10" }),
+    });
+    return answer.status;
+  });
+  expect(status).toBe(200);
+  await opened(page, "/");
+  await page.getByRole("button", { name: /^Bitirdiğiniz Netflix yine para çekti/ }).click();
+  await settled(page);
+  const asked = page.getByRole("region", { name: /^Sizden beklenen/ });
+  await asked.scrollIntoViewIfNeeded();
+  await photograph(page, "sorular.png", asked);
 });

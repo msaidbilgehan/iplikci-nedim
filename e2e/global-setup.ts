@@ -26,7 +26,8 @@ async function answering(deadline: number): Promise<void> {
   throw new Error(`the tests' service did not answer on ${BASE_URL}; see ${join(STATE_DIR, "servis.log")}`);
 }
 
-export default async function globalSetup(): Promise<void> {
+/** The demo's data folder made new, and what serves it: the arguments `uv run` starts it with. */
+export async function startDemo(served: (home: string) => string[]): Promise<void> {
   rmSync(STATE_DIR, { recursive: true, force: true });
   mkdirSync(STATE_DIR, { recursive: true });
   const home = join(STATE_DIR, "veri");
@@ -34,7 +35,7 @@ export default async function globalSetup(): Promise<void> {
   // Its own port; and no notification leaves the computer or shows on its screen while the tests run.
   appendFileSync(join(home, "settings.toml"), `\n[server]\nport = ${PORT}\n\n[notify]\nchannels = []\n`);
   const log = openSync(join(STATE_DIR, "servis.log"), "a");
-  const service = spawn("uv", ["run", "iplikci", "servis", "calistir", "--ev", home], {
+  const service = spawn("uv", ["run", ...served(home)], {
     cwd: ROOT,
     env: { ...process.env, IPLIKCI_HOME: home, IPLIKCI_API_TOKEN: TOKEN },
     stdio: ["ignore", log, log],
@@ -61,3 +62,5 @@ export default async function globalSetup(): Promise<void> {
   const localStorage = [{ name: "iplikci.interface", value: "classic" }]; // web/src/lib/preferences.ts
   writeFileSync(CLASSIC_STATE, JSON.stringify({ ...state, origins: [{ origin: BASE_URL, localStorage }] }));
 }
+
+export default (): Promise<void> => startDemo((home) => ["iplikci", "servis", "calistir", "--ev", home]);

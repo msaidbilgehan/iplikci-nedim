@@ -658,6 +658,8 @@ Ayrıntılar [ADR-0010](../adr/0010-notification-channels.md)'un uygulama notund
 | `GET /api/dashboard` | pano kartları: net varlık, nakit akışı, yaklaşanlar, tempo, uyarılar, yapılacaklar, belgelerin tazeliği; İplikçi Nedim'in sözleri (`sayings`: durum, renk, durumu tutar ya da ad olmadan söyleyen cümle ve söz; en acil durumunki önce, K26) |
 | `GET /api/accounts`, `GET /api/accounts/{id}`, `GET /api/accounts/flows`, `GET /api/accounts/coverage`, `PUT /api/accounts/{id}/alias` | hesap haritası; hesap ayrıntısı (bakiye eğrisi, ekstreler, türe özel alanlar); hesaplar arası para akışı; her hesabın ekstrelerinin ay ay kapsadığı günler; kullanıcının verdiği hesap adı |
 | `GET /api/transactions`, `GET /api/transactions.csv`, `GET /api/transactions/{fp}` | süzgeçli, sıralı ve sayfalı liste, süzülenlerin toplamlarıyla; CSV; ayrıntı ve "neden?" (bölünmüş satırın parçası satırının ayrıntısını verir). Süzgeçler: `period` (adıyla dönem; günlerini servis bugünden sayar ve `from`/`to`'nun yerini alır), `from`, `to`, `account`, `kind`, `category`, `group`, `necessity`, `certainty`, `tag`, `merchant`, `direction` (`in`/`out`), `min`, `max` (TL), `q` (`domain/search`: virgülle ayrılan parçalardan biri, parçanın her kelimesi; tırnak içi yazıldığı gibi). Liste, listelenen günlerin kapanmamış aylarını da verir (`open`): her birinin durumu, kapanacağı gün (`closes_by`) ve hesap süzgecinin bıraktığı hesapların o günlerde beklenen belgeleri (günleri ve ne getireceği); süren ay hesap saymaz. Birden çok parçalı aramada her parça, öteki süzgeçlerin bıraktığı işlemlerden kaçını bulduğuyla gelir (`search_parts`) |
+| `GET /api/transactions/summary` | süzgeçlerin bıraktığı işlemlerin toplamı (F25): ne geldi, ne gitti, ne kenara kondu; on iki ayın günleri ve ayları, nereye gittiği ve olağan bir ayı. `q`'daki sözleri servis anlar (`iplikci.asked`, `rules/search.yaml`) ve liste ne anladığını `asked`'ta söyler; `once=true` kendi hesaplar arası aktarmayı bir kez listeler |
+| `GET /api/in-hand`, `GET /api/questions` | gün gün eldeki para, bir sonraki gelire kadar (`counted=all` döviz ve yatırımlarla, `tl` yalnızca TL hesapları; F23); kullanıcıdan beklenenler, en acili önce (F24). Yanıtlanan sorunun anahtarı `POST /api/todos/ignored`'a gider |
 | `GET /api/tags` | satırlara verilmiş etiketler ve kaç satırda oldukları, en çok kullanılandan başlayarak (İşlemler'in etiket süzgeci) |
 | `PUT /api/transactions/{fp}/annotation`, `POST /api/transactions/bulk` | not, etiket, kategori ve gereklilik düzeltmesi, bölme; seçili satırlara kategori ya da etiket |
 | `GET/PUT /api/transactions/views`, `DELETE /api/transactions/views/{ad}` | kayıtlı görünümler |
@@ -753,6 +755,11 @@ uygulanır.
 ## 18. Ön yüz
 
 Teknoloji ADR-0008'dedir. Ekranlar ve davranışları [features.md](features.md)'dedir.
+
+- **İki arayüz** ([ADR-0027](../adr/0027-two-interfaces.md)): tarayıcının seçtiği yüklenir (`iplikci.interface`). İp
+  (`web/src/thread/`) varsayılandır; kuralları [Arayüzün tasarımı](../tasarim.md)'ndadır. Önceki arayüz
+  (`ClassicApp`, `components/`, `pages/`) olduğu gibi durur. Adresler ortaktır; ipin kendi sayfası olmayanlar ipin
+  çerçevesinde açılır.
 
 - **Ekranlar ve yollar:**
   - `/akis`
