@@ -235,8 +235,17 @@ nedenleri arasında sayılmaz.
       on gün geçince artık sayılmaz. Bakiyeyi bir bildirim yazmışsa böyle denmez: o bakiye aradaki günleri içerir, ama
       hangi ödemeleri içerdiği bilinmez. v1.3.0'dan önce dökümün geçtiği gün görünmeyen kira ya da maaş öngörüden
       sessizce düşüyordu.
-    - Kartın ekstresi ya da ödeme dekontu, hesabın dökümünden önce gelir. Orada görünen ama hesabın henüz göstermediği
-      bir kart ödemesi hesaptan çıkmış sayılır (`forecast._told_by_cards`).
+      - Kart ekstresinin istediği, ödendiğini bir belge gösterene dek borçtur: 30 gün beklenir (`forecast.CARD_LATE`),
+        ödenmeyeni aşağı yukarı o zaman sonraki ekstre taşır. Kartı kimin ödediği bilinmese de böyledir; yeni bir kartın
+        ilk ekstresi v1.3.0'ın son gözden geçirmesine dek son ödeme gününün ertesi günü unutuluyordu.
+      - Ekstresinde görünen son ödemesi, bütün hesapların belgeleri o günü kapsadığı halde hiçbirinde yoksa kart artık
+        belgelerin bakmadığı bir yerden ödeniyordur (başkasının hesabı, nakit; `forecast.paid_outside`): geciktiği
+        söylenmez.
+      - Fatura böyle bir borç değildir: ekstresi henüz gelmemiş bir kart ödemiş olabilir.
+    - Ödemeyi kimi zaman başka bir belge, ödeyen hesabın dökümünden önce söyler: kartın ekstresi ya da ödeme dekontu,
+      kredinin taksit dekontu. Hesabın dökümü o güne ulaşmadıkça para hesaptan çıkmış sayılır
+      (`forecast._told_elsewhere`). Kartı hep ödeyen hesabın dökümü o günü ödeme olmadan gösteriyorsa ödeyen, dökümü o
+      güne ulaşmayan öbür hesaplardan en çok ödeme yapılanıdır; öyle bir hesap yoksa hiçbirinden düşülmez.
   - Üstüne beklenen olaylar eklenir:
     - maaş (serinin günü; son üç tutarın medyanı),
     - düzenli ve dönemsel ödemeler (en son hangi hesaptan ödendiyse oradan),
@@ -250,11 +259,13 @@ nedenleri arasında sayılmaz.
     - Kart son ödemesi, kredi kartının en yeni TL ekstresinden gelir: son ödeme tarihi, dönem borcu ve asgari tutar.
       Kesimden sonra karta yapılan ödemeler borçtan da asgari tutardan da düşülür: hesapların bakiyesi onları zaten
       saymıştır. Borcu kapanmış ya da son ödeme tarihini yazmayan ekstre takvime girmez.
-    - Kart son ödemesi, kartı en son ödeyen hesaptan çıkar. Bir hesap satırının hangi kartı ödediğini
-      (`forecast.card_paid`) satırdaki kart numarası söyler; yazmıyorsa aynı ödemeyi gösteren kart (başka bankadan
-      yapılan aktarmada da), o da yoksa bankanın tek kartı.
+    - Kart son ödemesi, kartı en son ödeyen hesaptan çıkar. Bir hesap satırının hangi kartı ödediğini defter söyler
+      ([Hangi kart ödendi](ledger.md#transferler)).
     - Son altı ekstrede ödenen payın medyanı en az %99 ise ekstrenin tamamı sayılır; değilse o pay sayılır, asgari
       ödemeden az olmamak üzere, ve tamamı da yazılır (`Due.whole`). Ödeme geçmişi yoksa tamamı sayılır.
+      - Bu ekstre için ödenmiş olan (`Due.paid`) paydan düşülür: her zamanki payını ödemiş kullanıcıdan o ay bir şey
+        beklenmez. Kalanın aynı payı v1.3.0'ın son gözden geçirmesine dek yeniden isteniyordu.
+      - Ekstrenin en az %99'u ödendiyse kalan kuruşlar beklenmez.
     - **Borcun her zaman bir ödeyeni vardır.** Belgeler hangi hesaptan ödendiğini söylemiyorsa (kimsenin ödediği
       görülmeyen kart, bir satıcının ilk faturası, bakiyesi hiçbir belgede yazmayan bir hesabın ödemesi) en çok ödeme
       yapılan TL hesabından sayılır ve dayanağı bunu söyler. v1.3.0'dan önce böyle bir ödeme hiçbir hesaptan
@@ -272,28 +283,28 @@ nedenleri arasında sayılmaz.
   - Seri dışı çıkışlar, son altı tam ayın aylık medyanıyla günlere yayılır.
     - Yalnızca hesabın belgelerinin tamamen kapsadığı aylar sayılır; kendi hesaplar arası transferler ve `_biten`
       işyerleri girmez.
-    - Kart ödemeleri ayrı bir medyandır ve günlere yayılmaz (v1.3.0'dan beri): her kart, hesabın o aylarda ona
-      ödediği kadar pay alır ve bu pay kartın sonraki ekstrelerinin beklenen son ödeme günlerinde hesaptan çıkar.
-      Bunlar takvime girmez: ekstre henüz istemiyor.
+    - Kart ödemeleri günlere yayılmaz (v1.3.0'dan beri): her kartın henüz gelmemiş ekstreleri, beklenen son ödeme
+      günlerinde kartı ödeyen hesaptan çıkar (`forecast.statements_to_come`). Bunlar takvime girmez: ekstre henüz
+      istemiyor.
+      - Tutar, karta son altı döneminde ödenenin medyanıdır (`forecast.card_usual`). Bir dönemin ödemesini kartın
+        ekstresi gösterir; ilk ekstreden önceki dönemlerinkini, belgeleri o dönemi kapsayan hesapların satırları.
+        Hesap, takvim ayına göre değil kartın kendi dönemlerine göredir: son ödeme günü ayın 31'ine düşen kart bir ay
+        iki kez ödenir, öbür ay hiç; aylık medyanla sonraki borcu yarım ya da bir buçuk katı çıkıyordu.
+      - Ekstre gelmeden, kesimiyle sonraki kesim arasında yapılan ödeme ondan düşülür (`CardUsual.left`). Ekstresini tek
+        seferde ödeyen kullanıcının olağan tutarın yarısını bulan ödemesi ekstrenin tamamı sayılır, ne istediği henüz
+        bilinmez; daha küçüğü bir parçadır ve kalanı beklenir. Hep parça parça ödeyenden (dönem başına en az iki ödeme)
+        kalan her zaman beklenir.
       - Kesim günü en yeni ekstrenin yazdığı sonraki kesimdir (yoksa bir ay sonrası), son ödeme günü ondan kartın son
         ekstrelerindeki kadar gün sonradır (hiçbiri yazmıyorsa 10 gün). En yeni ekstre borç yazıp son ödeme gününü
         yazmıyorsa o da böyle gününe konur.
-      - Kesimiyle sonraki kesim arasında ödenmiş bir ekstre, defterin beklemediği bir ekstre (sessiz kart) ve kapanan
-        kart yeniden istemez.
-      - Ödemelerini hiçbir hesap satırının anlatmadığı kartın sonraki ekstreleri, son altı ekstresinde görünen
-        ödemelerin medyanıyla sayılır (`forecast.statements_to_come`); en yeni ekstresi boş ya da 180 günden eskiyse
-        sayılmaz.
-      - Hangi karta gittiği satırdan anlaşılmayan ya da ekstresi hiç görülmemiş bir karta yapılan ödemeler günlere
-        yayılı kalır; onlar hesabın ödediği kartların en yeni ekstrelerinin son ödeme günlerinin en geçinden sonrasına
-        yayılır.
-      - En yeni ekstrenin son ödeme gününe kadar kartı o ekstre karşılar, son ödemeyi hangi hesap üstlenirse
-        üstlensin: kartı aylarca ek hesaptan, son kez vadesizden ödeyen kullanıcının ekstresi vadesizden düşülür, ek
-        hesabın kart ödemeleri o güne dek sayılmaz (v1.0.5'e dek yalnızca son ödemeyi üstlenen hesapta böyleydi; aynı
-        borç iki kez sayılıyor, toplam erken eksiye düşüyordu).
-      - Ekstre son ödeme gününden önce ödenince de böyledir: ödeme ödeyen hesabın bakiyesindedir, kart ödemeleri yine
-        son ödeme gününden sonra başlar (v1.0.6'ya dek ödenen ekstre takvimden düşünce kart ödemeleri bugünden
-        başlıyordu; zamanında ödenen ekstre toplamın eksiye düştüğü günü öne çekiyordu). Başka bir kartın son ödemesi
-        bir hesabın kart ödemelerini ertelemez.
+      - Defterin beklemediği ekstre (sessiz kart), kapanan kart, en yeni ekstresi boş ya da 180 günden eski olan kart bir
+        şey istemez.
+      - Ekstresi belgelerde olmayan bir karta (satır, bilinmeyen bir kartın numarasını yazar) ödenenler hesabın öbür
+        çıkışları gibi her güne yayılır. Hangi karta gittiği anlaşılmayan ödemeler de yayılır, ama hesabın ödediği
+        kartların en yeni ekstrelerinin son ödeme günlerinin en geçinden sonrasına: o güne dek o ekstreler olabilirler.
+      - Kart en son hangi hesaptan ödendiyse oradan beklenir. Kartı aylarca ek hesaptan, son kez vadesizden ödeyen
+        kullanıcının borcu yalnızca vadesizden düşülür. Son ödeme gününden önce ödenen ekstre öngörüyü değiştirmez: para
+        bugün çıkmıştır, sonraki ekstre yine kendi gününde beklenir.
     - Seri dışı girişler öngörülmez: düzensiz gelir ileriye taşınmaz. Öngörünün notu son 90 günde gelip yeniden
       beklenmeyen gelirleri ödeyene göre, tutarlarıyla yazar (bitenleri "bitti" diye). İlk üçünü adıyla, gerisini
       sayıyla söyler. Her ay geldiği bilinen bir gelir Düzenli ödemeler ekranında bildirilebilir.

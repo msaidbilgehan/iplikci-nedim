@@ -111,7 +111,7 @@ const wishedBy = (steps: readonly Step[], day: string): number =>
 
 /**
  * The least there is from today to the last day the money has to last, the wish taken off. The service's own least counts
- * too: on the last day before an income it has taken off what that day still asks, which the day's balance has not.
+ * too: it may be tonight's, once what today still asks is paid, and today's balance stands before that.
  */
 export function leftWith(hand: InHand, steps: readonly Step[]): number {
   const lasting = hand.days.filter((one) => one.day >= hand.today && one.day <= hand.last);

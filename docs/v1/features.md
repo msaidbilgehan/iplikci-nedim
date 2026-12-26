@@ -478,8 +478,11 @@ G10, K7 · Çekirdek
     yazar ([yorum kuralları](../domain/interpretation.md)).
   - Varsayımlar görünür; örneğin hangi ödemenin hangi hesaptan çıkacağı geçmiş ödemelerden çıkarılır.
   - Ölçüt: beklenen her ödeme bir hesaptan düşülür. Hangisinden ödendiği belgelerde yoksa en çok ödeme yapılan TL
-    hesabından düşülür ve dayanağı bunu söyler; hiçbir ödeme iki kez sayılmaz.
-  - Ölçüt: dökümün geçtiği günde görünmeyen ödeme ya da gelir on gün daha "gecikmiş" diye beklenir, sonra düşer.
+    hesabından düşülür ve dayanağı bunu söyler; hiçbir ödeme iki kez sayılmaz. Her hareketi bilinen evlerle sınanır
+    (`tests/test_forecast_truth.py`): belgeler hangi sırayla ve ne kadar geç gelirse gelsin öngörü, hesapların gerçekten
+    ne tutacağını söyler.
+  - Ölçüt: dökümün geçtiği günde görünmeyen ödeme ya da gelir on gün daha "gecikmiş" diye beklenir, sonra düşer. Kart
+    ekstresinin istediği, ödendiği görünene ya da sonraki ekstre gelene dek (30 gün) beklenir.
   - Hesabın eksiye düştüğü gün ve tutar.
   - Uyarı: ek hesabın (KMH) ve kendi hesaplarından düzenli para aktarılan hesabın eksi günleri uyarı sayılmaz; notları
     nedenini yazar. TL hesapların toplamı eksiye düşerse uyarılır ("TL hesaplarınızın toplamı")
@@ -992,7 +995,7 @@ Program kullanıcıdan bir şey beklediğinde soru olarak sorar; en acili üstte
 | Soru | Ne zaman | Yanıtlar |
 |---|---|---|
 | Adınızı bankalar nasıl yazıyor? | Hareket var, ayarlarda ad yok | adı yazmak |
-| … için son gün … | Üç gün içinde kullanıcının yapacağı ya da son günü geçip belgelerde görünmeyen ödeme (ekstre, fatura) | ödedim, karta bak |
+| … için son gün … | Üç gün içinde kullanıcının yapacağı ya da son günü geçip belgelerde görünmeyen ödeme (ekstre, fatura; ekstrede her zamanki payını ödemiş olandan istenmez) | ödedim, karta bak |
 | Bir şey durdu | E-posta alımı, eklenti, yedek ya da eşitleme çalışmıyor | oraya git, yarın yeniden sor |
 | Bitirdiğiniz … yine para çekti | Bitti denen ödeme son 30 günde yine geldi | iade isteyeceğim, yeniden başlattım |
 | … iki kez çekmiş olabilir | Aynı yer aynı gün aynı tutarı iki kez aldı (100 TL ve üstü; süren aboneliklerin satırları sayılmaz) | ikisi de doğru, iade isteyeceğim |
@@ -1006,7 +1009,8 @@ Program kullanıcıdan bir şey beklediğinde soru olarak sorar; en acili üstte
   bir soru arkasındakini saklamaz.
 - Ölçüt: tür seçilince kural, o yerin hareketlerini ve yalnızca onları tutan desenle yazılır (F15).
 - Ölçüt: "Geri al" yalnızca o yanıtı geri alır: arada yazılan başka kurallar durur, beklenen iadenin günü değişmez.
-  Geri alınamazsa nedenini söyler.
+  Kural dosyası yazılmadan önce anlamıyla sınanır: geri alınanın dışında hiçbir kural değişmiş olamaz. Geri alınamazsa
+  nedenini söyler.
 - Bütün maddeler listesi `/yapilacaklar`'dadır.
 
 ## F25 — Hareketler ve yazılanı anlayan arama

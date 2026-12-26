@@ -754,18 +754,28 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     search the words alone. `app/moves` (`/api/transactions/summary`): what the rows found come to.
   - The forecast: what is owed always has a payer, and nothing is paid twice. Bugün says what is left once everything
     is paid, so a payment no account's line counted made the largest word on the screen wrong.
-    - A card's share of the median month's card payments comes on the due dates its next statements will have
-      (`forecast.card_payments`, `AccountForecast.card_dues`), no longer a little every day; what no row ties to a card
-      stays spread. `card_paid` says which card a row pays: the digits it names, else the card showing the same payment
-      (`analysis.own_sides`), else its bank's only card. A card no account's row tells is counted from its own
-      statements (`statements_to_come`).
+    - **Which card a row paid is answered in one place**, `Dataset.paid_cards` (`analysis.paid_cards`,
+      [ledger.md](docs/domain/ledger.md)): the card's debt, the forecast, Bugün, the flows and the quiet cards ask it.
+      A transfer in the user's name pairs with a card's own payment row; one to a card's bank of exactly what its
+      newest statement asks paid that card before its next statement shows it (`TransferStep.CARD_ASKED`,
+      `Reason.card`).
+    - A card's next statements come on their due dates (`statements_to_come`, `AccountForecast.card_dues`), each card
+      at the median of its own last periods (`card_usual`, never by the calendar month), less what was paid since the
+      cut. A partial payer's share is taken once (`Due.paid`).
     - A payer the documents do not tell is the TL account most is paid from (`_Payers`), and the basis says so.
       `Forecast.loose` is what is paid beside the TL lines (from currency, or while no balance is known); `short` and
       the money in hand take it off.
-    - What an account's list passed without showing is late, not gone, for `LATE` days (`Due.late`). A payment the
-      card's statement shows before the account's list does has left the account (`_told_by_cards`).
+    - What an account's list passed without showing is late, not gone, for `LATE` days (`Due.late`); what a card's
+      statement asks for `CARD_LATE` days, whoever pays it. A payment a card's statement or receipt, or a loan's
+      receipt, tells before the account's list does has left the account it can have left (`_told_elsewhere`).
+    - Currency sold after the currency account's newest list is taken off its balance (`analysis.traded`,
+      `gone_after`): the readers keep a trade's TL side alone.
+    - `tests/test_forecast_truth.py` holds all of it against households whose every movement is known, with their
+      documents late in every way. Change a rule of the forecast there first; draw many more households by raising
+      `EXAMPLES`.
   - Taking back takes back that one thing: `rulefile.take_back` (the rules action `take_back`) takes one change out of
-    the rule file and keeps what was written since; `POST /api/transactions/take-back` gives every row its own earlier
+    the rule file and keeps what was written since. What comes out is checked by what it says (`_facts`), as a line in
+    the wrong place would move a rule unseen; `POST /api/transactions/take-back` gives every row its own earlier
     category, tags and time. Never write a whole earlier file back. `say(text, undo)` tells an undo that failed.
   - A month tells each category beside its usual amount (`month_end.CategoryLine`).
   - The service's sentences name no screen: they must be true in both interfaces.

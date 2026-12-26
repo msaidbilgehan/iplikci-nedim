@@ -19,7 +19,10 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
     [Mimari](v1/architecture.md): `/api/in-hand`, `/api/questions`, `/api/transactions/summary` ve arayüzün iki kökü.
   - [Yorum kuralları](domain/interpretation.md): öngörü, kart ödemelerini kartların beklenen son ödeme günlerinde sayar;
     beklenen her ödeme bir hesaptan düşülür (belgede yazmıyorsa en çok ödeme yapılandan), gününde görünmeyen on gün
-    gecikmiş sayılır. F09 bunları ölçüt olarak yazar.
+    gecikmiş sayılır; ekstrenin istediği, ödendiği görünene dek borçtur. F09 bunları ölçüt olarak yazar.
+  - [Defter kuralları](domain/ledger.md): "Hangi kart ödendi" tek yerde yanıtlanır; kartın bankasına, ekstresinin
+    istediği tutarda yapılan aktarma o kartın ödemesidir; dökümü gelmeden bozdurulan döviz iki kez sayılmaz. Bu üçü ve
+    öngörünün son kuralları, her hareketi bilinen evlerle yapılan son gözden geçirmede çıktı.
   - Geri almak yalnızca o değişikliği geri alır (F15 ve F25; `take_back`, `/api/transactions/take-back`).
   - README yeni arayüzü anlatır; resimleri demonun kendi gününde çekilir. [Geliştirici rehberi](gelistirme.md) iki
     arayüzü ve resimlerin düzenini söyler.

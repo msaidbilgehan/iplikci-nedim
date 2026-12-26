@@ -136,7 +136,7 @@ Dekontlar (ve V1'de e-posta gövdesindeki banka bildirimleri), gün gün hesabı
 
 | MVP | V1 | Kural |
 |---|---|---|
-| `eslesti` | `matched` | Aynı hesapta aynı tutarlı bir ekstre satırı var ve tarihi kanıtın −1…+3 günü içinde (`POSTING_DAYS`). Kart ödemesi, kartın alacağıyla ya da ödeyen listedeki `kart_odemesi` satırıyla eşleşir. Sayılan ekstre satırıdır; kanıt yalnızca dayanaktır. Bir kanıtın bir satırı eşleşirse, ekstrenin farklı yazdığı diğer satırları (ücretler) da eşleşmiş sayılır. Ekstre işlemden sonraki üç günü henüz kapsamıyorsa ücretler ancak ekstrenin transferi yazdığı günün ücret ve vergi satırları onların toplamını kuruşu kuruşuna tutuyorsa eşleşir: dekont tek satır, ekstre ücret ile BSMV'yi iki satır yazabilir, tersi de olur (`_Rows.take_charges`). Tutmuyorsa ücret geçici kalır; banka onu başka bir gün işleyebilir. |
+| `eslesti` | `matched` | Aynı hesapta aynı tutarlı bir ekstre satırı var ve tarihi kanıtın −1…+3 günü içinde (`POSTING_DAYS`). Kart ödemesi, kartın alacağıyla ya da ödeyen listedeki `kart_odemesi` satırıyla (başka bir kartın numarasını yazan satır değilse) eşleşir. Sayılan ekstre satırıdır; kanıt yalnızca dayanaktır. Bir kanıtın bir satırı eşleşirse, ekstrenin farklı yazdığı diğer satırları (ücretler) da eşleşmiş sayılır. Ekstre işlemden sonraki üç günü henüz kapsamıyorsa ücretler ancak ekstrenin transferi yazdığı günün ücret ve vergi satırları onların toplamını kuruşu kuruşuna tutuyorsa eşleşir: dekont tek satır, ekstre ücret ile BSMV'yi iki satır yazabilir, tersi de olur (`_Rows.take_charges`). Tutmuyorsa ücret geçici kalır; banka onu başka bir gün işleyebilir. |
 | `gecici` | `provisional` | Eşleşme yok ve kanıtın günleri hesabın en yeni ekstresinin ötesine uzanıyor (sonraki ekstre gösterebilir). Satır sayılır ve geçici olarak işaretlenir. Kullanıcının kapandı dediği hesabın sonraki ekstresi gelmez: onun satırı `no_statement` olur. |
 | `eslesmedi` | `unmatched` | Ekstreler kanıtın bütün günlerini kapsıyor ama böyle bir satır yok. Satır hiçbir toplama girmez; bulgu olarak işaretlenir (ay kapanışında "kontrol"). |
 | `ekstresiz` | `no_statement` | O günleri kapsayan ekstre yok. Sebebi ekstrenin hiç olmaması, ilk ekstreden önce kalması, bir boşluk, belgeleri en yeni ekstreden `ACTIVE_DAYS` = 180 günden eski olan ya da kullanıcının kapandı dediği bir hesap olabilir. Satır sayılır. |
@@ -174,20 +174,29 @@ Para hareketi taşıyan hesap satırları, bütün hesaplar okunana kadar aday k
    - `yatırım` → `investment`.
 3. Başka birinin adını yazan satır ("Deniz Yılmazer den gelen havale tutarı", "… hesabından … hesabına" FAST'ında
    başka bir ad) o kişiden gelen ya da ona giden paradır: tutarı ve günü kendi aktarmanızın öbür ucuna ne kadar
-   uysa da onunla eşleşmez, 8. adıma kalır. v0.9.14'e dek eşleşebiliyordu: bir hesaba bir gün önce başkasından
+   uysa da onunla eşleşmez, 9. adıma kalır. v0.9.14'e dek eşleşebiliyordu: bir hesaba bir gün önce başkasından
    gelen para, aynı bankadaki başka bir hesabınıza gönderdiğiniz paranın yerini alabiliyordu.
 4. Eşleştirme, en sağlam işaretten başlar (`TRANSFER_DAYS`, −1…+4 gün):
    - İki ucu da kendi adınızı yazan satırlar birbirine bağlanır (`Reason.pair`).
    - Açık bir satır, başka bir kendi hesabında aynı tutarda ters ve kendi adınızı yazan bir satırla eşleşirse →
      `own_transfer`. Bu, 5. adımdan önce gelir: aynı tutarda adıyla yapılmış bir ödemeye benzemek, hesabınızdaki
      birebir karşılıktan zayıf bir işarettir.
+   - Kendi adınızı yazan ve hiçbir hesabınızda karşılığı olmayan giden satır, başka bankadaki kartınızın ekstresinde
+     görünen aynı tutarda bir ödemenin öbür ucudur. v1.3.0'a dek FAST'ın dekontu ile kartın ekstresi aynı ödemeyi iki
+     kez anlatıyordu.
 5. Yalnızca alıcı bankayı yazan bir satır, aynı bankaya aynı tutarda adıyla yapılmış ödemenin türünü alır. Örnek:
    TEB'den ödenen kira.
 6. Kalan açık satırlar, başka bir kendi hesabındaki aynı tutarda ters bir açık satırla → `own_transfer`. Yalnızca kart
    ekstresinde görünen kart ödemeleri de eşleşir.
-7. Kullanıcının hesabı olan bir bankaya, o bankanın hiçbir listesinin kapsamadığı bir tarihte yapılmış ve yalnızca
+7. Karşılığı hâlâ olmayan (kendi adınızı yazan ya da yalnızca bankayı yazan) bir ödeme, o bankadaki kartınızın en
+   yeni ekstresinin hâlâ istediği tutarı kuruşu kuruşuna karşılıyorsa (dönem borcu ya da asgari ödeme) ve kesimiyle
+   son ödeme gününden 5 gün sonrası arasındaysa → `own_transfer`; ödediği kart `Reason.card`'dadır
+   (`TransferStep.CARD_ASKED`, `analysis._pay_what_cards_ask`). Kartın sonraki ekstresi gelince iki uç 6. adımda
+   eşleşir ve satırın türü değişmez. v1.3.0'a dek satır o ekstre gelene kadar kişiye giden para sayılıyor, kart da
+   ödendiği gün yeniden isteniyordu.
+8. Kullanıcının hesabı olan bir bankaya, o bankanın hiçbir listesinin kapsamadığı bir tarihte yapılmış ve yalnızca
    bankayı yazan ödeme → kendi transferi.
-8. Kalan giden para → `p2p_transfer`; kalan gelen para → `income`.
+9. Kalan giden para → `p2p_transfer`; kalan gelen para → `income`.
 
 Giden satır paranın gittiği bankayı yazıyorsa (TEB'in "TÜRKIYE GARANTI BANKASI A.Ş." satırı, Vakıfbank'ın "…
 hesabından Türkiye Garanti Bankası A.Ş. … hesabına" FAST'ı), 4. ve 6. adımlar onu yalnızca o bankadaki bir hesabın
@@ -205,6 +214,22 @@ kalıp kişiye giden para sayılıyordu.
 
 Kart ödemeleri ve kart tarafındaki alacakları birbirini götürür; asla harcama sayılmaz.
 
+**Hangi kart ödendi** (`Dataset.paid_cards`): bir hesap satırının hangi kredi kartını ödediği tek yerde yanıtlanır;
+kartın kalan borcu, öngörü, Bugün'ün ipi, para akışı ve durgun kart oraya sorar. En sağlam işaretten başlar:
+
+1. Aynı ödemeyi kendi ekstresinde gösteren kart (`own_sides`: aynı tutar, birkaç gün arayla; ödeyen hesabın
+   bankasındaki kart önce, sonra günü en yakın olan), başka bankadan yapılan aktarmada da; ya da 7. adımın bulduğu kart.
+2. Satırın numarasını yazdığı kart. Belgelerde olmayan bir kartın numarasını yazan satır bilinen kartların hiçbirini
+   ödemez.
+3. Satırın alıcı diye yazdığı bankadaki, yoksa ödeyen hesabın bankasındaki tek kart.
+4. O bankada birden çok kart varsa o gün ekstresi hâlâ tam o tutarı isteyen (dönem borcu, sonra asgari ödeme); yoksa en
+   az o kadar isteyenlerden son ödeme günü en yakın olan. Kartın istediği, o ana dek yapılan ödemelerle azalır.
+5. O bankada hiç kart yoksa ekstresi tam o tutarı isteyen herhangi bir kart.
+
+Hiçbiri söylemiyorsa kart bilinmez. Ödeme, kartın ekstresinin onu yazdığı gün sayılır: kesim günü geç saatte yapılıp
+hesaba ertesi gün işlenen ödeme o ekstrededir, bir kez daha düşülmez. v1.3.0'a dek bu soruya dört yerde ayrı ayrı yanıt
+veriliyordu: bir bankada iki kartı olanın birine ödediği, ikisinin borcundan da düşüyordu.
+
 **Yeri belli olmayan transfer** (`analysis.sent_after`): kendi transferinizin karşı tarafı hiçbir belgede yoksa ve
 satır alıcı hesabı ya da yalnızca bankayı adlandırıyorsa, o hesabın (ya da o bankadaki hesapların) bakiyesi bu parayı
 belgesinin gününden sonra henüz içermez. Defter bakiyeyi değiştirmez; notlar bunu söyler
@@ -221,6 +246,14 @@ hesap bakiyesinin ötesinde hiç (kredi limiti belgelerde yazmaz). Bir günün b
 bakiye sıfırın altına inerse sıfır sayılır ve fark belgelerde olmayan para olarak toplamlardan düşülür (`untold_in`).
 Gönderen hesabın belgesi o günü kapsayınca çıkarım kendiliğinden biter. v1.1.2'ye dek böyle bir aktarma toplamlarda
 iki kez sayılıyordu.
+
+**Dökümü gelmeden bozdurulan döviz** (`analysis.traded`): okuyucular bir döviz alım satımının yalnızca TL tarafını
+satır yapar; döviz hesabının kendi dökümü onu yalnız bakiyelerinde gösterir. TL hesabının satırı kuru yazıyorsa
+(Garanti, Vakıfbank) ne kadar döviz çıktığı ya da girdiği bellidir. O hesap satırda numarasıyla yazılan, yazmıyorsa
+bankanın o para birimindeki tek döviz hesabıdır. İşlem hesabın en yeni dökümünden sonraysa bakiye o kadar değişir
+(`gone_after`, `Start.drawn`) ve not bunu söyler. Dökümün son günündeki işlemin içinde olup olmadığını dökümün kendisi
+söyler: açılıştan kapanışa giden yolda satırlarının ve önceki işlemlerin açıklamadığı kadarı içindedir. v1.3.0'a dek
+bozdurulan döviz, hesabının yeni dökümü gelene kadar hem döviz hem TL olarak sayılıyordu.
 
 ## Taksitli nakit avans
 

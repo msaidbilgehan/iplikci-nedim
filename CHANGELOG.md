@@ -31,7 +31,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 - **Öngörü artık hiçbir ödemeyi atlamaz, hiçbirini iki kez saymaz.** Bu, iki arayüzde de ve Claude'un yanıtlarında da
   böyledir; öngörünüz ve "eksiye düşüyor" uyarılarınız bu yüzden değişebilir.
   - Kart ödemeleri, kartların beklenen son ödeme günlerinde düşer. Önceden bir ayın kart ödemeleri günlere eşit
-    yayılıyordu; bakiye her gün biraz azalıyor, büyük ödemenin hangi gün geleceği görünmüyordu.
+    yayılıyordu; bakiye her gün biraz azalıyor, büyük ödemenin hangi gün geleceği görünmüyordu. Her kartın tutarı kendi
+    son ekstrelerinden gelir, o dönem için ödediğiniz kısım yeniden beklenmez.
+  - Bir ödemenin hangi kartınıza gittiği daha iyi anlaşılır. Aynı bankada iki kartınız varsa birine ödediğiniz para
+    yalnızca onun borcundan düşer; başka bankadaki kartınızı havaleyle ödediğinizde, sonraki ekstresi gelmeden de
+    ödendiği bilinir.
+  - Kart ekstresinin istediği para, ödendiği bir belgede görünene ya da sonraki ekstre gelene dek beklenir.
   - Hangi hesaptan ödendiği belgelerde yazmayan bir ödeme (ilk faturanız, başka bankadan ödediğiniz kart) en çok ödeme
     yaptığınız hesaptan düşülür ve altında bu yazar. Önceden hiçbir hesaptan düşülmüyordu.
   - Gününde görünmeyen kira ya da maaş, on gün daha "gecikmiş" diye beklenir. Önceden sessizce düşüyordu.
@@ -54,6 +59,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 
 ### Düzeltilenler
 
+- Bozdurduğunuz döviz, döviz hesabınızın dökümü gelmeden de o hesabın bakiyesinden düşer. O döküm gelene kadar aynı
+  para hem döviz hem TL olarak sayılıyordu (kuru yazan Garanti ve Vakıfbank dökümlerinde).
 - Servisin cümleleri ("Düzenli ödemeler ekranında işaretleyin" gibi) bir ekranı adıyla göstermek yerine ne yapılacağını
   söyler.
 - Kendi içinde dönen bir para akışının (bir hesaptan çıkıp dönen) grafiği boş kalıyordu; şimdi tablosu doğrudan açılır.
