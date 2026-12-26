@@ -63,8 +63,12 @@
   justify-content: space-between;
   gap: 1.25rem 2rem;
 }
-.coming .hint {
-  max-width: 8rem; /* a long one takes a second line, not the name */
+/* A long remark takes a second line of its own: not the name, and not the amount's place. */
+.two .hint {
+  max-width: 10rem;
+}
+.two .coming .hint {
+  max-width: 8rem;
 }
 .waiting {
   display: inline-flex;

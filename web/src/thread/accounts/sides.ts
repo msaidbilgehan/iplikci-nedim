@@ -22,12 +22,18 @@ export function sideOf(item: AccountItem): Side {
 export interface SideSum {
   has: number; // in kuruş
   owes: number; // above zero
+  told: number; // how many of them a document tells the value of: without one there is no sum to give
 }
 
 export const sumOf = (items: readonly AccountItem[]): SideSum => ({
   has: items.reduce((sum, item) => sum + Math.max(0, valueOf(item)), 0),
   owes: items.reduce((sum, item) => sum + Math.max(0, -valueOf(item)), 0),
+  told: items.filter((item) => item.value !== null).length,
 });
+
+/** Whether a document tells what is on an account; a card's statement or a loan's receipt tells only what is owed. */
+export const isMoneyTold = (found: Accounts): boolean =>
+  found.groups.some((group) => group.accounts.some((item) => !CREDIT.has(item.group) && item.balance !== null));
 
 const CHANGE = 10_000; // 100 TL
 const SHARE = 0.01;

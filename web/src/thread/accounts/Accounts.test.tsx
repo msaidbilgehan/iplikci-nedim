@@ -96,6 +96,32 @@ describe("Hesaplar: where the money is", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Hesaplarınızda ne kadar olduğu belgelerde yok." }),
     ).toBeVisible();
+    // No side adds up to zero, and there is nothing to draw.
+    expect(screen.getByRole("heading", { level: 2, name: /^Günlük hesaplar/ })).not.toHaveTextContent(/TL/);
+    expect(screen.queryByRole("list", { name: "Para hangi hesapta" })).not.toBeInTheDocument();
+  });
+
+  it("says that nothing is owed only when a document tells it of every card and loan", async () => {
+    const [card] = ACCOUNTS.groups.flatMap((group) => group.accounts.filter((one) => one.group === "cards"));
+    const clear = { ...card!, value: tl(0), balance: tl(0) };
+    const loan = {
+      ...card!,
+      account: { id: "banka-kredi", label: "Örnek Kredi" },
+      group: "loan" as const,
+      type: "loan" as const,
+      value: null,
+      balance: null,
+    };
+    const groups = (accounts: (typeof clear)[]) => [{ ...ACCOUNTS.groups[0]!, accounts }];
+    server.use(http.get("/api/accounts", () => HttpResponse.json({ ...ACCOUNTS, groups: groups([clear]), closed: [] })));
+    const { unmount } = open();
+    expect(await screen.findByRole("heading", { level: 2, name: /^Kartlar ve krediler/ })).toHaveTextContent("borç yok");
+    unmount();
+    server.use(
+      http.get("/api/accounts", () => HttpResponse.json({ ...ACCOUNTS, groups: groups([clear, loan as never]), closed: [] })),
+    );
+    open();
+    expect(await screen.findByRole("heading", { level: 2, name: /^Kartlar ve krediler/ })).not.toHaveTextContent("borç yok");
   });
 
   it("lists the accounts by side, each side with its sum", async () => {

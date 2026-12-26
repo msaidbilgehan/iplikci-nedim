@@ -25,7 +25,7 @@ import { Beside } from "./Beside";
 import { List } from "./List";
 import { One } from "./One";
 import { Say } from "./Say";
-import { type SideOf, sidesOf } from "./sides";
+import { isMoneyTold, type SideOf, sidesOf } from "./sides";
 import { useTogether } from "./Together";
 
 const TALL = 132;
@@ -103,26 +103,28 @@ function Where({ found, chosen }: { found: Found; chosen: string }) {
   }
   const hasDebt = sides.some((side) => side.sum.owes > 0);
   const hasGold = sides.some((side) => side.side === "aside" && side.sum.has > 0);
-  const isKnown = sides.some(({ side, items, idle }) => side !== "credit" && [...items, ...idle].some((one) => one.balance));
+  const bundles = isWide ? bundlesOf(sides, chosen) : bySide(sides, t);
   return (
     <>
       <div className="field accounts">
-        <Say found={found} hasDebt={hasDebt} isKnown={isKnown} />
-        <Fringe bundles={isWide ? bundlesOf(sides, chosen) : bySide(sides, t)} tall={isWide ? TALL : LOW}>
-          {(unit, isWhole) => (
-            <>
-              {t("picture.unit", { unit })}{" "}
-              {hasGold ? (
-                <Trans
-                  t={t}
-                  i18nKey={hasDebt ? "picture.tones" : "picture.gold"}
-                  components={{ gold: <i className="gold" />, guess: <i className="guess" /> }}
-                />
-              ) : null}{" "}
-              {isWhole ? "" : t("picture.rest")}
-            </>
-          )}
-        </Fringe>
+        <Say found={found} hasDebt={hasDebt} isKnown={isMoneyTold(found)} />
+        {bundles.some((bundle) => bundle.amount > 0) ? (
+          <Fringe bundles={bundles} tall={isWide ? TALL : LOW}>
+            {(unit, isWhole) => (
+              <>
+                {t("picture.unit", { unit })}{" "}
+                {hasGold ? (
+                  <Trans
+                    t={t}
+                    i18nKey={hasDebt ? "picture.tones" : "picture.gold"}
+                    components={{ gold: <i className="gold" />, guess: <i className="guess" /> }}
+                  />
+                ) : null}{" "}
+                {isWhole ? "" : t("picture.rest")}
+              </>
+            )}
+          </Fringe>
+        ) : null}
       </div>
       <div className={chosen ? "paper list-and-detail open" : "paper list-and-detail"}>
         <List

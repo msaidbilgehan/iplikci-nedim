@@ -55,7 +55,11 @@ export function List({ found, sides, cards, chosen, picking, onTogether }: ListP
               {t(`side.${side}`)}
               {side === "credit" ? null : <small>{t(side === "daily" ? "side.dailyHint" : "side.asideHint")}</small>}
             </span>
-            {side === "credit" ? <CreditSum sum={sum} /> : <b>{whole(tl(sum.has))}</b>}
+            {side === "credit" ? (
+              <CreditSum sum={sum} isWhole={sum.told === items.length + idle.length} />
+            ) : sum.told > 0 ? (
+              <b>{whole(tl(sum.has))}</b>
+            ) : null}
           </h2>
           <ol className="rows">{items.map((item) => line(item, known(item)))}</ol>
           {idle.length > 0 ? (
@@ -84,13 +88,17 @@ export function List({ found, sides, cards, chosen, picking, onTogether }: ListP
   );
 }
 
-function CreditSum({ sum }: { sum: SideOf["sum"] }) {
+/** What is owed and what a card holds; that nothing is owed only when a document tells it of every one of them. */
+function CreditSum({ sum, isWhole }: { sum: SideOf["sum"]; isWhole: boolean }) {
   const { t } = useTranslation("balances");
   const said = [
     sum.owes > 0 ? t("side.owes", { amount: whole(tl(sum.owes)) }) : "",
     sum.has > 0 ? t("side.has", { amount: whole(tl(sum.has)) }) : "",
   ].filter(Boolean);
-  return <b>{said.length > 0 ? said.join(", ") : t("side.clear")}</b>;
+  if (said.length === 0) {
+    return isWhole ? <b>{t("side.clear")}</b> : null;
+  }
+  return <b>{said.join(", ")}</b>;
 }
 
 /** Money that came into an account from where no document tells yet: the total takes it off, so it is told. */
