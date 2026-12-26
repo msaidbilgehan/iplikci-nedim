@@ -459,9 +459,14 @@ def _because(txn: Transaction, why: CategoryReason, rule: Rule | None = None) ->
     txn.reason = replace(txn.reason, category=why, rule=rule.pattern if rule else "", layer=rule.layer if rule else "")
 
 
+# Garanti prints a transfer's fee with what the sender wrote on the transfer ("KESİNTİ VE EKLERİ-FAİZE YATIRMA").
+_CHARGE = "KESINTI VE EKLERI"
+
+
 def _fee_category(txn: Transaction, account: Account | None) -> str:
     """Split bank costs into what caused them: card interest, overdraft, loan, transfers, card fees."""
-    f = fold(txn.description)
+    before, charge, _ = fold(txn.description).partition(_CHARGE)
+    f = before + charge  # the sender's words after it are none of the bank's
     kind = account.type if account else None
     card = kind in CARD_TYPES
     if card and any(
@@ -469,7 +474,7 @@ def _fee_category(txn: Transaction, account: Account | None) -> str:
     ):
         return FEE_CATEGORIES["card_fee"]
     # "BSMV H": İş Bankası prints the tax of a transfer's fee in a row of its own ("BSMV H1000000000001 8,44 TRY ÜZ.").
-    transfer = ("UCRET", "EFT", "HAVALE", "KESINTI VE EKLERI", "KAMBIYO", "KMV", "MASRAF", "KOMISYON", "BSMV H")
+    transfer = ("UCRET", "EFT", "HAVALE", _CHARGE, "KAMBIYO", "KMV", "MASRAF", "KOMISYON", "BSMV H")
     if not card and kind != AccountType.LOAN and "FAIZ" not in f and any(p in f for p in transfer):
         return FEE_CATEGORIES["transfer_fee"]
     if kind == AccountType.LOAN:

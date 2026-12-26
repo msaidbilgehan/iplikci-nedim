@@ -187,6 +187,10 @@ def test_fees_split_by_cause(cat):
         categorize(cat, "BSMV Tutarı", kind=TransactionKind.INTEREST_FEE, account=OVERDRAFT).category
         == "Ek Hesap (KMH) Faizi"
     )
+    # Garanti prints a transfer's fee with what the sender wrote on the transfer.
+    noted = "KESİNTİ VE EKLERİ-FAİZE YATIRMA"
+    fee = categorize(cat, noted, kind=TransactionKind.INTEREST_FEE, account=OVERDRAFT)
+    assert fee.category == "Transfer & İşlem Ücretleri"
 
 
 def test_other_kinds_get_finance_categories(cat):

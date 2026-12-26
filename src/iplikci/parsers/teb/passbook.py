@@ -150,7 +150,7 @@ def read(doc: SourceDocument) -> ParseResult:
 
 class Passbook:
     id = ID
-    version = 5
+    version = 6
     bank = "TEB"
     name = "TEB dijital hesap cüzdanı"
     document_type = DocumentKind.ACCOUNT_STATEMENT

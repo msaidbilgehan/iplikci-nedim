@@ -73,7 +73,7 @@ def read(doc: SourceDocument) -> ParseResult:
 
 class AccountXls:
     id = ID
-    version = 4
+    version = 5
     bank = "Garanti BBVA"
     name = "Garanti BBVA hesap hareketleri (XLS)"
     document_type = DocumentKind.ACCOUNT_STATEMENT

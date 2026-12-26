@@ -15,8 +15,8 @@ from iplikci.parsers.contract import Document
 from iplikci.parsers.movements import Movement, check_balances, classify, receiver_after_bank, sender_after_bank
 
 
-def move(desc, amount, balance=None, label=""):
-    return Movement(date(2026, 1, 5), desc, amount, balance, label)
+def move(desc, amount, balance=None, label="", counterparty=""):
+    return Movement(date(2026, 1, 5), desc, amount, balance, label, counterparty)
 
 
 def test_bank_from_iban():
@@ -63,6 +63,40 @@ def test_check_balances_newest_first():
 )
 def test_classify(desc, amount, label, currency, kind):
     assert classify(move(desc, amount, label=label), currency) == kind
+
+
+@pytest.mark.parametrize(
+    "desc, amount, counterparty, currency",
+    [
+        # Garanti's and İş Bankası's FAST rows print the other side's name, then what the sender wrote.
+        ("AYŞE SOYADOĞLU-FAİZE YATIRMA -FAST-CEP ŞUBE-1234567890", -5000.0, "AYŞE SOYADOĞLU", "TRY"),
+        ("AYŞE SOYADOĞLU*0001*FAİZE YATIRMA*1234567890*FAST", 5000.0, "AYŞE SOYADOĞLU", "TRY"),
+        ("AYŞE SOYADOĞLU*0001*KREDİ KARTI ÖDEMESİ*1234567890*FAST", -5000.0, "AYŞE SOYADOĞLU", "TRY"),
+        ("AYŞE SOYADOĞLU-MASRAF PAYLAŞIMI -FAST-CEP ŞUBE-1234567890", -250.0, "AYŞE SOYADOĞLU", "TRY"),
+        ("AYŞE SOYADOĞLU-MAAŞ ÖDEMESİ -FAST-CEP ŞUBE-1234567890", -20000.0, "AYŞE SOYADOĞLU", "TRY"),
+        # A family name is no gold trade, and its euros are not dropped as the other side of one.
+        ("KEMAL ALTINDENEME-BORÇ -FAST-CEP ŞUBE-1234567890", 750.0, "KEMAL ALTINDENEME", "TRY"),
+        ("KEMAL ALTINDENEME Havale", 100.0, "KEMAL ALTINDENEME", "EUR"),
+    ],
+)
+def test_what_the_sender_wrote_is_no_word_of_the_banks(desc, amount, counterparty, currency):
+    row = move(desc, amount, label="FAST", counterparty=counterparty)
+    assert classify(row, currency) == TransactionKind.TRANSFER_CANDIDATE
+
+
+def test_a_salary_that_names_the_employer_is_income():
+    row = move("Maaş Ödemesi: (1_2_ÖRNEK A.Ş.) kurumun maaşı", 40000.0, label="Maaş Ödemesi", counterparty="Örnek A.Ş.")
+    assert classify(row, "TRY") == TransactionKind.INCOME
+
+
+@pytest.mark.parametrize("reversed_", [True, False])
+def test_iptal_in_a_named_transfer_is_a_cancellation_only_when_a_row_reverses_it(reversed_):
+    moves = [Move(date(2026, 10, 15), "FAST123456789-AYŞE SOYADOĞLU-BİLET İPTALİ", Decimal(500))]
+    if reversed_:
+        moves.append(Move(date(2026, 10, 15), "FAST123456790-AYŞE SOYADOĞLU-BİLET", Decimal(-500)))
+    [s] = _read("HesapHareketleri.xls", garanti.account_xls(moves)).statements
+    kind = TransactionKind.OWN_TRANSFER if reversed_ else TransactionKind.TRANSFER_CANDIDATE
+    assert {t.kind for t in s.transactions} == {kind}
 
 
 def test_counterparty_from_transfer_text():

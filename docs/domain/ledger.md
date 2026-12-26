@@ -27,6 +27,13 @@ Her türde aynıdır: `tutar > 0` paranın kullanıcıdan çıkması, `tutar < 0
 Varsayılan gider türleri yalnızca `purchase`, `refund` ve `interest_fee`'dir. Diğerleri ayrı tutulur; gidere eklenirse
 aynı para iki kez sayılır.
 
+Hesap dökümü satırının ilk türünü bankanın kendi sözleri belirler (`movements.classify`): "faiz", "ücreti", "BSMV",
+"döviz satış". Karşı tarafın adını yazan satırda bu sözler aranmaz: o satır bir transferdir ve metnin kalanı gönderenin
+notudur ("FAİZE YATIRMA", "kredi kartı ödemesi", "masraf payı"), ya da adın kendisidir (Altın soyadı). Banka faizini,
+ücretini ve döviz işlemini ayrı satırda yazar, orada kimsenin adı geçmez. Tek istisna maaştır: işvereni adlandıran
+"Maaş Ödemesi" gelirdir. "İptal" yazan adlı bir satır ancak aynı gün onu geri alan bir satır varsa iptaldir.
+(v1.3.0'dan önce notunda "faiz" geçen kendi aktarmanız, çıktığı dökümde ödenen faiz, girdiği dökümde faiz geliriydi.)
+
 ## Gereklilik
 
 | MVP | V1 kodu | Not |

@@ -78,6 +78,7 @@ _FX = ("DOVIZ AL", "DOVIZ SAT", "DVZ AL", "ALTIN")
 _BILL_LABELS = ("FATURA", "TELEKOMUNIKASYON", "KURUM ODEMESI")
 # Interest the bank gives back ("faiz iadesi", "faiz iptali") is a cost returned, as on the cards.
 _GIVEN_BACK = ("IADE", "IPTAL")
+_SALARY = ("MAAS ODEMESI", "MAASODEMESI")
 
 
 def classify(m: Movement, currency: str) -> TransactionKind | str | None:
@@ -85,6 +86,9 @@ def classify(m: Movement, currency: str) -> TransactionKind | str | None:
     f = fold(f"{m.description} {m.label}")
     if not m.amount:
         return None  # failed or informational rows ("BAKIYE YETERSIZ")
+    is_salary = any(p in f for p in _SALARY)
+    if m.counterparty.strip() and not (is_salary and m.amount > 0):
+        return _named_transfer(f)
     fx_row = any(p in f for p in _FX)
     if currency != TRY and fx_row:
         return None  # the TL side of the same conversion carries it
@@ -96,7 +100,7 @@ def classify(m: Movement, currency: str) -> TransactionKind | str | None:
         return TransactionKind.INCOME
     if any(p in f for p in _FEES):
         return TransactionKind.INTEREST_FEE
-    if "MAAS ODEMESI" in f or "MAASODEMESI" in f:
+    if is_salary:
         return TransactionKind.INCOME
     if any(p in f for p in _CARD_PAYMENT):
         return TransactionKind.CARD_PAYMENT
@@ -113,6 +117,16 @@ def classify(m: Movement, currency: str) -> TransactionKind | str | None:
     if f.startswith("IADE") and m.amount > 0:
         return TransactionKind.REFUND
     return TransactionKind.TRANSFER_CANDIDATE
+
+
+def _named_transfer(f: str) -> TransactionKind | str:
+    """The kind of a row that names the other side, but for a salary: a transfer. The rest of its text is what the
+    sender wrote ("FAİZE YATIRMA", "kart ödemesi", "masraf") or the name itself (Altın), no word of the bank's: its
+    interest, fees and trades stand in rows of their own, which name nobody. Until v1.3.0 the user's own transfer into
+    a deposit, "faize yatırma" written on it, was interest paid on one list and interest earned on the other."""
+    if "IPTAL" in f:
+        return CANCELLED  # when a row of the day reverses it (_pair_cancellations)
+    return TransactionKind.PURCHASE if " FATURA NO" in f else TransactionKind.TRANSFER_CANDIDATE
 
 
 def month_end_balances(movements: list[Movement], oldest_first: bool) -> dict[str, Decimal]:
@@ -181,7 +195,8 @@ def build_statement(
 
 
 def _pair_cancellations(txns: list[Transaction], cancelled: list[Transaction]) -> None:
-    """A cancelled transfer and its reversal cancel out; both are own transfers."""
+    """A cancelled transfer and its reversal cancel out; both are own transfers. A row that names the other side and
+    that nothing reverses is a transfer whose sender wrote the word ("bilet iptali")."""
     for t in cancelled:
         for other in txns:
             if (
@@ -192,6 +207,9 @@ def _pair_cancellations(txns: list[Transaction], cancelled: list[Transaction]) -
             ):
                 other.kind = TransactionKind.OWN_TRANSFER
                 break
+        else:
+            if t.counterparty:
+                t.kind = TransactionKind.TRANSFER_CANDIDATE
 
 
 # --- counterparty extraction --------------------------------------------------

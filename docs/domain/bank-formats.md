@@ -128,7 +128,10 @@ de yoktur.
 - Başlık satırı `Tarih | Açıklama | Etiket` biçimindedir.
 - `Hesap` alanı `şube - numara PARA` biçimindedir.
 - Şirket hesabında `Ad Soyad` yerine `Şirket Ünvanı` yazar.
-- `Etiket = Para Transferi` satırları karşı tarafı taşır.
+- `Etiket = Para Transferi` satırları karşı tarafı taşır: "AD SOYAD-NOT -FAST-CEP ŞUBE-numara". Aradaki not
+  gönderenindir, bankanın sözü değildir.
+- Transferin ücreti ayrı satırdadır ve transferin notunu taşır: "KESİNTİ VE EKLERİ-NOT". Notta ne yazarsa yazsın
+  transfer ücretidir (`categorize._fee_category`).
 - Döviz satırları kuru yazar (`EUR:54.44500`).
 - Üst blok indirildiği anı (`İndirme Tarihi | 30/10/2026 09:41`), bakiyeyi (`Bakiye | 55,59 USD`) ve kullanılabilir
   bakiyeyi yazar. Son gününü o saate kadar kapsar: aynı gün sonra yapılan bir transferin bildirimi dökümde görünmez,
