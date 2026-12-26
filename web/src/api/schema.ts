@@ -396,7 +396,7 @@ export interface CategoryRulesOut {
   income: DeclaredIncomeOut[];
   merchant_necessity: MerchantNecessityOut[];
   history: string[];
-  places: iplikci__api__routes__rules__PlaceOut[];
+  places: OwnPlaceOut[];
 }
 
 /** How sure a row or a total is, and whether it counts (architecture §8). */
@@ -1619,7 +1619,7 @@ export interface MovesSummaryOut {
   days: MovesDayOut[];
   months: MovesMonthOut[];
   where: WhereOut[];
-  places: iplikci__api__routes__transactions__PlaceOut[];
+  places: PlaceOut[];
   usual: UsualOut | null;
 }
 
@@ -1825,6 +1825,12 @@ export interface OverdraftOut {
   note: string;
 }
 
+/** A place or a person the user said what counts as. */
+export interface OwnPlaceOut {
+  merchant: string;
+  category: string;
+}
+
 /**
  * The month's spending so far (purchases, refunds, interest and fees) against the typical month. The month is partial:
  * card spending comes with the statements after their cut dates; the typical month comes from complete months only.
@@ -1909,6 +1915,14 @@ export interface PeriodOut {
   end: string;
   first: string;
   last: string;
+}
+
+/** What went to one place or person, or came from one. */
+export interface PlaceOut {
+  name: string;
+  is_merchant: boolean;
+  amount: MoneyOut;
+  count: number;
 }
 
 /** The document a plan item would add: a statement, an account statement or a receipt, and its check. */
@@ -2853,18 +2867,4 @@ export interface WorthOut {
 export interface WriteRulesIn {
   action: "write";
   content: string;
-}
-
-/** A place or a person the user said what counts as. */
-export interface iplikci__api__routes__rules__PlaceOut {
-  merchant: string;
-  category: string;
-}
-
-/** What went to one place or person, or came from one. */
-export interface iplikci__api__routes__transactions__PlaceOut {
-  name: string;
-  is_merchant: boolean;
-  amount: MoneyOut;
-  count: number;
 }

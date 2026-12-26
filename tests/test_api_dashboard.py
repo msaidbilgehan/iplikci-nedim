@@ -170,7 +170,9 @@ def test_the_net_worth_adds_up_what_stands_now_and_names_what_has_no_value(demo_
     )
     assert (dollar["amount"], dollar["rate_source"]) == ({"minor": 344932, "currency": "USD"}, "tcmb")
     assert (gold["currency"], gold["amount"], gold["note"]) == ("GR", None, "altın fiyatı henüz alınmadı")
-    assert worth["say"] == "Net varlığınız 173.419,62 TL; 1 hesabın TL değeri bilinmediği için toplama girmedi."
+    assert (
+        worth["say"] == "Borçlarınız düşünce 173.419,62 TL sizin; 1 hesabın TL değeri bilinmediği için toplama girmedi."
+    )
     assert worth["link"] == link("accounts")
 
 
@@ -179,7 +181,7 @@ def test_a_cards_debt_counts_against_the_net_worth(garanti_ws):
     # The list's closing balance, less what the card's statement still asks after the payment of 10 October.
     assert (worth["assets"], worth["debts"], worth["total"]) == (tl(2394670), tl(63489), tl(2331181))
     assert [(p["account"]["id"], p["value"]) for p in worth["parts"]] == [(CURRENT, tl(2394670)), (CARD, tl(-63489))]
-    assert worth["say"] == "Net varlığınız 23.311,81 TL."
+    assert worth["say"] == "Borçlarınız düşünce 23.311,81 TL sizin."
 
 
 def test_a_card_in_credit_counts_as_an_asset_in_the_net_worth(ws):

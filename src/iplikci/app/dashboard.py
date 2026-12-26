@@ -245,7 +245,11 @@ def _say_net_worth(w: holdings.Worth) -> str:
     if not w.parts:
         return "Henüz bakiyesi bilinen bir hesap yok; ekstre ve dökümler geldikçe burada görünür."
     total = w.total
-    said = f"Net varlığınız {_amount(total)}" if total >= 0 else f"Borçlarınız varlıklarınızdan {_amount(-total)} fazla"
+    said = (
+        f"Borçlarınız düşünce {_amount(total)} sizin"
+        if total >= 0
+        else f"Borçlarınız varlıklarınızdan {_amount(-total)} fazla"
+    )
     if w.certainty is Certainty.PROVISIONAL:
         said += " (geçici)"
     if w.untold:

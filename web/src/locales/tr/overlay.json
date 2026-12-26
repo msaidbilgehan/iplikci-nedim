@@ -12,6 +12,24 @@
       "system": "Ayrıntılara bak"
     }
   },
+  "dashboard": {
+    "netWorth": {
+      "title": "Sizin olan",
+      "assets": "Elinizdekiler",
+      "debts": "Borçlarınız",
+      "caption": "Sizin olanın hesaplara dağılımı"
+    },
+    "closing": {
+      "title": "Son 7 ay",
+      "next": "Aylara bak",
+      "caption": "Son 7 ayın durumu ve tutarları"
+    }
+  },
+  "extension": {
+    "pairing": {
+      "stepInstall": "Eklentiyi yukarıdaki adımlarla Chrome, Edge ya da Brave'e kurun."
+    }
+  },
   "feed": {
     "events": {
       "kinds": {
