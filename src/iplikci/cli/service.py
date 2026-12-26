@@ -335,9 +335,8 @@ def app_command(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="iplikci uygulama",
         description="Uygulamayı açar: arka plan servisini bu kopya için kaydeder, çalışmıyorsa başlatır, eski bir "
-        "sürüm çalışıyorsa yeniden başlatır ve arayüzü tarayıcıda tek kullanımlık bir giriş bağlantısıyla açar; ilk "
-        "açılışta kurulum sihirbazı açılır. Kurulum paketinin başlatıcısı bunu çalıştırır ve sorunları bir pencerede "
-        "söyler.",
+        "sürüm çalışıyorsa yeniden başlatır ve arayüzü tarayıcıda tek kullanımlık bir giriş bağlantısıyla açar. "
+        "Kurulum paketinin başlatıcısı bunu çalıştırır ve sorunları bir pencerede söyler.",
     )
     parser.add_argument(
         "--sessiz",

@@ -812,8 +812,8 @@ Teknoloji ADR-0008'dedir. Ekranlar ve davranışları [features.md](features.md)
 
 **Kurulum ve güncelleme** (ADR-0017)
 
-- Son kullanıcı işletim sistemine uygun kurulum paketini açar. Uygulama arka plan servisini kaydeder ve kurulum
-  sihirbazını tarayıcıda açar; terminal gerekmez.
+- Son kullanıcı işletim sistemine uygun kurulum paketini açar. Uygulama arka plan servisini kaydeder ve arayüzü
+  tarayıcıda açar: ilk gün yalnızca bir belge ister ([F23](features.md#f23--bugün-ve-ip)). Terminal gerekmez.
 - Servis biçimleri:
   - macOS: `com.iplikci.service` oturum ajanı (`RunAtLoad`, `KeepAlive`); paketlenmiş uygulamada servis `/bin/sh`
     korumasıyla başlar (aşağıda, "Servisin kendi hayatı"),

@@ -193,8 +193,8 @@ kurulumu birkaç dakika sürer.
 1. **Ekleyin:** [Chrome Web Store'daki sayfasını][magaza] açın ve "Chrome'a ekle"ye basın. Edge ve Brave de aynı
    sayfadan ekler (Edge bir kez başka mağazalardan uzantılara izin vermek isteyip istemediğinizi sorar). Tarayıcı
    eklentiyi bundan sonra kendisi günceller.
-2. **Kodu alın:** İplikçi Nedim'de Ayarlar → E-posta → "Eklentiyi kur ya da eşleştir"i açın ve "Eşleştirme kodu al"a
-   basın.
+2. **Kodu alın:** İplikçi Nedim'de Ayarlar → E-posta → "Tarayıcı eklentisini kur ya da eşleştir"i açın ve
+   "Eşleştirme kodu al"a basın.
 3. **Eşleştirin:** Eklentiyi ekleyince ayarlar sayfası kendiliğinden açılır; açılmazsa tarayıcının araç çubuğundaki
    İplikçi Nedim simgesine basıp "Eşleştirme ve ayarlar"ı seçin. Kodu girip "Eşleştir"e basın. Eklenti eşleşince
    yeni banka iletilerini getirir ve geçmişi bir kez tarar.
@@ -204,8 +204,8 @@ kurulumu birkaç dakika sürer.
 
 Mağazaya ulaşamayan bir tarayıcıda eklenti, İplikçi Nedim'in bilgisayarınızda hazırladığı bir klasörden yüklenir:
 
-1. İplikçi Nedim'de Ayarlar → E-posta → "Eklentiyi kur ya da eşleştir"de "Mağazayı kullanamıyorsanız: klasörden
-   yükleyin"i açın ve "Eklenti klasörünü aç"a basın. İplikçi Nedim klasörü hazırlar ve Finder'da gösterir.
+1. İplikçi Nedim'de Ayarlar → E-posta → "Tarayıcı eklentisini kur ya da eşleştir"de "Mağazayı kullanamıyorsanız:
+   klasörden yükleyin"i açın ve "Eklenti klasörünü aç"a basın. İplikçi Nedim klasörü hazırlar ve Finder'da gösterir.
 2. Tarayıcının adres çubuğuna `chrome://extensions` yazın (Edge'de `edge://extensions`, Brave'de
    `brave://extensions`).
 3. Sayfanın sağ üst köşesindeki "Geliştirici modu" anahtarını açın.
