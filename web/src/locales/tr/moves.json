@@ -63,8 +63,8 @@
     "drawn": "kenardan {{amount}} kullanıldı"
   },
   "ahead": {
-    "open_one": "Önünüzdeki 30 günde {{count}} ödeme",
-    "open_other": "Önünüzdeki 30 günde {{count}} ödeme",
+    "open_one": "Önümüzdeki 30 günde beklenen {{count}} hareket",
+    "open_other": "Önümüzdeki 30 günde beklenen {{count}} hareket",
     "close": "Gelecek günleri kapat",
     "all": "60 günün takvimi",
     "guess": "tahmin"

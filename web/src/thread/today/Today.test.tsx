@@ -110,6 +110,17 @@ describe("Bugün", () => {
     expect(within(ahead).getByText("tamamı 25.000 TL")).toBeInTheDocument();
   });
 
+  it("says what the cards will take, also when no account pays anything", async () => {
+    stubWindow(1280, 800);
+    const cards = { on_cards: { count: 11, amount: tl(250000) } };
+    server.use(http.get("/api/in-hand", () => HttpResponse.json(inHand({ income: null, moves: [], ...cards }))));
+    open();
+    const none = await screen.findByRole("region", { name: "Önümüzdeki 30 günde hesabınızdan beklenen ödeme yok" });
+    const said = "Bu günlerde kartlarınızdan 11 ödeme geçecek, 2.500 TL; ekstreleriyle ödenir.";
+    expect(within(none).getByText(said)).toBeInTheDocument();
+    expect(within(none).queryByText(/burada görünür/)).not.toBeInTheDocument();
+  });
+
   it("tells a shortfall of the TL accounts with what to sell", async () => {
     server.use(
       http.get("/api/in-hand", () =>

@@ -1178,6 +1178,7 @@ export interface InHandOut {
   opening: MoneyOut;
   days: BalanceOut[];
   moves: HandMoveOut[];
+  on_cards: OnCardsOut;
   income: HandMoveOut | null;
   came: HandMoveOut | null;
   left: MoneyOut;
@@ -1793,6 +1794,15 @@ export interface NowOut {
   pace: PaceOut;
   upcoming: CalendarItemOut[];
   end: string;
+}
+
+/**
+ * The payments expected up to last that the cards pay: they leave the hand with the cards' statements, so they are none
+ * of the moves.
+ */
+export interface OnCardsOut {
+  count: number;
+  amount: MoneyOut;
 }
 
 export interface OpenAlertsOut {

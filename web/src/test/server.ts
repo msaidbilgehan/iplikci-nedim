@@ -4109,6 +4109,7 @@ export function inHand(overrides: Partial<InHand> = {}): InHand {
     opening: tl(2000000),
     days,
     moves,
+    on_cards: { count: 0, amount: tl(0) },
     income,
     came,
     left: tl(3300000),

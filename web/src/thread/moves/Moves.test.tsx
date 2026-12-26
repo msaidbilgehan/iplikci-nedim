@@ -259,7 +259,7 @@ describe("Hareketler", () => {
 
   it("opens the coming days when they are asked for", async () => {
     open();
-    const ahead = await screen.findByRole("button", { name: /Önünüzdeki 30 günde \d+ ödeme/ });
+    const ahead = await screen.findByRole("button", { name: /^Önümüzdeki 30 günde beklenen \d+ hareket$/ });
     await userEvent.setup().click(ahead);
     expect(ahead).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("link", { name: "60 günün takvimi" })).toHaveAttribute("href", "/takvim");

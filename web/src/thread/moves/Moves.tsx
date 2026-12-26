@@ -28,7 +28,7 @@ import { Rows } from "./Rows";
 import { type Picking, Several } from "./Several";
 import { Year } from "./Year";
 
-const AHEAD_DAYS = 30;
+const AHEAD_DAYS = 30; // today the first
 const NONE: ReadonlySet<string> = new Set();
 
 export default function Moves() {
@@ -287,7 +287,7 @@ function Ahead() {
   if (!calendar) {
     return null;
   }
-  const items = calendar.items.filter((item) => item.day <= addDays(calendar.today, AHEAD_DAYS));
+  const items = calendar.items.filter((item) => item.day < addDays(calendar.today, AHEAD_DAYS));
   if (items.length === 0) {
     return null;
   }
@@ -308,6 +308,7 @@ function Ahead() {
                 name={shortName(item.title)}
                 extra={t("ahead.guess")}
                 amount={item.amount}
+                incoming={item.direction === "in"}
                 tone="guess"
               />
             ))}

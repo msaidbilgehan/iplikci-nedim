@@ -580,6 +580,26 @@ def test_a_statement_paid_before_it_came_is_not_expected_again():
     assert [d.day for d in cash.card_dues] == [date(2026, 12, 4), date(2027, 1, 3)]
 
 
+def test_the_money_a_card_holds_pays_its_next_statements_first():
+    # The October statement closed 1.500 TL in credit, and the user paid on the card before the next cut all the same.
+    ds = lagging(*range(5, 11))
+    naming = "5555 66** **** 1234 NO.LU KARTA ÖDEME"
+
+    def dues(paid: int) -> list[Due]:
+        more = tx(date(2026, 11, 3), "Kart ödemesi", paid, TransactionKind.CARD_PAYMENT, description=naming)
+        closed = replace(card_statement(date(2026, 10, 24), 0, 6000, due=date(2026, 11, 3)), total=Decimal(-1500))
+        lists = [account_list("cash", date(2026, 4, 1), date(2026, 11, 15), 10000), closed]
+        held = dataset([*ds.transactions, more], lists, coverage=ds.coverage)
+        return forecast(held, interpret(held), date(2026, 11, 16), []).accounts[0].card_dues
+
+    first, second = dues(2500)
+    assert (first.day, first.amount) == (date(2026, 12, 4), Decimal(2000))
+    assert first.basis.endswith("ödenenlerin medyanı 6.000,00 TL, kartta duran 4.000,00 TL düşüldü")
+    assert (second.day, second.amount) == (date(2027, 1, 3), Decimal(6000))
+    # What is more than one statement usually asks goes on to the next one.
+    assert [(d.day, d.amount) for d in dues(7500)] == [(date(2027, 1, 3), Decimal(3000))]
+
+
 def test_a_statement_that_prints_no_due_date_is_paid_after_the_usual_days():
     statements = [card_statement(date(2026, m, 8), 6000, 6000 if m > 6 else 0) for m in range(6, 12)]
     ds = paid_cards([("1234", 6000)], *statements)

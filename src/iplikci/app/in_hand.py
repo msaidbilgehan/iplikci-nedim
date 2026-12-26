@@ -32,7 +32,7 @@ from ..categorize import FX_CATEGORY
 from ..domain.codes import AccountType, PaymentKind, TransactionKind
 from ..domain.models import Transaction
 from ..domain.text import fold
-from ..forecast import BANK_TYPES, Forecast, is_outside
+from ..forecast import BANK_TYPES, Forecast, is_on_card, is_outside
 from ..insights import SAVINGS_ACCOUNTS
 from ..upcoming import Due
 from . import now, outlook, reach
@@ -135,6 +135,8 @@ class InHand:
     opening: Decimal  # at the end of the day before start: what the first day's income joined
     days: list[tuple[date, Decimal]]  # at each day's end, from start to end; today's before what is expected today
     moves: list[Move]  # by day, the expected ones among them on the days they are expected
+    # The payments up to last that a card pays: they leave the hand with the card's statement, so no move tells them.
+    on_cards: list[Due]
     income: Move | None  # the next income that carries the month
     came: Move | None  # the last one, on the picture's first day
     left: Decimal  # the least there is from today to last: what is left when everything expected is paid
@@ -423,6 +425,7 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
         opening=opening,
         days=days,
         moves=sorted((m for m in [*told, *ahead] if start <= m.day <= end), key=lambda m: (m.day, m.expected)),
+        on_cards=[item for item in fc.elsewhere if is_on_card(ds, item) and item.amount > 0 and item.day <= last],
         income=income,
         came=came,
         left=left,

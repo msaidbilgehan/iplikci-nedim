@@ -1173,7 +1173,9 @@ def card_stands(ds: Dataset, s: Statement) -> CardStands:
     high until the bank mailed it."""
     cut = s.cut_after(1).day
     paid, late = paid_after(ds, s.account, s.cut_date), paid_after(ds, s.account, cut)
-    before = (s.total or ZERO) - (paid - late)  # what it asked at the next cut; below zero, the card held money
+    if s.total is None:  # it prints no balance: nothing tells what was paid past it
+        return CardStands(paid, debt=ZERO, credit=ZERO, ahead=ZERO, next_cut=cut)
+    before = s.total - (paid - late)  # what it asked at the next cut; below zero, the card held money
     return CardStands(
         paid=paid,
         debt=max(before - late, ZERO),

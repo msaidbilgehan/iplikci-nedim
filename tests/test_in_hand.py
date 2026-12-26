@@ -1,6 +1,7 @@
 """The money in hand, day by day (F23): from the last income that carries the month to the next one, what is left
 before it, what counts as money in hand and when the TL accounts need currency sold."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
@@ -116,6 +117,19 @@ def test_the_picture_runs_from_the_last_salary_to_a_week_after_the_next_and_tell
     assert on(found, date(2026, 12, 5)) == Decimal(55000)
 
 
+def test_what_a_card_will_take_before_the_next_income_is_told_apart_from_what_leaves_the_accounts():
+    # Two regular payments by card: one before the next salary, one after it.
+    told = [("Örnek Müzik", 100, 18), ("Örnek Dergi", 50, 7)]
+    rows = [
+        t
+        for title, amount, day in told
+        for t in monthly(title, amount, day, TransactionKind.PURCHASE, range(5, 11), account="card", category="Kira")
+    ]
+    found = in_hand(with_salary(rows=rows), TODAY)
+    assert [(d.day, d.title, d.amount) for d in found.on_cards] == [(date(2026, 11, 18), "Örnek Müzik", Decimal(100))]
+    assert titles(found, expected=True) == titles(in_hand(with_salary(), TODAY), expected=True)
+
+
 def test_the_days_before_today_come_back_from_todays_balance_row_by_row():
     fuel = tx(date(2026, 11, 10), "Örnek Akaryakıt", 2500, TransactionKind.PURCHASE)
     found = in_hand(with_salary(rows=[fuel]), TODAY)
@@ -198,8 +212,12 @@ def test_a_card_payment_is_told_by_its_card_and_the_next_one_falls_on_its_expect
     assert found.left == Decimal(9000) and found.left_day == date(2026, 12, 4)
     # Paid from two accounts, it is one payment on its day.
     half = [tx(t.date, t.merchant, 1000, t.kind, "save", description=t.description) for t in paid]
-    found = in_hand(with_salary(rows=[*paid, *half], lists=[cut, movements("save", 9000)]), TODAY)
+    asked = replace(cut, total=Decimal(7000))
+    found = in_hand(with_salary(rows=[*paid, *half], lists=[asked, movements("save", 9000)]), TODAY)
     assert [m.amount for m in found.moves if m.kind is MoveKind.CARD and m.expected] == [Decimal(7000)]
+    # What was paid past what it asked stays on the card, and the next statement asks as much less.
+    found = in_hand(with_salary(rows=[*paid, *half], lists=[cut, movements("save", 9000)]), TODAY)
+    assert [m.amount for m in found.moves if m.kind is MoveKind.CARD and m.expected] == [Decimal(6000)]
 
 
 def test_the_days_the_documents_do_not_reach_yet_are_the_forecasts():

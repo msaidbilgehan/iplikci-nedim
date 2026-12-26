@@ -47,7 +47,9 @@ export function Ahead({ hand }: { hand: InHand }) {
   return (
     <section aria-labelledby="sirada">
       <h2 id="sirada">
-        {before.length === 0 ? t(`ahead.${span}_zero`) : t(`ahead.${span}`, { count: before.length, amount: total })}
+        {before.length > 0
+          ? t(`ahead.${span}`, { count: before.length, amount: total })
+          : t(hand.on_cards.count > 0 ? `ahead.${span}Cards` : `ahead.${span}_zero`)}
       </h2>
       {shown.length > 0 ? (
         <ol className="rows">
@@ -65,9 +67,12 @@ export function Ahead({ hand }: { hand: InHand }) {
             />
           ))}
         </ol>
-      ) : (
+      ) : hand.on_cards.count === 0 ? (
         <p className="calm">{t("ahead.none")}</p>
-      )}
+      ) : null}
+      {hand.on_cards.count > 0 ? (
+        <p className="calm">{t("ahead.onCards", { count: hand.on_cards.count, amount: whole(hand.on_cards.amount) })}</p>
+      ) : null}
       <p className="after">
         <Link to={CALENDAR}>{t("ahead.all")}</Link>
       </p>

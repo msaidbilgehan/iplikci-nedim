@@ -37,7 +37,7 @@ from .domain.labels import format_amount
 from .domain.models import TRY, Account, Statement, Transaction
 from .domain.money import round_half_up
 from .domain.text import fold
-from .insights import FULL, Insights, Series, month_name, month_of, payments_after, pct
+from .insights import FULL, Insights, Series, card_stands, month_name, month_of, payments_after, pct
 from .upcoming import HORIZON, Due, horizon_end, loan_receipts, newest_statements
 
 ESTIMATE = "tahmin"  # what every forecast is labelled (F09)
@@ -91,12 +91,13 @@ class CardUsual:
     periods: int  # periods looked at
     is_in_parts: bool  # the user pays a statement in two payments or more
 
-    def left(self, paid: Decimal) -> Decimal:
-        """What is still to come of a statement not seen yet, once paid went to the card since its cut: the rest of
-        the usual amount when the user pays in parts, or when less than half of it was paid. Else that payment was
-        the whole statement, whatever it asked."""
-        rest = max(self.amount - paid, ZERO)
-        return rest if self.is_in_parts or paid * 2 < self.amount else ZERO
+    def left(self, paid: Decimal, held: Decimal) -> Decimal:
+        """What is still to come of a statement not seen yet. It asks the usual amount less held, the user's money the
+        card held before its purchases. Of that, once paid went to the card since its cut: the rest when the user pays
+        in parts, or when less than half was paid. Else that payment was the whole statement, whatever it asked."""
+        asked = max(self.amount - held, ZERO)
+        rest = max(asked - paid, ZERO)
+        return rest if self.is_in_parts or paid * 2 < asked else ZERO
 
 
 @dataclass(frozen=True)
@@ -523,8 +524,8 @@ def _is_in_use(newest: Statement, today: date) -> bool:
 def statements_to_come(ds: Dataset, card: str, today: date, start: date, end: date) -> list[Due]:
     """The card's payments no statement in hand asks for, due from start to end, as the calendar has a card's due date
     (account: the card): each statement after the newest at what the card is usually paid (card_usual), less what was
-    paid since its cut, before it came itself (CardUsual.left); and the newest one's own when it asks something and
-    prints no due date. Its days are the cuts the newest statement tells (Statement.cut_after) and as many days on as
+    paid since its cut, before it came itself (CardUsual.left), and less the user's money the card holds, which its
+    purchases take first (card_stands); and the newest one's own when it asks something and prints no due date. Its days are the cuts the newest statement tells (Statement.cut_after) and as many days on as
     the card's statements give. Nothing for a card not in use (_is_in_use), a closed one, or a statement the ledger
     does not wait for (Quiet)."""
     newest = newest_statements(ds).get(card)
@@ -543,17 +544,18 @@ def statements_to_come(ds: Dataset, card: str, today: date, start: date, end: da
             item = _to_pay(ds, card, card, newest.cut_date + given, newest.total - already, why)
             found.append(_card_due(ds, replace(item, paid=already)))
     skipped = {cut.day for cut in ds.quiet[card].skipped} if card in ds.quiet else set[date]()
-    usual, k = card_usual(ds, card), 1
+    usual, k, held = card_usual(ds, card), 1, card_stands(ds, newest).credit
     while usual is not None and (day := cut + given) <= end:
         after = newest.cut_after(k + 1).day
         already = sum((amount for when, amount in paid if cut < when <= after), ZERO)
-        left = usual.left(already)
+        left, taken = usual.left(already, held), min(held, usual.amount)
         if day >= start and cut not in skipped and round_half_up(left) > 0:
             many = f"son {usual.periods} dönemde ödenenlerin medyanı" if usual.periods > 1 else "son dönemde ödenen"
             basis = f"ekstresi henüz yok: karta {many} {_tl(usual.amount)}"
             basis += f", bu dönem için ödenen {_tl(already)} düşüldü" if already else ""
+            basis += f", kartta duran {_tl(taken)} düşüldü" if taken else ""
             found.append(_to_pay(ds, card, card, day, left, basis))
-        k, cut = k + 1, after
+        k, cut, held = k + 1, after, held - taken
     return [item for item in found if item.amount > 0]
 
 
@@ -788,7 +790,7 @@ class _Placed:
     loose: list[Due] = field(default_factory=list[Due])
 
 
-def _is_on_card(ds: Dataset, item: Due) -> bool:
+def is_on_card(ds: Dataset, item: Due) -> bool:
     """Whether a card pays the item: it reaches the accounts with the card's statement."""
     account = ds.accounts.get(item.account)
     return item.kind != PaymentKind.CARD_DUE and account is not None and account.type in CARD_TYPES
@@ -824,7 +826,7 @@ def _place(ds: Dataset, ins: Insights, items: Iterable[Due], payers: _Payers, to
             continue  # a partial payer who has paid the usual share of the statement
         account = ds.accounts.get(item.account)
         is_abroad = account is not None and is_outside(account)
-        payer = None if is_abroad or _is_on_card(ds, item) else payers.of(item)
+        payer = None if is_abroad or is_on_card(ds, item) else payers.of(item)
         if payer is not None:
             placed = _on_payer(taken, payer, payers, today)
             if placed is not None and placed.day <= end:
@@ -835,7 +837,7 @@ def _place(ds: Dataset, ins: Insights, items: Iterable[Due], payers: _Payers, to
         if is_abroad and item.account in abroad:
             placed = _still_expected(item, abroad[item.account], today)
         else:
-            placed = None if _is_on_card(ds, item) else _beside_accounts(taken, abroad, today)
+            placed = None if is_on_card(ds, item) else _beside_accounts(taken, abroad, today)
         if placed is not None and placed.day <= end:
             (found.outside_income if is_abroad and placed.amount < 0 else found.loose).append(placed)
     since = counted_from(ds, today)
@@ -901,7 +903,7 @@ def forecast(
     ]
     if uncounted := _uncounted(ds, ins, today):
         notes.append(uncounted)
-    if by_card := sum(1 for item in placed.elsewhere if _is_on_card(ds, item)):
+    if by_card := sum(1 for item in placed.elsewhere if is_on_card(ds, item)):
         notes.append(f"Kartla ödenen {by_card} kalem kartın ekstresine girer; hesaptan kart ödemesiyle çıkar.")
     abroad = placed.outside_income
     if abroad:

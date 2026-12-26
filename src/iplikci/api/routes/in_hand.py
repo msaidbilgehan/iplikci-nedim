@@ -3,6 +3,7 @@ next one, with what came in, what was paid and what is expected. Amounts are min
 or out is said in words, not by a sign (architecture §16)."""
 
 from datetime import date
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
@@ -58,6 +59,14 @@ class TlShortOut(BaseModel):
     sale: SaleOut | None  # null when no single foreign account covers it
 
 
+class OnCardsOut(BaseModel):
+    """The payments expected up to last that the cards pay: they leave the hand with the cards' statements, so they are
+    none of the moves."""
+
+    count: int
+    amount: MoneyOut  # what they come to
+
+
 class InHandOut(BaseModel):
     today: date
     start: date  # the picture's first day: the last income's, or three weeks back
@@ -70,6 +79,7 @@ class InHandOut(BaseModel):
     opening: MoneyOut  # at the end of the day before start: what the first day's income joined
     days: list[BalanceOut]  # at each day's end, from start to end
     moves: list[HandMoveOut]
+    on_cards: OnCardsOut
     income: HandMoveOut | None  # the next income that carries the month; null when none is known
     came: HandMoveOut | None  # the last one
     left: MoneyOut  # the least there is from today to last: what is left when everything expected is paid
@@ -139,6 +149,9 @@ def the_money_in_hand(request: Request, counted: Counted = Counted.ALL) -> InHan
         opening=money(found.opening),
         days=[BalanceOut(day=day, balance=money(value)) for day, value in found.days],
         moves=[hand_move_out(m, labels) for m in found.moves],
+        on_cards=OnCardsOut(
+            count=len(found.on_cards), amount=money(sum((d.amount for d in found.on_cards), Decimal(0)))
+        ),
         income=hand_move_out(found.income, labels) if found.income is not None else None,
         came=hand_move_out(found.came, labels) if found.came is not None else None,
         left=money(found.left),

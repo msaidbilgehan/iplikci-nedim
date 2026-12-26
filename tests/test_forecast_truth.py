@@ -58,6 +58,9 @@ class Card:
     row: str = "number"
     lag: int = 1  # days after its cut a statement comes
     has_due: bool = True  # its statements print the due date, ten days after the cut
+    # Paid once on top of what it asks: (days after the due date, how much), the last time before today. What is spent
+    # stays the same, so its next statements ask as much less.
+    extra: tuple[int, int] | None = None
 
     @property
     def account(self) -> Account:
@@ -118,11 +121,19 @@ class Household:
     def bills(self, card: Card) -> list[tuple[date, Decimal, list[tuple[date, int, Decimal]]]]:
         """The card's statements: (cut, what it asks, the payments of it as (day, account, amount))."""
         found: list[tuple[date, Decimal, list[tuple[date, int, Decimal]]]] = []
-        for k, month in enumerate(self.months):
-            cut = month.replace(day=card.cut)
-            due, payer = cut + timedelta(days=10), k % 2 if card.in_turns else card.payer
-            paid = [(due - timedelta(days=before), payer, card.bill * part) for before, part in card.parts]
-            found.append((cut, card.bill / card.share, paid))
+        dues = [month.replace(day=card.cut) + timedelta(days=10) for month in self.months]
+        more = timedelta(days=card.extra[0]) if card.extra else timedelta(0)
+        paid_more = max((k for k, due in enumerate(dues) if card.extra and due + more <= self.today), default=None)
+        held = Decimal(0)  # of the household's money, by the card
+        for k, due in enumerate(dues):
+            payer = k % 2 if card.in_turns else card.payer
+            asked = card.bill - held
+            paid = [(due - timedelta(days=before), payer, asked * part) for before, part in card.parts if asked > 0]
+            found.append((due - timedelta(days=10), card.bill / card.share - held, paid))
+            held = max(held - card.bill, Decimal(0))
+            if card.extra and k == paid_more:
+                paid.append((due + more, payer, Decimal(card.extra[1])))
+                held += card.extra[1]
         return found
 
     def movements(self) -> list[Moved]:
@@ -304,6 +315,10 @@ FAMILIES = {
     "paid in two parts": households(lag=st.integers(1, 15), parts=st.just(((5, HALF), (0, HALF)))),
     "a part of the statement paid": households(share=st.just(Decimal("0.4")), parts=SOONER),
     "paid by two accounts in turn": households(accounts=(2, 2), in_turns=st.just(True)),
+    # The statement paid past is in hand by then: before it, a larger payment is all it asked.
+    "paid more than it asked": households(
+        lags=(0, 0), lag=st.integers(1, 10), extra=st.tuples(st.integers(1, 17), st.sampled_from((800, 2000, 5000)))
+    ),
     "receipts of the cards' payments": households(cards=(1, 2), lag=st.integers(1, 30)).map(
         lambda home: replace(home, card_receipts=True)
     ),

@@ -78,14 +78,18 @@
   },
   "ahead": {
     "untilIncome_zero": "Sonraki gelire kadar beklenen ödeme yok",
+    "untilIncomeCards": "Sonraki gelire kadar hesabınızdan beklenen ödeme yok",
     "untilIncome_one": "Sonraki gelire kadar {{count}} ödeme, {{amount}}",
     "untilIncome_other": "Sonraki gelire kadar {{count}} ödeme, {{amount}}",
     "days_zero": "Önümüzdeki 30 günde beklenen ödeme yok",
+    "daysCards": "Önümüzdeki 30 günde hesabınızdan beklenen ödeme yok",
     "days_one": "Önümüzdeki 30 günde {{count}} ödeme, {{amount}}",
     "days_other": "Önümüzdeki 30 günde {{count}} ödeme, {{amount}}",
     "least": "en az {{amount}}",
     "whole": "tamamı {{amount}}",
     "late": "{{day}} bekleniyordu",
+    "onCards_one": "Bu günlerde kartınızdan {{count}} ödeme geçecek, {{amount}}; ekstresiyle ödenir.",
+    "onCards_other": "Bu günlerde kartlarınızdan {{count}} ödeme geçecek, {{amount}}; ekstreleriyle ödenir.",
     "all": "Bütün gelecek günler",
     "none": "Düzenli bir ödeme ya da ekstre çıkınca burada görünür."
   },
@@ -103,7 +107,7 @@
     "far": "Bugüne kadar",
     "usual": "Her zamanki, aynı günlerde",
     "grown": "En çok artan {{category}}: {{amount}} fazla.",
-    "tooEarly": "Ayın belgelerinin çoğu daha gelmedi; karşılaştırmak için erken.",
+    "tooEarly": "Harcamaların bir kısmının belgesi daha gelmedi; karşılaştırmak için erken.",
     "tooFew": "Karşılaştırmak için en az üç tam ay gerekiyor.",
     "whole": "{{month}} tamamı"
   }
