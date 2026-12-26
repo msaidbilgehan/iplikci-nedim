@@ -1,5 +1,5 @@
-// The computer's colour scheme as a test sets it: jsdom has no matchMedia, so a test that cares installs this one and
-// calls vi.unstubAllGlobals() afterwards.
+// The computer's colour scheme and the window's size as a test sets them: jsdom has no matchMedia, so a test that cares
+// installs one of these and calls vi.unstubAllGlobals() afterwards.
 
 import { vi } from "vitest";
 
@@ -30,4 +30,34 @@ export function stubSystemScheme(dark: boolean): SystemScheme {
       }
     },
   };
+}
+
+const EM = 16;
+
+/** A window of a size in pixels: matchMedia answers the width, height and pointer queries the interface asks. */
+export function stubWindow(width: number, height = 900, pointer: "fine" | "coarse" = "fine"): void {
+  const holds = (query: string): boolean =>
+    [...query.matchAll(/\(([a-z-]+):\s*([^)]+)\)/g)].every(([, name = "", value = ""]) => {
+      const pixels = Number.parseFloat(value) * (value.endsWith("em") ? EM : 1);
+      switch (name) {
+        case "min-width":
+          return width >= pixels;
+        case "max-width":
+          return width <= pixels;
+        case "min-height":
+          return height >= pixels;
+        case "max-height":
+          return height <= pixels;
+        case "pointer":
+          return value === pointer;
+        default:
+          return false;
+      }
+    });
+  vi.stubGlobal("matchMedia", (media: string) => ({
+    media,
+    matches: holds(media),
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
 }

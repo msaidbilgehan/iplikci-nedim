@@ -26,6 +26,7 @@ import {
 } from "./lib/turkish";
 import accounts from "./locales/tr/accounts.json";
 import add from "./locales/tr/add.json";
+import asks from "./locales/tr/asks.json";
 import calendar from "./locales/tr/calendar.json";
 import charts from "./locales/tr/charts.json";
 import claude from "./locales/tr/claude.json";
@@ -47,6 +48,7 @@ import setup from "./locales/tr/setup.json";
 import shell from "./locales/tr/shell.json";
 import subscriptions from "./locales/tr/subscriptions.json";
 import system from "./locales/tr/system.json";
+import today from "./locales/tr/today.json";
 import todo from "./locales/tr/todo.json";
 import transactions from "./locales/tr/transactions.json";
 
@@ -57,6 +59,8 @@ export const resources = {
     shell,
     frame,
     add,
+    today,
+    asks,
     glossary,
     charts,
     feed,

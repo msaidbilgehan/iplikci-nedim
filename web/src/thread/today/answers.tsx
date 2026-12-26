@@ -1,0 +1,288 @@
+// The answers to each kind of question (asks.ts), the usual one first. What an answer does is said when it is done
+// (useAnswer.ts), so none of them asks "Emin misiniz?".
+
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+
+import { useCorrection } from "../../api/queries";
+import type { HandMove, IncomeCandidate, Question, Row, Series, TodoItem } from "../../api/types";
+import { hrefOf } from "../../lib/links";
+import { possessiveLocative } from "../../lib/turkish";
+import { dayName, dayShort, onDay } from "../lib/days";
+import { withEnding } from "../lib/endings";
+import { exact, whole } from "../lib/money";
+import { accountName, shortName } from "../lib/names";
+import { NoRule, useLearn, useRuleEdit, useRuleUndo } from "../lib/useRuleEdit";
+import { Categories } from "../parts/Categories";
+import { Line } from "../parts/Line";
+import { type Answering, useAnswer } from "./useAnswer";
+
+const MOVES = "/islemler";
+/** "3’ünde", of every month. */
+const onDate = (day: number): string => `${day}${possessiveLocative(day).replace("'", "’")}`;
+const rowAt = (row: Row): string => `${MOVES}?satir=${encodeURIComponent(row.fingerprint)}`;
+/** A place's movements: its name searched as it is written, a comma in it included. */
+export const movesOf = (name: string): string => `${MOVES}?${new URLSearchParams({ q: `"${name}"` }).toString()}`;
+
+interface DueProps extends Answering {
+  due: HandMove;
+  today: string;
+}
+
+export function DueAnswer({ due, today, ...answering }: DueProps) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const card = shortName(due.title);
+  const to = due.link ? hrefOf(due.link) : null;
+  return (
+    <>
+      <p>
+        {due.minimum
+          ? t("due.textLeast", {
+              amount: exact(due.amount),
+              least: exact(due.minimum),
+              day: withEnding(dayName(due.day, today), "den"),
+            })
+          : t("due.text", { amount: exact(due.amount) })}
+      </p>
+      <div className="buttons">
+        <button type="button" className="button main" onClick={() => answer({ said: t("due.done", { card }) })}>
+          {t("due.paid")}
+        </button>
+        {to ? (
+          <Link className="button" to={to}>
+            {due.kind === "card" ? t("due.open") : t("due.openBill")}
+          </Link>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+export function StoppedAnswer({ alert, ...answering }: Answering & { alert: NonNullable<Question["alert"]> }) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const to = hrefOf(alert.link);
+  return (
+    <>
+      <p>{alert.text}</p>
+      <div className="buttons">
+        {to ? (
+          <Link className="button main" to={to}>
+            {t("stopped.open")}
+          </Link>
+        ) : null}
+        <button type="button" className="button" onClick={() => answer({ said: t("stopped.done") })}>
+          {t("stopped.later")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Tag a row as one a refund is awaited for, and take the tag off again (F24: asked about after 15 days). */
+function useAwaitRefund(row: Row, tag: string) {
+  const correction = useCorrection(row.fingerprint);
+  return {
+    first: () => correction.mutateAsync({ tags: [...row.tags.filter((one) => one !== tag), tag] }),
+    undo: () => correction.mutateAsync({ tags: row.tags.filter((one) => one !== tag) }),
+  };
+}
+
+interface AfterCancelProps extends Answering {
+  series: Series;
+  row: Row;
+  today: string;
+  tag: string;
+}
+
+export function AfterCancelAnswer({ series, row, today, tag, ...answering }: AfterCancelProps) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const refund = useAwaitRefund(row, tag);
+  const edit = useRuleEdit();
+  const write = useRuleUndo();
+  const payee = shortName(series.payee);
+  const goesOn = (): void => {
+    let before = "";
+    answer({
+      said: t("afterCancel.doneAgain", { payee }),
+      first: async () => {
+        before = (await edit.mutateAsync({ action: "not_ended", merchant: series.payee })).before;
+      },
+      undo: () => write.mutateAsync(before),
+    });
+  };
+  return (
+    <>
+      <p>
+        {t("afterCancel.text", {
+          day: dayName(row.day, today),
+          account: accountName(row.account.label),
+          amount: exact(row.amount),
+        })}
+      </p>
+      <div className="buttons">
+        <button type="button" className="button main" onClick={() => answer({ said: t("refund.asked"), ...refund })}>
+          {t("afterCancel.refund")}
+        </button>
+        <button type="button" className="button" onClick={goesOn}>
+          {t("afterCancel.again")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+interface RowsProps extends Answering {
+  rows: readonly Row[];
+  today: string;
+  tag: string;
+}
+
+function Rows({ rows, today }: { rows: readonly Row[]; today: string }) {
+  return (
+    <ol className="rows tight">
+      {rows.map((row) => (
+        <Line
+          key={row.fingerprint}
+          to={rowAt(row)}
+          when={dayShort(row.day, today)}
+          name={row.description || row.title}
+          amount={row.amount}
+          incoming={row.direction === "in"}
+          hasTally={false}
+        />
+      ))}
+    </ol>
+  );
+}
+
+export function TwiceAnswer({ rows, today, tag, ...answering }: RowsProps & { rows: readonly [Row, ...Row[]] }) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const refund = useAwaitRefund(rows.at(-1) ?? rows[0], tag);
+  return (
+    <>
+      <Rows rows={rows} today={today} />
+      <div className="buttons">
+        <button type="button" className="button main" onClick={() => answer({ said: t("twice.done") })}>
+          {rows.length === 2 ? t("twice.rightTwo") : t("twice.right")}
+        </button>
+        <button type="button" className="button" onClick={() => answer({ said: t("refund.asked"), ...refund })}>
+          {t("twice.wrong")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** The refund asked for: it came, or is still awaited. The first row is the payment, the second its refund. */
+export function RefundAnswer({ rows, today, tag, ...answering }: RowsProps & { rows: readonly [Row, ...Row[]] }) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const [paid, back] = rows;
+  const awaited = useAwaitRefund(paid, tag);
+  const over = (said: string): void => answer({ said, first: awaited.undo, undo: awaited.first });
+  return (
+    <>
+      <p>{back ? t("refund.textBack", { day: onDay(back.day, today) }) : t("refund.text")}</p>
+      <Rows rows={rows} today={today} />
+      <div className="buttons">
+        {back ? (
+          <button type="button" className="button main" onClick={() => over(t("refund.doneBack"))}>
+            {t("refund.ok")}
+          </button>
+        ) : (
+          <>
+            <button type="button" className="button main" onClick={() => over(t("refund.doneBack"))}>
+              {t("refund.came")}
+            </button>
+            <button type="button" className="button" onClick={() => answer({ said: t("refund.waitDone") })}>
+              {t("refund.wait")}
+            </button>
+            <button type="button" className="button" onClick={() => over(t("refund.done"))}>
+              {t("refund.drop")}
+            </button>
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function IncomeAnswer({ candidate, ...answering }: Answering & { candidate: IncomeCandidate }) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const edit = useRuleEdit();
+  const write = useRuleUndo();
+  const { payee, amount, day } = candidate;
+  const declare = (): void => {
+    let before = "";
+    answer({
+      said: t("income.done", { payee: shortName(payee), day: onDate(day), amount: whole(amount) }),
+      first: async () => {
+        const rule = { action: "income", merchant: payee, currency: amount.currency, day } as const;
+        before = (await edit.mutateAsync({ ...rule, amount: (amount.minor / 100).toFixed(2) })).before;
+      },
+      undo: () => write.mutateAsync(before),
+    });
+  };
+  return (
+    <>
+      <p>{t("income.text")}</p>
+      <div className="buttons">
+        <button type="button" className="button main" onClick={declare}>
+          {t("income.yes")}
+        </button>
+        <button type="button" className="button" onClick={() => answer({ said: t("income.doneNo") })}>
+          {t("income.no")}
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** A place no rule knows: what it counts as, from now on. */
+export function WhatAnswer({ todo, ...answering }: Answering & { todo: TodoItem }) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer(answering);
+  const learn = useLearn();
+  const write = useRuleUndo();
+  const place = todo.target || todo.title;
+  const teach = (category: string): void => {
+    let before = "";
+    answer({
+      said: t("what.done", { place, category }),
+      first: async () => {
+        try {
+          before = (await learn.mutateAsync({ merchant: place, category })).before;
+        } catch (error) {
+          throw error instanceof NoRule ? new Error(t("what.noRule")) : error;
+        }
+      },
+      undo: () => write.mutateAsync(before),
+    });
+  };
+  const to = todo.link ? hrefOf(todo.link) : null;
+  return (
+    <>
+      <p>{t("what.text")}</p>
+      <Categories label={t("what.title", { place })} onPick={teach} />
+      <div className="buttons">
+        {to ? (
+          <Link className="link" to={to}>
+            {t("what.show")}
+          </Link>
+        ) : null}
+        <button
+          type="button"
+          className="link"
+          onClick={() => answer({ said: t("papers.left", { count: 1 }) })}
+        >
+          {t("what.leave")}
+        </button>
+      </div>
+    </>
+  );
+}

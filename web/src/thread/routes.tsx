@@ -10,7 +10,8 @@ import { Kept } from "./frame/Kept";
 import { NotFound } from "./frame/NotFound";
 import { type Place, PLACES, type PlaceKey, SETTINGS } from "./places";
 
-const DashboardPage = lazy(() => import("../pages/DashboardPage"));
+const Today = lazy(() => import("./today/Today"));
+
 const FeedPage = lazy(() => import("../pages/FeedPage"));
 const TransactionsPage = lazy(() => import("../pages/TransactionsPage"));
 const AccountsPage = lazy(() => import("../pages/AccountsPage"));
@@ -45,7 +46,7 @@ export const routes: RouteObject[] = [
   {
     element: <Frame />,
     children: [
-      { index: true, element: <Kept place={placeOf("today")}><DashboardPage /></Kept> },
+      { index: true, element: <Today /> },
       kept("akis", "moves", <FeedPage />),
       kept("hesaplar", "accounts", <AccountsPage />),
       kept("hesaplar/:id", "accounts", <AccountPage />),

@@ -1,16 +1,40 @@
 /* Bugün: the headline, Nedim, the wish; and the first day, a single strand from the button to Nedim's face. */
+.today .say {
+  max-width: none;
+}
 .today .say h1 {
   font-size: 3.5rem;
   line-height: 1.02;
   letter-spacing: -0.028em;
 }
+.today .say p {
+  max-width: 46rem;
+}
+.today .say .on {
+  color: var(--on);
+}
+/* What one may ask of the headline. */
+.also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.25rem 1.5rem;
+}
 .nedim {
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  max-width: 15rem;
+  max-width: 16rem;
   color: var(--on);
   line-height: 1.35;
+}
+.nedim :is(q, small) {
+  display: block;
+}
+.nedim small {
+  margin-top: 0.25rem;
+  color: var(--on-2);
+  line-height: 1.3;
 }
 .nedim .face {
   width: 4.25rem;

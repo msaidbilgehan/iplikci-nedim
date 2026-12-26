@@ -17,6 +17,7 @@ export interface Stop {
   aside?: boolean; // they go to the savings: still the user's own
   lack?: number; // of what is asked for, how many are not there
   reach: number; // across: how far the leaving ones go
+  from?: number; // across: where these joining ones come from, when not from where the shape says
   guess?: boolean; // it has not happened yet
 }
 
@@ -124,7 +125,7 @@ function join(shape: Shape, stop: Stop, first: number, tone: (index: number) => 
     return {
       index,
       piece: {
-        points: [[lane, shape.from], [lane, turn], [centre, across]],
+        points: [[lane, stop.from ?? shape.from], [lane, turn], [centre, across]],
         arcs: new Map([[2, radius]]),
         tone: tone(index),
         isGuess: stop.guess ?? false,

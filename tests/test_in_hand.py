@@ -205,6 +205,19 @@ def test_the_days_the_documents_do_not_reach_yet_are_the_forecasts():
     assert whole.guess_from == date(2026, 11, 17) and on(whole, TODAY) == whole.now == Decimal(30000)
 
 
+def test_what_is_expected_today_is_still_to_come_whether_the_documents_reach_today_or_not():
+    """The rent's day is today: the money for it is in hand until it is paid."""
+    today = date(2026, 11, 20)
+    paid = [salary(date(2026, m, 5)) for m in range(5, 12)]
+    rent = monthly("Ev kirası", 15000, 20, TransactionKind.PURCHASE, range(5, 11), category="Kira")
+    listed = in_hand(analysis_of([*paid, *rent], movements("cash", 30000, cut=today)), today)
+    unlisted = in_hand(analysis_of([*paid[:-1], *rent], movements("cash", -10000, cut=date(2026, 11, 1))), today)
+    for found in (listed, unlisted):
+        assert (today, "Ev kirası", Decimal(15000)) in titles(found, expected=True)
+        assert (on(found, today), on(found, date(2026, 11, 21))) == (Decimal(30000), Decimal(15000))
+        assert (found.left, found.left_day) == (Decimal(15000), date(2026, 11, 21))
+
+
 @pytest.fixture(scope="module")
 def demo_client(tmp_path_factory) -> TestClient:
     """The demo data folder's service, as on the day its baseline is taken."""

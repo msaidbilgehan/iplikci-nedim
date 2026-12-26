@@ -1,5 +1,6 @@
-// How the thread names days and months: as one says them, the year only when it is another one. Days are the API's
-// calendar days ("2026-12-26"), months "2026-12"; nothing here depends on the hour or the computer's time zone.
+// How the thread names days and months: as one says them, the year only when it is another one and not close by ("4 Ocak"
+// next week, "4 Ocak 2025"). Days are the API's calendar days ("2026-12-26"), months "2026-12"; nothing here depends on
+// the hour or the computer's time zone.
 
 import { addDays, daysBetween } from "../../lib/format";
 import { withEnding } from "./endings";
@@ -10,9 +11,12 @@ const LONG = named({ month: "long" });
 const SHORT = named({ month: "short" });
 const WEEKDAY = named({ weekday: "long" });
 
+const CLOSE = 180; // days within which a day needs no year
+
 const at = (iso: string): Date => new Date(`${iso.slice(0, 10)}T00:00:00Z`);
 const yearOf = (iso: string): string => iso.slice(0, 4);
-const isOther = (iso: string, today: string | undefined): boolean => today !== undefined && yearOf(iso) !== yearOf(today);
+const isOther = (iso: string, today: string | undefined): boolean =>
+  today !== undefined && yearOf(iso) !== yearOf(today) && Math.abs(daysBetween(today, iso)) > CLOSE;
 
 /** The day of the month: 26. */
 export const dateOf = (iso: string): number => Number(iso.slice(8, 10));
@@ -61,7 +65,7 @@ export function edge(iso: string, today: string): string {
 
 /** "Aralık"; with its year when today is given and is in another one. */
 export function monthName(month: string, today?: string): string {
-  return `${LONG.format(at(`${month}-01`))}${isOther(month, today) ? ` ${yearOf(month)}` : ""}`;
+  return `${LONG.format(at(`${month}-01`))}${isOther(`${month}-15`, today) ? ` ${yearOf(month)}` : ""}`;
 }
 
 /** "Ara". */

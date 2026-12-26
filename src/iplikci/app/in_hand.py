@@ -124,7 +124,7 @@ class InHand:
     counted: Counted
     now: Decimal  # today, as far as the documents tell
     opening: Decimal  # at the end of the day before start: what the first day's income joined
-    days: list[tuple[date, Decimal]]  # at each day's end, from start to end
+    days: list[tuple[date, Decimal]]  # at each day's end, from start to end; today's before what is expected today
     moves: list[Move]  # by day, the expected ones among them on the days they are expected
     income: Move | None  # the next income that carries the month
     came: Move | None  # the last one, on the picture's first day
@@ -367,6 +367,10 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
 
     eve = start - timedelta(days=1)
     (_, opening), *days = _until_today(ds, fc, rows, counted, other, eve, bool(unseen))
+    if (
+        unseen
+    ):  # what today brings and asks for is still to come: today stands before it, as where the documents reach it
+        days[-1] = (today, days[-1][1] + sum((m.amount for m in ahead if m.day == today), ZERO))
     days += [(day, value) for day, value in line if today < day <= end]
     lasting = [(day, value) for day, value in days if today <= day <= last]
     left_day, left = min(lasting, key=lambda point: point[1])

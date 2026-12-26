@@ -33,7 +33,9 @@ import type {
   FxIncome,
   FxRates,
   FxSpread,
+  HandMove,
   Holdings,
+  InHand,
   Insights,
   InvoiceItem,
   Invoices,
@@ -51,6 +53,8 @@ import type {
   Now,
   OpenMonth,
   OtherSenders,
+  Question,
+  Questions,
   Row,
   RuleChange,
   Series,
@@ -3980,6 +3984,132 @@ export const IGNORED_TODO = todo({
 
 // --- the setup wizard and the Settings screen (F17) -----------------------------------------------------------------
 
+/** A movement of the money in hand (F23): the rent expected on 3 December by default. */
+export function handMove(overrides: Partial<HandMove> = {}): HandMove {
+  return {
+    day: "2026-12-03",
+    kind: "payment",
+    title: "Örnek Ev Sahibi",
+    amount: tl(1500000),
+    direction: "out",
+    account: CASH,
+    expected: true,
+    asked: false,
+    minimum: null,
+    basis: "son ödeme 03.11.2026: 15.000,00 TL",
+    row: "",
+    series: "fp-kira",
+    link: { screen: "subscription", id: "fp-kira", query: {} },
+    ...overrides,
+  };
+}
+
+const SALARY = { kind: "income", title: "Örnek İşveren A.Ş.", amount: tl(4000000), direction: "in" } as const;
+
+/**
+ * The money in hand from the salary of 1 November to a week after the one of 1 December (F23): 20.000 TL before it,
+ * the rent on the 3rd, the card on the 25th, 10.000 TL of euros counted in, and 200 TL a day of other spending.
+ */
+export function inHand(overrides: Partial<InHand> = {}): InHand {
+  const came = handMove({ ...SALARY, day: "2026-11-01", expected: false, row: "fp-maas-kasim", series: "" });
+  const series = { screen: "subscription", id: "fp-maas", query: {} } as const;
+  const income = handMove({ ...SALARY, day: "2026-12-01", series: "fp-maas", link: series });
+  const rent = handMove({ day: "2026-11-03", expected: false, row: "fp-kira-kasim", series: "" });
+  const card = handMove({
+    day: "2026-11-25",
+    kind: "card",
+    title: "Örnek Kart •1234",
+    amount: tl(900000),
+    asked: true,
+    minimum: tl(180000),
+    link: { screen: "account", id: "teb-1234", query: {} },
+  });
+  const moves = [came, rent, card, income, handMove()];
+  let balance = 2000000;
+  const days = Array.from({ length: 38 }, (_, i) => {
+    const day = new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+    for (const move of moves.filter((one) => one.day === day)) {
+      balance += move.direction === "in" ? move.amount.minor : -move.amount.minor;
+    }
+    balance -= day > "2026-11-15" ? 20000 : 0;
+    return { day, balance: tl(balance) };
+  });
+  return {
+    today: "2026-11-15",
+    start: "2026-11-01",
+    end: "2026-12-08",
+    last: "2026-11-30",
+    guess_from: "2026-11-16",
+    counted: "all",
+    now: tl(4500000),
+    opening: tl(2000000),
+    days,
+    moves,
+    income,
+    came,
+    left: tl(3300000),
+    left_day: "2026-11-30",
+    daily: tl(20000),
+    other: tl(1000000),
+    unvalued: [],
+    short: null,
+    notes: [],
+    ...overrides,
+  };
+}
+
+/** A question of a kind with what that kind carries (F24). */
+export function question(overrides: Partial<Question> & Pick<Question, "key" | "kind">): Question {
+  return { due: null, alert: null, series: null, rows: [], income: null, todo: null, ...overrides };
+}
+
+export const REFUND_TAG = "iade bekleniyor";
+
+/** What waits for the user: a card due tomorrow, a place that charged twice, one no rule knows and two receipts. */
+export const QUESTIONS: Questions = {
+  items: [
+    question({
+      key: "due:Örnek Kart •1234:2026-11-16",
+      kind: "due",
+      due: handMove({
+        day: "2026-11-16",
+        kind: "card",
+        title: "Örnek Kart •1234",
+        amount: tl(900000),
+        asked: true,
+        minimum: tl(180000),
+        link: { screen: "account", id: "teb-1234", query: {} },
+      }),
+    }),
+    question({
+      key: "twice:fp-1+fp-2",
+      kind: "twice",
+      rows: [
+        row({ fingerprint: "fp-1", day: "2026-11-12", title: "Örnek Market", amount: tl(35000) }),
+        row({ fingerprint: "fp-2", day: "2026-11-12", title: "Örnek Market", amount: tl(35000) }),
+      ],
+    }),
+    question({ key: "uncategorized:ORNEK", kind: "todo", todo: todo({ key: "uncategorized:ORNEK" }) }),
+    ...["bir", "iki"].map((name) =>
+      question({
+        key: `evidence:${name}`,
+        kind: "todo",
+        todo: todo({
+          key: `evidence:${name}`,
+          kind: "unmatched_evidence",
+          title: `Örnek dekont ${name}`,
+          detail: "Dekontta var, ekstrede yok.",
+          amount: tl(50000),
+          target: RECEIPT,
+          link: { screen: "document", id: RECEIPT, query: {} },
+          actions: ["open", "ignore"],
+        }),
+      }),
+    ),
+  ],
+  refund_tag: REFUND_TAG,
+};
+
 /** A computer where only the data folder, the senders and the service stand: names, e-mail and documents to do. */
 export const SETUP: Setup = {
   steps: [
@@ -4231,6 +4361,14 @@ export const TAGS: TagCount[] = [
 export const handlers = [
   http.get("/api/labels", () => HttpResponse.json(LABELS)),
   http.get("/api/dashboard", () => HttpResponse.json(DASHBOARD)),
+  http.get("/api/in-hand", ({ request }) =>
+    HttpResponse.json(
+      new URL(request.url).searchParams.get("counted") === "tl"
+        ? inHand({ counted: "tl", other: tl(0), left: tl(2300000) })
+        : inHand(),
+    ),
+  ),
+  http.get("/api/questions", () => HttpResponse.json(QUESTIONS)),
   http.get("/api/spending", () => HttpResponse.json(SPENDING)),
   http.get("/api/insights", () => HttpResponse.json(INSIGHTS)),
   http.get("/api/feed", ({ request }) =>

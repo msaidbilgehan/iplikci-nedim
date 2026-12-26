@@ -6,14 +6,16 @@ import { digits, exact, tl, whole } from "./money";
 const TODAY = "2026-12-26"; // a Saturday
 
 describe("days", () => {
-  it("are named as one says them, the year only when it is another one", () => {
+  it("are named as one says them, the year only when it is another one and not close by", () => {
     expect(dayName("2026-12-26", TODAY)).toBe("26 Aralık");
     expect(dayName("2025-10-03", TODAY)).toBe("3 Ekim 2025");
+    expect(dayName("2027-01-04", TODAY)).toBe("4 Ocak");
+    expect(dayName("2027-08-04", TODAY)).toBe("4 Ağustos 2027");
     expect(dayShort("2026-11-15")).toBe("15 Kas");
     expect(dayShort("2025-11-15", TODAY)).toBe("15 Kas 25");
     expect(dayFull("2026-12-26", TODAY)).toBe("26 Aralık Cumartesi");
     expect(onDay("2026-12-26", TODAY)).toBe("26 Aralık’ta");
-    expect(onDay("2027-01-05", TODAY)).toBe("5 Ocak 2027’de");
+    expect(onDay("2027-09-05", TODAY)).toBe("5 Eylül 2027’de");
   });
 
   it("near today are bugün, yarın, dün or their weekday", () => {
@@ -21,7 +23,7 @@ describe("days", () => {
     expect(near("2026-12-27", TODAY)).toBe("yarın");
     expect(near("2026-12-25", TODAY)).toBe("dün");
     expect(near("2026-12-28", TODAY)).toBe("pazartesi");
-    expect(near("2027-01-02", TODAY)).toBe("2 Ocak 2027");
+    expect(near("2027-01-02", TODAY)).toBe("2 Ocak");
     expect(near("2026-12-20", TODAY)).toBe("20 Aralık");
     expect(edge("2026-12-25", TODAY)).toBe("Dün");
     expect(edge("2026-12-28", TODAY)).toBe("28 Ara");
