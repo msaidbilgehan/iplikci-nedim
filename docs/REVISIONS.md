@@ -17,7 +17,10 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
   - [Özellikler](v1/features.md): F23 (Bugün ve ip), F24 (sizden beklenenler), F25 (Hareketler ve arama) ve F26 (Aylar,
     Hesaplar, Düzenli, Belgeler, Ayarlar) eklendi; "Ortak kurallar" önceki arayüzündür.
     [Mimari](v1/architecture.md): `/api/in-hand`, `/api/questions`, `/api/transactions/summary` ve arayüzün iki kökü.
-  - [Yorum kuralları](domain/interpretation.md): öngörü, kart ödemelerini kartların beklenen son ödeme günlerinde sayar.
+  - [Yorum kuralları](domain/interpretation.md): öngörü, kart ödemelerini kartların beklenen son ödeme günlerinde sayar;
+    beklenen her ödeme bir hesaptan düşülür (belgede yazmıyorsa en çok ödeme yapılandan), gününde görünmeyen on gün
+    gecikmiş sayılır. F09 bunları ölçüt olarak yazar.
+  - Geri almak yalnızca o değişikliği geri alır (F15 ve F25; `take_back`, `/api/transactions/take-back`).
   - README yeni arayüzü anlatır; resimleri demonun kendi gününde çekilir. [Geliştirici rehberi](gelistirme.md) iki
     arayüzü ve resimlerin düzenini söyler.
 - 2026-12-25 (88) — Biten ay bitmiş görünür (v1.2.8):
