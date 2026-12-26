@@ -1,0 +1,237 @@
+"""The money in hand, day by day (F23): from the last income that carries the month to the next one, what is left
+before it, what counts as money in hand and when the TL accounts need currency sold."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from iplikci import demo
+from iplikci.analysis import Dataset
+from iplikci.api.app import create_app
+from iplikci.api.context import Context
+from iplikci.app import in_hand as use_case
+from iplikci.app.analysis import Analysis
+from iplikci.app.in_hand import Counted, InHand, MoveKind, in_hand
+from iplikci.app.workspace import Workspace
+from iplikci.domain.codes import AccountType, Necessity, TransactionKind
+from iplikci.domain.models import Account, Statement, Transaction
+from iplikci.forecast import CARD_PAYMENTS
+from iplikci.insights import interpret
+
+TODAY = date(2026, 11, 16)
+CASH = Account("cash", "Örnek Vadesiz TL", "TEB", AccountType.CURRENT, number="111222333")
+SAVE = Account("save", "Örnek Vadeli TL", "TEB", AccountType.DEPOSIT, number="111222444")
+EURO = Account("euro", "Örnek Euro", "TEB", AccountType.FX, currency="EUR", number="111222555")
+CARD = Account("card", "Örnek Kart •1234", "TEB", AccountType.CREDIT_CARD, number="1234")
+MONTHS = [f"2026-{m:02d}" for m in range(5, 11)]
+
+
+def tx(day: date, title: str, amount: int | str, kind: TransactionKind, account: str = "cash", **extra) -> Transaction:
+    """A row; its fingerprint names it: "cash-2026-11-05-Örnek İşveren"."""
+    return Transaction(
+        date=day,
+        description=extra.pop("description", title.upper()),
+        amount=Decimal(amount),
+        kind=kind,
+        account=account,
+        merchant=title,
+        category=extra.pop("category", "Diğer"),
+        necessity=Necessity.REQUIRED,
+        fingerprint=f"{account}-{day}-{title}",
+        **extra,
+    )
+
+
+def salary(day: date, amount: int = 40000, account: str = "cash") -> Transaction:
+    return tx(day, "Örnek İşveren", -amount, TransactionKind.INCOME, account, category="Maaş")
+
+
+def movements(account: str, total: int | str, cut: date = TODAY, currency: str = "TRY") -> Statement:
+    return Statement(account, cut, currency, "liste.xls", None, Decimal(total), start=date(2026, 5, 1))
+
+
+def analysis_of(rows: list[Transaction], *lists: Statement, **extra) -> Analysis:
+    accounts = (CASH, SAVE, EURO, CARD)
+    ds = Dataset(
+        accounts={a.id: a for a in accounts},
+        statements=list(lists),
+        transactions=sorted(rows, key=lambda t: (t.date, t.account, t.description)),
+        documents=[],
+        groups=[],
+        categories={},
+        regular={"Kira"},
+        coverage={a.id: dict.fromkeys(MONTHS, 1.0) for a in accounts},
+        **extra,
+    )
+    found = Analysis.__new__(Analysis)  # only what the use case reads
+    for name, value in {"dataset": ds, "insights": interpret(ds)}.items():
+        object.__setattr__(found, name, value)
+    return found
+
+
+def on(found: InHand, day: date) -> Decimal:
+    return dict(found.days)[day]
+
+
+def titles(found: InHand, expected: bool) -> list[tuple[date, str, Decimal]]:
+    return [(m.day, m.title, m.amount) for m in found.moves if m.expected is expected]
+
+
+def monthly(title: str, amount: int, day: int, kind: TransactionKind, months: range = range(5, 12), **extra):
+    return [tx(date(2026, m, day), title, amount, kind, **extra) for m in months]
+
+
+def with_salary(total: int = 30000, **extra) -> Analysis:
+    """Paid 40.000 TL on the 5th and 15.000 TL of rent on the 20th every month."""
+    rows = [salary(date(2026, m, 5)) for m in range(5, 12)]
+    rows += monthly("Ev kirası", 15000, 20, TransactionKind.PURCHASE, range(5, 11), category="Kira")
+    return analysis_of([*rows, *extra.pop("rows", [])], movements("cash", total), *extra.pop("lists", []), **extra)
+
+
+def test_the_picture_runs_from_the_last_salary_to_a_week_after_the_next_and_tells_what_is_left_before_it():
+    found = in_hand(with_salary(), TODAY)
+    assert (found.start, found.last, found.end) == (date(2026, 11, 5), date(2026, 12, 4), date(2026, 12, 12))
+    assert found.came is not None and (found.came.day, found.came.amount) == (date(2026, 11, 5), Decimal(-40000))
+    assert found.income is not None and (found.income.day, found.income.expected) == (date(2026, 12, 5), True)
+    assert (found.now, found.left, found.left_day) == (Decimal(30000), Decimal(15000), date(2026, 11, 20))
+    assert titles(found, expected=True) == [
+        (date(2026, 11, 20), "Ev kirası", Decimal(15000)),
+        (date(2026, 12, 5), "Örnek İşveren", Decimal(-40000)),
+    ]
+    assert found.days[0][0] == found.start and found.days[-1][0] == found.end
+    assert found.opening == Decimal(-10000) and on(found, found.start) == Decimal(30000)  # the salary joined it
+    assert on(found, date(2026, 12, 5)) == Decimal(55000)
+
+
+def test_the_days_before_today_come_back_from_todays_balance_row_by_row():
+    fuel = tx(date(2026, 11, 10), "Örnek Akaryakıt", 2500, TransactionKind.PURCHASE)
+    found = in_hand(with_salary(rows=[fuel]), TODAY)
+    assert on(found, date(2026, 11, 10)) == Decimal(30000)
+    assert on(found, date(2026, 11, 9)) == Decimal(32500)
+    assert titles(found, expected=False) == [
+        (date(2026, 11, 5), "Örnek İşveren", Decimal(-40000)),
+        (date(2026, 11, 10), "Örnek Akaryakıt", Decimal(2500)),
+    ]
+    assert next(m.link for m in found.moves if m.title == "Örnek Akaryakıt").id == fuel.fingerprint
+
+
+def test_without_an_income_that_carries_the_month_the_next_thirty_days_are_looked_at():
+    # A small interest every month is an income, but no salary: it carries nothing.
+    rows = monthly("Örnek Faiz", -100, 5, TransactionKind.INCOME)
+    rows += monthly("Ev kirası", 15000, 20, TransactionKind.PURCHASE, range(5, 11), category="Kira")
+    found = in_hand(analysis_of(rows, movements("cash", 30000)), TODAY)
+    assert found.income is None and found.came is None
+    assert (found.start, found.last, found.end) == (date(2026, 10, 26), date(2026, 12, 15), date(2026, 12, 15))
+    assert found.left == Decimal(15000)
+    # Money that came once, and much of it, starts the picture without a next one being expected.
+    rows.append(tx(date(2026, 11, 12), "Örnek Müşteri", -50000, TransactionKind.INCOME))
+    rows.append(tx(date(2026, 10, 14), "Örnek Müşteri", -51000, TransactionKind.INCOME))
+    found = in_hand(analysis_of(rows, movements("cash", 80000)), TODAY)
+    assert found.income is None and found.came is not None and found.start == date(2026, 11, 12)
+
+
+def test_foreign_currency_counts_as_money_in_hand_and_the_tl_accounts_can_be_asked_for_alone():
+    rates = {"EUR": [(date(2026, 11, 13), Decimal(50))]}
+    lists = [movements("euro", 1000, currency="EUR")]
+    whole = in_hand(with_salary(5000, lists=lists, rates=rates), TODAY)
+    assert (whole.now, whole.other) == (Decimal(55000), Decimal(50000))
+    assert whole.left == Decimal(40000)
+    # The TL accounts alone run short on the rent's day: how much currency covers it is said beside either.
+    alone = in_hand(with_salary(5000, lists=lists, rates=rates), TODAY, Counted.TL)
+    assert (alone.now, alone.other, alone.left) == (Decimal(5000), Decimal(0), Decimal(-10000))
+    for found in (whole, alone):
+        assert found.short is not None and found.short.sale is not None
+        assert (found.short.day, found.short.missing) == (date(2026, 11, 20), Decimal(10000))
+        assert (found.short.sale.amount, found.short.sale.currency) == (Decimal(200), "EUR")
+
+
+def test_a_shortfall_no_single_currency_account_covers_names_no_sale():
+    lists = [movements("euro", 100, currency="EUR")]
+    found = in_hand(with_salary(5000, lists=lists, rates={"EUR": [(date(2026, 11, 13), Decimal(50))]}), TODAY)
+    assert found.short is not None and found.short.sale is None
+    assert found.left == Decimal(-5000)
+
+
+def test_money_that_moves_between_the_accounts_counted_changes_nothing():
+    day = date(2026, 11, 11)
+    out = tx(day, "Örnek Vadeli TL", 7000, TransactionKind.OWN_TRANSFER)
+    into = tx(day, "Örnek Vadesiz TL", -7000, TransactionKind.OWN_TRANSFER, "save")
+    trade = tx(day, "Döviz alış", 5000, TransactionKind.OWN_TRANSFER, category="Döviz & Altın Alım-Satımı")
+    lists = [movements("save", 7000)]
+    whole = in_hand(with_salary(rows=[out, into, trade], lists=lists), TODAY)
+    assert on(whole, date(2026, 11, 10)) == on(whole, day) == Decimal(37000)
+    assert [m.title for m in whole.moves if m.day == day] == []
+    # With the TL accounts alone, the currency bought left them.
+    alone = in_hand(with_salary(rows=[out, into, trade], lists=lists), TODAY, Counted.TL)
+    assert on(alone, date(2026, 11, 10)) - on(alone, day) == Decimal(5000)
+    assert [(m.kind, m.title) for m in alone.moves if m.day == day] == [(MoveKind.CURRENCY, "Döviz alış")]
+
+
+def test_a_card_payment_is_told_by_its_card_and_the_next_one_falls_on_its_expected_due_day():
+    paid = [
+        tx(
+            date(2026, m, 3),
+            "TEB Vadesiz",
+            6000,
+            CARD_PAYMENTS[0],
+            description="5555 66** **** 1234 NO.LU KARTA ÖDEME",
+        )
+        for m in range(5, 12)
+    ]
+    cut = Statement("card", date(2026, 10, 24), "TRY", "k.pdf", None, Decimal(6000), due_date=date(2026, 11, 3))
+    found = in_hand(with_salary(rows=paid, lists=[cut]), TODAY)
+    (card,) = [m for m in found.moves if m.kind is MoveKind.CARD and m.expected]
+    assert (card.day, card.title, card.amount, card.asked) == (date(2026, 12, 4), CARD.label, Decimal(6000), False)
+    assert found.left == Decimal(9000) and found.left_day == date(2026, 12, 4)
+    # Paid from two accounts, it is one payment on its day.
+    half = [tx(t.date, t.merchant, 1000, t.kind, "save", description=t.description) for t in paid]
+    found = in_hand(with_salary(rows=[*paid, *half], lists=[cut, movements("save", 9000)]), TODAY)
+    assert [m.amount for m in found.moves if m.kind is MoveKind.CARD and m.expected] == [Decimal(7000)]
+
+
+def test_the_days_the_documents_do_not_reach_yet_are_the_forecasts():
+    # The list ends on 3 November and today is the 16th: the salary of the 5th is expected, no document shows it yet.
+    rows = [salary(date(2026, m, 5)) for m in range(5, 11)]
+    rows.append(tx(date(2026, 11, 2), "Örnek Akaryakıt", 500, TransactionKind.PURCHASE))
+    found = in_hand(analysis_of(rows, movements("cash", 1000, cut=date(2026, 11, 3))), TODAY)
+    assert found.now == Decimal(1000)  # what the documents tell
+    assert found.came is not None and (found.came.day, found.came.expected) == (date(2026, 11, 5), True)
+    assert found.start == found.guess_from == date(2026, 11, 5)
+    assert on(found, date(2026, 11, 5)) == on(found, TODAY) == on(found, date(2026, 11, 17)) == Decimal(41000)
+    # With every payment seen, what a usual day takes is left out of today's money: it is what the documents tell.
+    whole = in_hand(with_salary(), TODAY)
+    assert whole.guess_from == date(2026, 11, 17) and on(whole, TODAY) == whole.now == Decimal(30000)
+
+
+@pytest.fixture(scope="module")
+def demo_client(tmp_path_factory) -> TestClient:
+    """The demo data folder's service, as on the day its baseline is taken."""
+    ws = Workspace.load(demo.build(tmp_path_factory.mktemp("demo")))
+    context = Context(ws=ws, token="deneme", ui=tmp_path_factory.mktemp("arayuz"), today=lambda: demo.AS_OF)
+    return TestClient(create_app(context), base_url="http://127.0.0.1:8643")
+
+
+def test_the_api_gives_the_line_with_its_moves_and_agrees_with_the_forecast(demo_client):
+    headers = {"Authorization": "Bearer deneme"}
+    found = demo_client.get("/api/in-hand", headers=headers).json()
+    forecast = demo_client.get("/api/forecast", headers=headers).json()
+    last = {p["day"]: p["balance"]["minor"] for p in found["days"]}
+    assert found["today"] == demo.AS_OF.isoformat() and found["days"][0]["day"] == found["start"]
+    held = sum(o["value"]["minor"] for o in forecast["outside"] if o["value"])
+    day = found["end"]
+    summed = sum(p["balance"]["minor"] for a in forecast["accounts"] for p in a["days"] if p["day"] == day)
+    coming = sum(i["amount"]["minor"] for i in forecast["outside_income"] if i["day"] <= day)
+    assert last[day] == summed + held + coming
+    assert all(m["amount"]["minor"] >= 0 for m in found["moves"])
+    # The demo's lists end on 31 October: what was expected since is told on its days, as an estimate.
+    assert found["guess_from"] < found["today"]
+    assert all(m["expected"] == (m["day"] >= found["guess_from"]) for m in found["moves"])
+    alone = demo_client.get("/api/in-hand", params={"counted": "tl"}, headers=headers).json()
+    assert alone["other"]["minor"] == 0 and alone["counted"] == "tl"
+    assert demo_client.get("/api/in-hand", params={"counted": "hepsi"}, headers=headers).status_code == 422
+
+
+def test_the_picture_never_looks_further_than_the_forecast():
+    assert use_case.AHEAD <= 60 and use_case.AFTER < 14

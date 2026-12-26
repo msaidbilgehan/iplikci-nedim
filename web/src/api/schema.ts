@@ -30,6 +30,7 @@ export interface AccountForecastOut {
   negative: BalanceOut | null;
   spend: SpreadOut | null;
   cards: SpreadOut | null;
+  card_dues: CalendarItemOut[];
   interest: MoneyOut | null;
   items: CalendarItemOut[];
   days: BalanceOut[];
@@ -489,6 +490,9 @@ export interface CorrectionIn {
   necessity?: Necessity | "" | null;
   parts?: PartIn[] | null;
 }
+
+/** What the money in hand is: everything with a TL value, or the TL accounts alone. */
+export type Counted = "all" | "tl";
 
 export interface CoverOut {
   account: AccountRefOut;
@@ -1065,6 +1069,23 @@ export interface HabitOut {
 /** How a discretionary merchant or an avoidable cost goes over the window (docs/domain/interpretation.md). */
 export type HabitStatus = "monthly" | "new" | "occasional" | "stopped" | "one_off";
 
+/** Money that came into the hand or left it, or is expected to. */
+export interface HandMoveOut {
+  day: string;
+  kind: MoveKind;
+  title: string;
+  amount: MoneyOut;
+  direction: Direction;
+  account: AccountRefOut;
+  expected: boolean;
+  asked: boolean;
+  minimum: MoneyOut | null;
+  basis: string;
+  row: string;
+  series: string;
+  link: LinkOut | null;
+}
+
 /** A foreign currency or gold account. */
 export interface HoldingOut {
   amount: MoneyOut | null;
@@ -1113,6 +1134,28 @@ export interface InCurrencyOut {
   rate_day: string | null;
   note: string;
   rate_source?: RateSource | null;
+}
+
+export interface InHandOut {
+  today: string;
+  start: string;
+  end: string;
+  last: string;
+  guess_from: string;
+  counted: Counted;
+  now: MoneyOut;
+  opening: MoneyOut;
+  days: BalanceOut[];
+  moves: HandMoveOut[];
+  income: HandMoveOut | null;
+  came: HandMoveOut | null;
+  left: MoneyOut;
+  left_day: string;
+  daily: MoneyOut;
+  other: MoneyOut;
+  unvalued: AccountRefOut[];
+  short: TlShortOut | null;
+  notes: string[];
 }
 
 /** A payer whose income came lately and makes no running series: what declaring it as monthly would start from. */
@@ -1529,6 +1572,8 @@ export interface MonthTotalsOut {
 
 /** How the situation stands, as the Pano's verdicts colour it; the face takes its colour. */
 export type Mood = "good" | "warning" | "critical" | "neutral";
+
+export type MoveKind = "income" | "card" | "payment" | "spending" | "people" | "saving" | "currency" | "own";
 
 export interface NameIn {
   name: string;
@@ -2036,6 +2081,13 @@ export interface RuleChangeOut {
 /** The rule file a category rule is in (docs/domain/categorization.md): the user's own goes above the shipped. */
 export type RuleLayer = "own" | "shipped";
 
+/** How much of which foreign currency covers what the TL accounts will be short of. */
+export interface SaleOut {
+  account: AccountRefOut;
+  amount: MoneyOut;
+  value: MoneyOut;
+}
+
 /**
  * Where money set aside went, or came back from (docs/domain/interpretation.md, "Birikim"): a pension or an investment
  * paid from an account that holds no savings, or an account that holds them.
@@ -2434,6 +2486,13 @@ export interface TilesOut {
   last_nearly_complete: boolean;
   last_change: string | null;
   last_base_months: number;
+}
+
+/** The TL accounts run short within the days looked at, while other money may cover them. */
+export interface TlShortOut {
+  day: string;
+  missing: MoneyOut;
+  sale: SaleOut | null;
 }
 
 /** The steps a to-do offers (F19). */
