@@ -465,15 +465,17 @@ def test_the_forecast_runs_each_bank_account_day_by_day_as_an_estimate(demo_clie
     assert start["balance"] == start["stated"] == tl(17738260)
     assert len(teb_account["days"]) == 60 and teb_account["negative"] is None
     # 1–14 November are counted too: the salary of the 1st and the payments up to the 12th the list does not reach.
-    assert teb_account["lowest"] == {"day": "2026-11-30", "balance": tl(19595986)}
-    assert teb_account["end_balance"] == tl(23647427)
+    assert teb_account["lowest"] == {"day": "2026-11-30", "balance": tl(19654261)}
+    assert teb_account["end_balance"] == tl(23754578)
     assert teb_account["notes"][1] == (
         "01.11.2026–14.11.2026 arası için belgelerin henüz göstermediği beklenenler de sayıldı: 6 kalem "
         "(+22.100,01 TL) ve seri dışı çıkışlardan 3,73 TL."
     )
     assert teb_account["spend"] == {"monthly": tl(800), "months": found_months(), "after": None}  # the FAST fee
-    # The TEB card is paid from this account: the median of its payments, spread after the last known due day.
+    # The TEB card is paid from this account: the median of its payments, on its next statement's due day.
     assert teb_account["cards"] == {"monthly": tl(116550), "months": found_months(), "after": "2026-11-15"}
+    (card,) = teb_account["card_dues"]
+    assert (card["day"], card["title"], card["amount"]) == ("2026-12-15", "TEB Bonus •4321", tl(116550))
     assert teb_account["interest"] is None
     assert {item["kind"] for item in teb_account["items"]} == {"regular", "income", "card_due"}
     assert found["skipped"] == [

@@ -16,6 +16,7 @@ from ...app.outlook import (
     AccountForecast,
     Certainty,
     Due,
+    IncomeCandidate,
     Installment,
     Necessity,
     PaymentKind,
@@ -322,6 +323,17 @@ def _forecast(found: AccountForecast, labels: dict[str, str]) -> AccountForecast
     )
 
 
+def income_candidate_out(c: IncomeCandidate, labels: dict[str, str]) -> IncomeCandidateOut:
+    return IncomeCandidateOut(
+        payee=c.payee,
+        account=_account(c.account, labels),
+        month=c.month,
+        parts=[money(part, c.currency) for part in c.parts],
+        amount=money(sum(c.parts, Decimal(0)), c.currency),
+        day=c.day,
+    )
+
+
 @router.get("/api/subscriptions")
 def subscriptions(request: Request) -> SubscriptionsOut:
     """The monthly and periodic payments with their statuses and next payments, the regular income and the card
@@ -334,17 +346,7 @@ def subscriptions(request: Request) -> SubscriptionsOut:
         series=[series_out(view, labels) for view in found.series],
         income=[series_out(view, labels) for view in found.income],
         installments=[installment_out(i, labels) for i in found.installments],
-        income_candidates=[
-            IncomeCandidateOut(
-                payee=c.payee,
-                account=_account(c.account, labels),
-                month=c.month,
-                parts=[money(part, c.currency) for part in c.parts],
-                amount=money(sum(c.parts, Decimal(0)), c.currency),
-                day=c.day,
-            )
-            for c in found.candidates
-        ],
+        income_candidates=[income_candidate_out(c, labels) for c in found.candidates],
     )
 
 

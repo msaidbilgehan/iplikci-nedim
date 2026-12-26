@@ -34,7 +34,7 @@ from .links import Link, Screen
 from .reading import FORMAT_ALARM
 from .workspace import Workspace
 
-__all__ = ["Actor", "Todo", "TodoAction", "TodoKind", "counts", "ignore", "items"]
+__all__ = ["Actor", "Todo", "TodoAction", "TodoKind", "counts", "ignore", "ignored_keys", "items"]
 
 IGNORED = "todos.ignored"  # feed_state: an item's key -> when the user took it off the list
 TODO_IGNORED = "todo.ignored"  # the audit log's action
@@ -325,6 +325,13 @@ def _alarms(db: Database) -> list[Todo]:
 def _ignored(db: Database) -> dict[str, str]:
     found = feed_state.load(db, IGNORED)
     return {str(k): str(v) for k, v in cast(dict[str, Any], found).items()} if isinstance(found, dict) else {}
+
+
+def ignored_keys(ws: Workspace) -> frozenset[str]:
+    """The keys the user took off the list; the questions they answered on the home page are kept with them
+    (app.questions)."""
+    with ws.db() as db:
+        return frozenset(_ignored(db))
 
 
 def items(ws: Workspace, analysis: Analysis, today: date, with_ignored: bool = False) -> list[Todo]:

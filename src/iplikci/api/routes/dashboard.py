@@ -239,20 +239,21 @@ def _net_worth(found: dashboard.NetWorth, labels: dict[str, str]) -> NetWorthOut
     )
 
 
+def alert_out(alert: dashboard.Alert, labels: dict[str, str]) -> AlertOut:
+    return AlertOut(
+        kind=alert.kind,
+        level=alert.level,
+        title=alert.title,
+        text=alert.text,
+        count=alert.count,
+        account=account_ref(alert.account, labels) if alert.account else None,
+        link=_link(alert.link),
+    )
+
+
 def _alerts(found: dashboard.OpenAlerts, labels: dict[str, str]) -> OpenAlertsOut:
     return OpenAlertsOut(
-        items=[
-            AlertOut(
-                kind=alert.kind,
-                level=alert.level,
-                title=alert.title,
-                text=alert.text,
-                count=alert.count,
-                account=account_ref(alert.account, labels) if alert.account else None,
-                link=_link(alert.link),
-            )
-            for alert in found.items
-        ],
+        items=[alert_out(alert, labels) for alert in found.items],
         say=found.say,
         link=_link(found.link),
     )

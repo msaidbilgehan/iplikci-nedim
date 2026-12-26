@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from ...app import todos
 from ...app.invoices import minor
-from ...app.todos import Actor, TodoAction, TodoKind
+from ...app.todos import Actor, Todo, TodoAction, TodoKind
 from ...app.workspace import Busy
 from ..context import context_of
 from ..guard import Principal
@@ -51,6 +51,22 @@ class TodoIgnoredIn(BaseModel):
     ignored: bool  # true takes them off the list, false puts them back
 
 
+def todo_out(t: Todo) -> TodoOut:
+    return TodoOut(
+        key=t.key,
+        kind=t.kind,
+        title=t.title,
+        detail=t.detail,
+        count=t.count,
+        amount=MoneyOut(minor=minor(t.amount, "TRY"), currency="TRY") if t.amount is not None else None,
+        target=t.target,
+        link=link_out(t.link),
+        actions=list(t.actions),
+        prompt=t.prompt,
+        ignored=t.ignored,
+    )
+
+
 @router.get("/api/todos", dependencies=READ)
 def todo_list(request: Request, with_ignored: bool = Query(False)) -> TodosOut:
     """What keeps the data from being complete and right; with_ignored also lists what the user took off."""
@@ -64,23 +80,7 @@ def todo_list(request: Request, with_ignored: bool = Query(False)) -> TodosOut:
         if not item.ignored:
             counts[item.kind] += 1
     return TodosOut(
-        items=[
-            TodoOut(
-                key=t.key,
-                kind=t.kind,
-                title=t.title,
-                detail=t.detail,
-                count=t.count,
-                amount=MoneyOut(minor=minor(t.amount, "TRY"), currency="TRY") if t.amount is not None else None,
-                target=t.target,
-                link=link_out(t.link),
-                actions=list(t.actions),
-                prompt=t.prompt,
-                ignored=t.ignored,
-            )
-            for t in found
-            if with_ignored or not t.ignored
-        ],
+        items=[todo_out(t) for t in found if with_ignored or not t.ignored],
         counts=counts,
         ignored=sum(t.ignored for t in found),
     )

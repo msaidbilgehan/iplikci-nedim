@@ -1922,6 +1922,24 @@ export interface ProofOut {
   proof: string;
 }
 
+export type QuestionKind = "due" | "stopped" | "after_cancel" | "twice" | "refund" | "income" | "todo";
+
+export interface QuestionOut {
+  key: string;
+  kind: QuestionKind;
+  due: HandMoveOut | null;
+  alert: AlertOut | null;
+  series: SeriesOut | null;
+  rows: RowOut[];
+  income: IncomeCandidateOut | null;
+  todo: TodoOut | null;
+}
+
+export interface QuestionsOut {
+  items: QuestionOut[];
+  refund_tag: string;
+}
+
 export interface QueueOut {
   counts: Record<string, number>;
   next_run: string;

@@ -58,6 +58,7 @@ __all__ = [
     "Certainty",
     "Due",
     "Forecast",
+    "IncomeCandidate",
     "Installment",
     "Necessity",
     "PaymentKind",

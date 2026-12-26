@@ -78,6 +78,24 @@ class InHandOut(BaseModel):
     notes: list[str]  # what the estimate rests on
 
 
+def hand_move_out(m: Move, labels: dict[str, str]) -> HandMoveOut:
+    return HandMoveOut(
+        day=m.day,
+        kind=m.kind,
+        title=m.title,
+        amount=money(abs(m.amount)),
+        direction=direction(m.amount),
+        account=account_ref(m.account, labels),
+        expected=m.expected,
+        asked=m.asked,
+        minimum=money(m.minimum) if m.minimum is not None else None,
+        basis=m.basis,
+        row=m.row,
+        series=m.series,
+        link=link_out(m.link),
+    )
+
+
 @router.get("/api/in-hand")
 def the_money_in_hand(request: Request, counted: Counted = Counted.ALL) -> InHandOut:
     """The money in hand from the last income that carried the month to the next one, and what is left before it:
@@ -89,23 +107,6 @@ def the_money_in_hand(request: Request, counted: Counted = Counted.ALL) -> InHan
         raise Problem(409, "busy", str(e)) from e
     labels = account_labels(a)
     found = in_hand.in_hand(a, context.today(), counted)
-
-    def move(m: Move) -> HandMoveOut:
-        return HandMoveOut(
-            day=m.day,
-            kind=m.kind,
-            title=m.title,
-            amount=money(abs(m.amount)),
-            direction=direction(m.amount),
-            account=account_ref(m.account, labels),
-            expected=m.expected,
-            asked=m.asked,
-            minimum=money(m.minimum) if m.minimum is not None else None,
-            basis=m.basis,
-            row=m.row,
-            series=m.series,
-            link=link_out(m.link),
-        )
 
     short = None
     if found.short is not None:
@@ -131,9 +132,9 @@ def the_money_in_hand(request: Request, counted: Counted = Counted.ALL) -> InHan
         now=money(found.now),
         opening=money(found.opening),
         days=[BalanceOut(day=day, balance=money(value)) for day, value in found.days],
-        moves=[move(m) for m in found.moves],
-        income=move(found.income) if found.income is not None else None,
-        came=move(found.came) if found.came is not None else None,
+        moves=[hand_move_out(m, labels) for m in found.moves],
+        income=hand_move_out(found.income, labels) if found.income is not None else None,
+        came=hand_move_out(found.came, labels) if found.came is not None else None,
         left=money(found.left),
         left_day=found.left_day,
         daily=money(found.daily),
