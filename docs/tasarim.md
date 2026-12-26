@@ -117,4 +117,5 @@ kendi klasöründe (`today`, `moves`, `months`, `accounts`, `regular`, `papers`,
 
 Hangi arayüzün açılacağını tarayıcı hatırlar (`localStorage`, `iplikci.interface`). Yeni arayüzde Ayarlar → Program →
 "Eski arayüze dön", eskisinde Ayarlar'ın ilk kartı "Yeni arayüze geç" ötekini aynı adreste açar. `main.tsx` yalnızca
-seçilenin kodunu ve stilini yükler. Servis, API ve veriler ortaktır.
+seçilenin kodunu ve stilini yükler. Servis, API ve veriler ortaktır. Daha seçim yapmamış bir tarayıcı, arayüzün
+yenilendiğini "Tamam" denene dek sayfaların üstünde söyler; ilk günü burada geçirene söylemez.

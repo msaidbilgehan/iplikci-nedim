@@ -62,7 +62,7 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     was in the Chrome Web Store (K29, v1.0.1); that folder remains the way to load it unpacked.
   - Restarting, restoring and removing the service from Ayarlar work only for the service registered for this data
     folder; a service run by hand refuses them.
-  - The e2e tests run every screen in both themes with axe and at phone width; `e2e/tests/firstRun.spec.ts` starts its
+  - The e2e tests run every screen in both themes with axe and at phone width; `e2e/tests/classic/firstRun.spec.ts` starts its
     own service on an empty data folder. Never confirm a step that ends the service in a test.
   - The macOS clean install was tried on 2026-11-02 (data folder moved aside and back; a keychain entry another
     Python wrote makes macOS ask for the password, so the app renews its API token). The Windows one is the user's;
@@ -734,6 +734,31 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     out. `/api/spending` never calls a month nearly complete on a card narrowed by more than its days.
   - Sentences name up to three accounts and count more (`_still_to_come`, `AddedLater`'s fold): in a month's first
     days all of the month before's accounts are open, and naming nineteen of them filled the screen.
+- v1.3.0 (2026-12-26, K35, ADR-0027): the interface was designed afresh. The user asked how it would look designed from
+  the start, saw a demo and asked for it, with a button in Settings that goes back to the old one.
+  - Money in hand is a bundle of threads: each strand is the same amount, an income's strands join it, a payment's
+    leave it on its day. **Gold is only what stays with the user** or is put aside; dashed is a guess or a debt, a torn
+    thread a missing document, dotted red money that is not there. The rules are on one page: `docs/tasarim.md`.
+  - Two interfaces in one build: `localStorage` `iplikci.interface` is `thread` (the default) or `classic`
+    (`lib/preferences.openLook`), and `main.tsx` loads only the chosen root. The addresses are one set: `routes.test.tsx`
+    opens every older address in the thread. "Eski arayüze dön" stands on Ayarlar's Arayüz line; the older Settings'
+    first card leads back. A browser that has not chosen is told once that the interface is new (`frame/Strips`).
+  - New work goes into the thread; the older interface is only mended. Its pages without a new one (`/degerlendirme`,
+    `/doviz`, `/takvim`, `/faturalar`, `/kurallar`, `/sistem`, `/kurulum…`, `/yapilacaklar`) open in the thread's frame
+    (`frame/Kept`), found by `data-part`, with other words where a name changed (`locales/tr/overlay.json`). Both
+    interfaces share the components those use, so a change there is looked at in both.
+  - The service reckons, the interface draws. `app/in_hand` (`/api/in-hand`): the money in hand day by day, from the
+    last income that carries the month to the next. `app/questions` (`/api/questions`): what waits for the user; an
+    answer is kept with the to-do list's ignored keys. `asked` with `rules/search.yaml`: what the search box
+    understands ("kasım market", "2000 üstü"), for the older list, the CSV and the kept views too; MCP and the CLI
+    search the words alone. `app/moves` (`/api/transactions/summary`): what the rows found come to.
+  - The forecast takes a card's share of the median month's card payments on the due dates its next statements will have
+    (`forecast.card_payments`, `AccountForecast.card_dues`), no longer a little every day; what no row ties to a card
+    stays spread. A month tells each category beside its usual amount (`month_end.CategoryLine`).
+  - The service's sentences name no screen: they must be true in both interfaces.
+  - A strand is one pixel in a pitch of two or more: it runs through the middle of a pixel (`lib/strands.onPixels`,
+    `parts/Strands`' half pixel), or a plain screen shows a flat band. A class name built from a value (`s-${tone}`)
+    is not found by a search for unused styles: write the names out.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
@@ -760,12 +785,13 @@ The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with n
 | Document | What it holds |
 |---|---|
 | `docs/README.md` | Map of the docs and reading order |
-| `docs/v1/requirements.md` | Requirements G1–G13, the user's decisions K1–K34, product principles |
+| `docs/v1/requirements.md` | Requirements G1–G13, the user's decisions K1–K35, product principles |
 | `docs/v1/architecture.md` | Target architecture: modules, data model, data dir, API, MCP, security, NFRs |
 | `docs/v1/features.md` | Feature specs with acceptance criteria and the MVP parity checklist |
 | `docs/v1/roadmap.md` | Phases 0–8 and the 1.0 release, exit criteria, MVP module mapping, first-session steps |
 | `docs/v1/migration.md` | What V1 took from the MVP, the MVP archive, how V1 builds its own history |
-| `docs/adr/` | Decision records 0001–0026 |
+| `docs/adr/` | Decision records 0001–0027 |
+| `docs/tasarim.md` | The interface's design on one page: the threads, the places, colours by role, words, a page's order |
 | `docs/yayin.md` | How a version is released, the signing key, the workflow's secrets, the Chrome Web Store |
 | `docs/domain/` | Bank formats and traps, ledger, categorization and interpretation rules |
 
@@ -835,7 +861,7 @@ The MVP was retired on 2026-10-31 (K17, ADR-0018): İplikçi Nedim starts with n
 |---|---|
 | `src/iplikci/` | Python package: `domain`, `settings`, `storage`, `vault`, `ingest`, `parsers`, `ledger`, `categorize`, `insights`, `month_end`, `fx`, `exchange`, `inflation`, `feed`, `notify`, `jobs`, `egress`, `update`, `versions`, `app`, `api`, `mcp`, `cli`, `export`, `service` (architecture §6) |
 | `src/iplikci/rules/default.yaml` | Generic category rules shipped with the app; the user's rules live in the data dir |
-| `web/` | React + TypeScript + Vite + Tailwind PWA (ADR-0008) |
+| `web/` | React + TypeScript + Vite + Tailwind PWA (ADR-0008); two interfaces in one build, the new one in `src/thread/` (ADR-0027) |
 | `extension/` | Chromium browser extension, Manifest V3, TypeScript: the e-mail bridge of ADR-0016 |
 | `tests/` | pytest; synthetic data and fake documents only |
 | `docs/` | Turkish documentation; ADRs in `docs/adr/` |
@@ -905,6 +931,12 @@ is put in place), `storage/sync`, `api/routes/sync` and `cli/sync`; in `web/`, `
 v1.1.3 added `storage/closures` (the accounts the user closed); in `web/`, `components/accounts/ClosingForm`.
 v1.2.0 added `fx/nbp` (the price of a gram of gold, ADR-0026).
 v1.2.2 added `sync/cloud` (the files a sync service keeps in the cloud only).
+v1.3.0 added `asked` with `rules/search.yaml` (what the search box understands), `app/in_hand`, `app/questions` and
+`app/moves` with their routes; in `web/`, `src/thread/`: `App`, `routes` and `places`, the frame (`frame/`: the head, the
+strips, the add sheet, `Kept` and `Moved` for the older pages), shared parts (`parts/`), pure helpers (`lib/`: the
+strands' and the falls' places, endings, days, names) and a folder per place (`today`, `moves`, `months`, `accounts`,
+`regular`, `papers`, `settings`, `news`), its stylesheets in `styles/` and its texts in `today`, `asks`, `moves`,
+`months`, `balances`, `regular`, `papers`, `prefs`, `news`, `frame`, `add` and `overlay` under `locales/tr/`.
 The rest keeps the MVP's flat layout (`analysis`, `insights`, `month_end`, `report` with its `templates`, …) until the
 phases in the roadmap's MVP module table move it. Next to them: `fakes` (the fake document builders and every
 reader's specimens, shared with the tests and the demo), `demo` (the demo data folder), `baseline` (the verification
@@ -912,7 +944,8 @@ baseline) and `mvp_codes` (the MVP codes the report's script and baseline v1 sti
 `src/iplikci/api/ui`;
 `extension/` builds into `extension/dist` and the program's copy `src/iplikci/browser_extension`; `e2e/` holds the
 Playwright tests, which run the service on a demo data folder with the built interface, every test in the light and the
-dark theme, with axe; `e2e/gorseller/` makes the README's pictures on the same service (`npm run gorseller`, never in
+dark theme, with axe: `tests/thread` on the interface a browser opens, `tests/classic` on the older one.
+`e2e/gorseller/` makes the README's pictures on the same demo, served on its own day (`npm run gorseller`, never in
 `npx playwright test`). The README speaks to people who don't code; the developers' guide is `docs/gelistirme.md`.
 
 The workspace is the data dir (architecture §9). The user's company names go in its `settings.toml` under
@@ -1000,7 +1033,9 @@ damage, loss or a different result.
 - **Frontend**
   - TypeScript strict; TanStack Query; shadcn/ui.
   - No CDN, no inline scripts, no `dangerouslySetInnerHTML`.
-  - Charts follow the shared rules in `docs/v1/features.md`.
+  - The interface follows `docs/tasarim.md`; the older one's charts follow the shared rules in `docs/v1/features.md`.
+  - A new page gets its address in `thread/routes.tsx` and in `e2e/tests/thread/pages.spec.ts`, which opens every page
+    in both themes, wide and on a phone, with axe.
 
 ## Adding or changing a parser
 

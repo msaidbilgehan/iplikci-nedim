@@ -4,6 +4,54 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.3.0] — 2026-12-26 — Paranın ipi
+
+### Değişenler
+
+- **İplikçi Nedim'in arayüzü baştan tasarlandı.** Elinizdeki para bir iplik demeti olarak çizilir: her tel aynı
+  tutardır, geliriniz gelince teller katılır, bir ödemenin günü gelince ayrılır. Altın teller sizde kalacak paradır,
+  kesikli teller tahmindir. Her sayfa durumu söyleyen bir cümleyle açılır; ayrıntı, sorduğunuz yerde açılır.
+  - **Bugün** (önceden Pano, Akış ve Yapılacaklar): her şey ödenince ne kalacağı, sizden ne beklendiği, sırada hangi
+    ödemelerin olduğu ve bu ayın her zamankiyle karşılaştırması.
+  - **Hareketler** (önceden İşlemler): tek bir arama kutusu ve on iki ayın çizgisi. Bir harekete basınca neden öyle
+    sayıldığı, bankanın belgesindeki satırı ve aynı yere önceki ödemeleriniz yanında açılır. Türü tek basışla değişir.
+  - **Aylar** (önceden Ay sonu): gelen paranın neye ayrıldığı ve ne kaldığı. Her zamankinden fazla gidenler ve ne
+    yapabileceğiniz altında. Değerlendirme, "Uzun dönem" adıyla buradan açılır.
+  - **Hesaplar**: borçlarınız çıkınca ne kaldığı, her hesapta ne olduğu, önce hangi kartın ödeneceği. Kurlar ve kur
+    makası buradan açılır.
+  - **Düzenli** (önceden Düzenli ödemeler): her ayın ne kadarının baştan belli olduğu ve son bir yılın zamları.
+  - **Belgeler**: her hesabın bir ipi vardır; belgesi eksik günlerde ip kopuktur, oraya basıp ekleyebilirsiniz.
+  - **Ayarlar**: her satır nasıl ayarlı olduğunu yazar ve yerinde açılır. Kurallar, Sistem ve Claude da buradadır.
+  - Telefonda yerler ekranın altındadır.
+- **Önceki arayüz duruyor.** Ayarlar → Arayüz'deki "Eski arayüze dön" onu getirir; yenisine de oranın Ayarlar'ından
+  dönersiniz. Verileriniz ikisinde de aynıdır, seçiminizi tarayıcınız hatırlar. Bildirimlerdeki, Telegram'daki ve
+  tarayıcı eklentisindeki bağlantılar iki arayüzde de doğru sayfayı açar.
+- İlk açılışta kurulum sihirbazı gelmez; İplikçi Nedim yalnızca bir belge ister, sonra adınızı sorar. Geri kalanı
+  (e-posta, bildirimler, Telegram, Claude) Ayarlar'dadır; sihirbaz da Ayarlar → İlk kurulum'dan açılır.
+- Öngörü, kart ödemelerini kartların beklenen son ödeme günlerinde düşer. Önceden bir ayın kart ödemeleri günlere eşit
+  yayılıyordu; bakiye her gün biraz azalıyor, büyük ödemenin hangi gün geleceği görünmüyordu. Hangi karta gittiği belli
+  olmayan ödemeler yine günlere yayılır. Bu, iki arayüzde de ve Claude'un yanıtlarında da böyledir.
+
+### Eklenenler
+
+- **"Bir şey alsam yeter mi?"** Tutarı yazın; ne zaman ve nasıl ödeyeceğinizi (hesaptan, kartla ya da taksitle) seçin.
+  İplikçi Nedim o zaman ne kalacağını söyler ve ipin üstünde gösterir.
+- **İpin üstünde gün gün bakmak:** noktayı bir güne çekin, o gün elinizde ne olacağını yazar. Döviz ve yatırımlar
+  sayılır; isterseniz yalnız TL hesaplarına bakarsınız.
+- **Sizden beklenenler:** son günü gelen ödeme, bitirdiğiniz hâlde para çeken abonelik, iki kez alınan tutar, beklenen
+  iade, gelmeyen belge. Çoğu tek basışla yanıtlanır; yanıt "Geri al" ile geri alınır.
+- **Arama yazılanı anlar:** "ekim market", "2000 üstü", "gelenler", "geçen ay". Nasıl anladığını yazar; yanlış
+  anladıysa "Yazıldığı gibi ara" vardır. Eski arayüzün listesi ve dışa aktarılan CSV de aynı şekilde anlar.
+- Bir harekette aynı yere önceki ödemeler, bir hesapta bakiyenin seyri, bir düzenli ödemede son zammı ve önceki
+  ödemeleri çizilir.
+- Kendi hesaplarınız arasında taşınan para Hareketler'de iki satır yerine tek satırdır.
+
+### Düzeltilenler
+
+- Servisin cümleleri ("Düzenli ödemeler ekranında işaretleyin" gibi) bir ekranı adıyla göstermek yerine ne yapılacağını
+  söyler.
+- Kendi içinde dönen bir para akışının (bir hesaptan çıkıp dönen) grafiği boş kalıyordu; şimdi tablosu doğrudan açılır.
+
 ## [1.2.8] — 2026-12-25 — Biten ay bitmiş görünür
 
 ### Değişenler

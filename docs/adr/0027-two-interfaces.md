@@ -29,7 +29,8 @@ ekranlarının yerine yenilerini koyar
 - **Seçim** tarayıcıda durur (`localStorage`, `iplikci.interface`: `thread` ya da `classic`); seçilmemişse ip açılır.
   Yeni arayüzde Ayarlar → Program → "Eski arayüze dön", eskisinde Ayarlar'ın ilk kartı ve başlıktaki Görünüm paneli
   ötekini aynı adreste açar; sayfa baştan yüklenir. Programın ayarı değildir: iki bilgisayarda, iki tarayıcıda farklı
-  olabilir ve eşitlenmez.
+  olabilir ve eşitlenmez. Seçim yapmamış bir tarayıcıya arayüzün yenilendiği, okunana dek sayfaların üstünde söylenir
+  (`frame/Strips`); ilk günü yeni arayüzde geçirene söylenmez.
 - **Adresler ortaktır.** İp, eskisinin her adresinde aynı konuyu açar. Kendi yeri olan bir sekme oraya yönlendirilir
   (`thread/frame/Moved`). Bir test iki yönlendirme tablosunu karşılaştırır ve her adresi açar.
 - **Yeni kod** `web/src/thread/`'dedir, kendi stiliyle. Eski parçalar kim olduklarını `data-part` ile söyler; ipin

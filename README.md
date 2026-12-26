@@ -89,7 +89,7 @@ Virgülle ayırırsanız iki şeyi birden arar.
 </p>
 
 Aylar bir ayı baştan sona çizer: ne geldi, neye ne ayrıldı, size ne kaldı. Altında her zamankinden fazla gidenleri ve
-ne yapabileceğinizi yazar. "Her zamanki" derken yalnızca bitmiş aylara bakar ve hangi aylar olduğunu söyler.
+ne yapabileceğinizi yazar. "Her zamanki" derken yalnızca bitmiş aylara bakar ve kaç aya baktığını söyler.
 
 ## Paranız nerede?
 

@@ -98,9 +98,16 @@ denemeler bekliyor (K25, K31).
 - **Linux:** AppImage dosyasının özelliklerinden program olarak çalıştırılmasına izin verilir ve dosyaya çift
   tıklanır. AppImage uygulama menüsüne kendisi girer.
 
-Uygulama arka plan servisini bilgisayara kaydeder ve tarayıcıda kurulum sihirbazını açar; servis her oturum açılışında
-kendiliğinden başlar. Ayarlar'daki "Kaldır" servisi bilgisayardan kaldırır; veri klasörü yalnızca istenirse çöp
-kutusuna taşınır.
+Uygulama arka plan servisini bilgisayara kaydeder ve arayüzü tarayıcıda açar; servis her oturum açılışında
+kendiliğinden başlar. Ayarlar → Durumu'ndaki "Servisi kaldır" servisi bilgisayardan kaldırır; veri klasörü yalnızca
+istenirse çöp kutusuna taşınır.
+
+## İki arayüz
+
+`web/` tek derlemedir, içinde iki arayüz vardır ([ADR-0027](adr/0027-two-interfaces.md)): `web/src/thread/` yeni
+arayüzdür ve kendiliğinden o açılır; `ClassicApp` ve `pages/` ile `components/` altındaki ekranlar önceki arayüzdür.
+Yeni bir iş yeni arayüze yapılır, kuralları [Arayüzün tasarımı](tasarim.md)'ndadır; önceki arayüz yalnızca bozulursa
+düzeltilir. Tarayıcıda hangisinin açılacağını `localStorage`'daki `iplikci.interface` (`thread`, `classic`) söyler.
 
 ## README'nin görselleri
 
@@ -111,14 +118,15 @@ README'deki ekran görüntüleri ve hareketli görseller `docs/gorseller/`'dedir
 (cd web && npm ci && npm run build) && (cd e2e && npm ci && npm run gorseller)
 ```
 
-- Uçtan uca testlerin düzeni demo veri klasörünü kurar ve servisi kendi portunda çalıştırır (`e2e/global-setup.ts`);
-  `e2e/gorseller/readme.spec.ts` her görselin hangi ekrandan, nasıl çekildiğini söyler. `npx playwright test` bu
+- Uçtan uca testlerin demo veri klasörü kurulur, ama servis demonun kendi gününde çalışır (`e2e/gorseller/servis.py`):
+  rakamlar takvimle kaymaz, her belge kapsadığı günlerin ertesi günü gelmiş görünür. Arka planda iş çalışmaz.
+  `e2e/gorseller/readme.spec.ts` her görselin hangi sayfadan, nasıl çekildiğini söyler. `npx playwright test` bu
   klasörü okumaz.
-- Hareketli görseller Chrome'un ekran kaydıyla kare kare alınır ve ffmpeg ile GIF'e çevrilir; tıklayan iki görsel
-  fare imlecini kendisi çizer. PNG'ler yalnızca piksellerini taşır (metin, saat, EXIF yok).
-- Kurulum sihirbazının görseli boş bir veri klasöründe kendi servisiyle çekilir (`e2e/ownService.ts`). Bildirimler'in
-  görseli demonun kurallarını değiştirdiği için en son çekilir.
-- `yuzler.png` İplikçi Nedim'in dört yüzünü (`web/public/logo.png` ve `face-*.png`) yan yana koyar.
+- Hareketli görseller Chrome'un ekran kaydıyla kare kare alınır, ffmpeg ile pencerenin kendi boyunda GIF'e çevrilir ve
+  fare imlecini kendileri çizer. PNG'ler iki kat çözünürlüktedir ve yalnızca piksellerini taşır (metin, saat, EXIF
+  yok). Küçülterek kaydetmeyin: teller birbirine karışır.
+- İlk günün görseli boş bir veri klasöründe kendi servisiyle çekilir (`e2e/ownService.ts`). Soruların görseli demonun
+  kurallarını değiştirdiği için en son çekilir.
 - Telefondan erişim henüz yok (Tailscale'li uzaktan erişim sonraki bir sürümde); README telefon görseli taşımaz.
 
 ## Belgeler
