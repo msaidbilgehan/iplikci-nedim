@@ -106,7 +106,7 @@ describe("Hesaplar: where the money is", () => {
   it("tells beside the list which card is to be paid first and what the money is kept in", async () => {
     open();
     expect(await screen.findByRole("heading", { name: "Önce ödenecek" })).toBeVisible();
-    expect(within(beside()).getByText(/^25 Kasım, en az 1\.800\sTL$/)).toBeVisible();
+    expect(within(beside()).getByText(/^en az 1\.800\sTL$/)).toBeVisible();
     expect(await screen.findByRole("heading", { name: "Paranız ne olarak duruyor" })).toBeVisible();
   });
 

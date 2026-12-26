@@ -57,6 +57,12 @@ export function near(iso: string, today: string): string {
   return off > 1 && off < 7 ? weekName(iso).toLocaleLowerCase("tr") : dayName(iso, today);
 }
 
+/** The same beside a day already written: "" where it would only write the date again. */
+export function nearBeside(iso: string, today: string): string {
+  const word = near(iso, today);
+  return word === dayName(iso, today) ? "" : word;
+}
+
 /** The same as a list's edge has it: "Bugün", "Yarın", "Dün", else "26 Ara". */
 export function edge(iso: string, today: string): string {
   const word = near(iso, today);

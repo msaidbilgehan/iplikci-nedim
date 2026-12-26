@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { useDashboard, useMonthEnd, useTransactions } from "../../api/queries";
 import type { HandMove, InHand, Pace } from "../../api/types";
 import { hrefOf } from "../../lib/links";
-import { dayName, dayShort, edge, inMonth, monthName, near } from "../lib/days";
+import { dayShort, edge, inMonth, monthName, nearBeside } from "../lib/days";
 import { withEnding } from "../lib/endings";
 import { sum, tl, whole } from "../lib/money";
 import { accountName } from "../lib/names";
@@ -78,8 +78,7 @@ function hintOf(move: HandMove, today: string, least: (amount: string) => string
   if (move.minimum) {
     return least(whole(move.minimum));
   }
-  const word = near(move.day, today);
-  return word === dayName(move.day, today) ? "" : word;
+  return nearBeside(move.day, today);
 }
 
 export function Latest({ today }: { today: string }) {

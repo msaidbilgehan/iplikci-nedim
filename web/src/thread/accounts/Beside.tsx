@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useHoldings } from "../../api/queries";
 import type { Money, NowCard } from "../../api/types";
-import { dayShort, near } from "../lib/days";
+import { dayShort, nearBeside } from "../lib/days";
 import { whole } from "../lib/money";
 import { accountName } from "../lib/names";
 import { unitFor } from "../lib/strands";
@@ -54,9 +54,12 @@ function Soon({ cards, today }: { cards: readonly NowCard[]; today: string }) {
             sub={
               card.due < today
                 ? t("beside.duePast")
-                : card.minimum && card.minimum.minor > 0
-                  ? t("beside.dueSub", { when: near(card.due, today), minimum: whole(card.minimum) })
-                  : near(card.due, today)
+                : [
+                    nearBeside(card.due, today),
+                    card.minimum && card.minimum.minor > 0 ? t("beside.least", { minimum: whole(card.minimum) }) : "",
+                  ]
+                    .filter(Boolean)
+                    .join(", ")
             }
             amount={card.debt}
             hasTally={false}
