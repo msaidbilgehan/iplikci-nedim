@@ -25,6 +25,7 @@ export interface Step {
   isMain: boolean; // the income that carries the month
   isGuess: boolean;
   isWished: boolean;
+  late: string | null; // the day it was awaited, once the documents have passed it without it
   to: string | null; // where it leads
 }
 
@@ -76,6 +77,7 @@ export function stepsOf(hand: InHand, wished: readonly WishStep[], wishTitle: st
       isMain: isSame(move, hand.came) || isSame(move, hand.income),
       isGuess: move.expected || move.day >= hand.guess_from,
       isWished: false,
+      late: move.late,
       to: move.link ? hrefOf(move.link) : null,
     }),
   );
@@ -89,6 +91,7 @@ export function stepsOf(hand: InHand, wished: readonly WishStep[], wishTitle: st
       isMain: false,
       isGuess: true,
       isWished: true,
+      late: null,
       to: null,
     }),
   );

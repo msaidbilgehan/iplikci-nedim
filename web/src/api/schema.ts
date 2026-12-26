@@ -2171,6 +2171,10 @@ export interface RowOut {
   other_account?: AccountRefOut | null;
 }
 
+export interface RowsBeforeIn {
+  rows: EarlierIn[];
+}
+
 export interface RuleChangeOut {
   content: string;
   before: string;
@@ -2184,6 +2188,16 @@ export interface RuleChangeOut {
 
 /** The rule file a category rule is in (docs/domain/categorization.md): the user's own goes above the shipped. */
 export type RuleLayer = "own" | "shipped";
+
+/**
+ * One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in the
+ * file since stays; refused when the change's own lines have changed.
+ */
+export interface RuleTakeBackIn {
+  action: "take_back";
+  content: string;
+  before: string;
+}
 
 /** How much of which foreign currency covers what the TL accounts will be short of. */
 export interface SaleOut {
@@ -2889,18 +2903,4 @@ export interface WorthOut {
 export interface WriteRulesIn {
   action: "write";
   content: string;
-}
-
-/**
- * One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in the
- * file since stays; refused when the change's own lines have changed.
- */
-export interface iplikci__api__routes__rules__TakeBackIn {
-  action: "take_back";
-  content: string;
-  before: string;
-}
-
-export interface iplikci__api__routes__transactions__TakeBackIn {
-  rows: EarlierIn[];
 }

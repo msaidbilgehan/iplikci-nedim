@@ -640,7 +640,7 @@ class EarlierIn(BaseModel):
     updated_at: datetime | None = None  # when they were given; null: now
 
 
-class TakeBackIn(BaseModel):
+class RowsBeforeIn(BaseModel):
     rows: Annotated[list[EarlierIn], Field(min_length=1, max_length=1000)]
 
 
@@ -670,7 +670,7 @@ def transaction_bulk(request: Request, body: BulkIn) -> BulkOut:
 
 
 @router.post("/api/transactions/take-back", dependencies=WRITE, status_code=204)
-def transaction_take_back(request: Request, body: TakeBackIn) -> None:
+def transaction_take_back(request: Request, body: RowsBeforeIn) -> None:
     """Give rows their own category or tags again as they were before a change, with the time they were given at."""
     context = context_of(request)
     rows = [

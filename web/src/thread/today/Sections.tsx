@@ -45,7 +45,7 @@ export function Ahead({ hand }: { hand: InHand }) {
   const total = whole(sum(before.map((move) => move.amount)));
   const shown: readonly HandMove[] = hand.income ? [...before, hand.income] : before;
   return (
-    <section aria-labelledby="sirada">
+    <section className="coming" aria-labelledby="sirada">
       <h2 id="sirada">
         {before.length === 0 ? t(`ahead.${span}_zero`) : t(`ahead.${span}`, { count: before.length, amount: total })}
       </h2>

@@ -56,6 +56,16 @@
     height: 5rem;
   }
 }
+/* Without the thread: what is said, and Nedim's word beside it or under it. */
+.today.plain-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+}
+.coming .hint {
+  max-width: 8rem; /* a long one takes a second line, not the name */
+}
 .waiting {
   display: inline-flex;
   align-items: center;

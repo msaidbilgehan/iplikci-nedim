@@ -155,6 +155,14 @@ describe("Bugün", () => {
     expect(screen.getByRole("button", { name: "Bir şey alsam yeter mi?" })).toHaveFocus();
   });
 
+  it("says on a phone's thread, too, what is late", async () => {
+    stubWindow(390, 760);
+    const late = handMove({ day: "2026-11-16", late: "2026-11-12" });
+    server.use(http.get("/api/in-hand", () => HttpResponse.json(inHand({ moves: [late] }))));
+    open();
+    expect(await screen.findByRole("link", { name: /^12 Kasım’da bekleniyordu\s*Örnek Ev Sahibi/ })).toBeInTheDocument();
+  });
+
   it("shows on a phone what is to be paid on the thread, and leads to what waits", async () => {
     open();
     await headline();

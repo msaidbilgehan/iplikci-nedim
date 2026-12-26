@@ -80,7 +80,7 @@ class WriteRulesIn(BaseModel):
     content: str = Field(max_length=1_000_000)
 
 
-class TakeBackIn(BaseModel):
+class RuleTakeBackIn(BaseModel):
     """One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in
     the file since stays; refused when the change's own lines have changed."""
 
@@ -151,7 +151,7 @@ class MerchantNecessityIn(BaseModel):
 
 RuleChangeIn = Annotated[
     WriteRulesIn
-    | TakeBackIn
+    | RuleTakeBackIn
     | MerchantRuleIn
     | EndedIn
     | NotEndedIn
@@ -236,7 +236,7 @@ def _text(ws: Workspace, analysis: Analysis, body: RuleChangeIn) -> str:
     match body:
         case WriteRulesIn():
             return body.content
-        case TakeBackIn():
+        case RuleTakeBackIn():
             return rules.take_back(ws, body.content, body.before)
         case MerchantRuleIn():
             return rules.merchant_rule(ws, body.category, body.merchant, body.patterns, body.necessity, body.only)

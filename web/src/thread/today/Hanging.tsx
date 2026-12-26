@@ -43,7 +43,9 @@ export function Hanging({ hand, steps, children, aside }: HangingProps) {
         </div>
       ),
     };
-    return [first, ...rowsOf(hand, steps, byDay)];
+    const said = (step: Step): string =>
+      step.late ? t("ahead.late", { day: onDay(step.late, hand.today) }) : when(step.day);
+    return [first, ...rowsOf(hand, steps, byDay, said)];
   }, [hand, steps, byDay, inHand, isGuess, t]);
   const left = leftWith(hand, steps);
   const unit = Math.max(unitFor((income?.amount.minor ?? 0) + Math.max(0, left), MOST), unitFor(inHand, HANG_MOST));
@@ -87,8 +89,13 @@ export function Hanging({ hand, steps, children, aside }: HangingProps) {
   );
 }
 
-/** What is still to be paid until the last day the money has to last, each with what there is after it. */
-function rowsOf(hand: InHand, steps: readonly Step[], byDay: ReadonlyMap<string, number>): HangRow[] {
+/** What is still to be paid until the last day the money has to last, each with its day and what there is after it. */
+function rowsOf(
+  hand: InHand,
+  steps: readonly Step[],
+  byDay: ReadonlyMap<string, number>,
+  said: (step: Step) => string,
+): HangRow[] {
   const coming = steps.filter((step) => step.day >= hand.today && step.day <= hand.last && step.isGuess);
   const wished = (day: string): number =>
     steps.filter((step) => step.isWished && step.day <= day).reduce((sum, step) => sum - step.amount, 0);
@@ -100,7 +107,7 @@ function rowsOf(hand: InHand, steps: readonly Step[], byDay: ReadonlyMap<string,
     balance = isLast ? (byDay.get(step.day) ?? balance) - wished(step.day) : balance + step.amount;
     const words = (
       <>
-        <span>{when(step.day)}</span>
+        <span>{said(step)}</span>
         <b>
           {shortName(step.title)}
           <i>
