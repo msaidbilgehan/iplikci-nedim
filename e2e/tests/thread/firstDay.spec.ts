@@ -53,7 +53,7 @@ test("ilk gün tek bir iş ister; belge eklenince ip gerilir ve ad sorulur", asy
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByRole("heading", { name: "Belge ekle" })).toBeFocused();
   expect(await violations(page)).toEqual([]);
-  await sheet.getByLabel("Dosya seç…").setInputFiles({ name: "indirilen", mimeType: "", buffer });
+  await sheet.getByLabel("Dosya seç…").setInputFiles({ name: "Hesap Hareketleri.xls", mimeType: "", buffer });
   await expect(sheet.getByRole("heading", { name: "Bunlar eklenecek" })).toBeVisible(READ);
   await expect(sheet).toContainText("TEB");
   await sheet.getByRole("button", { name: "Ekle", exact: true }).click();
