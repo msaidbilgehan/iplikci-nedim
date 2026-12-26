@@ -3,10 +3,11 @@ place that charged twice, a payment that came after the user ended it, a refund 
 salary, an intake or a backup that stopped, and the to-do list's items (F19). Each is a question with its answers; the
 interface asks them one at a time, the most pressing first.
 
-An answered question stays answered: its key names what it is about (a card's due day, the very two rows), and the
-keys the user answered are kept with the to-do list's (todos.ignore), so another browser or an undo finds the same."""
+An answered question stays answered: its key names what it is about (a card's due day, a bill, the very two rows),
+and the keys the user answered are kept with the to-do list's (todos.ignore), so another browser or an undo finds the
+same."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -30,7 +31,8 @@ __all__ = ["Question", "QuestionKind", "questions"]
 
 DUE_DAYS = 3  # a payment the user makes is asked about this many days before its day
 RECENT_DAYS = 30  # what was charged twice, or after it was ended, is asked about for this long
-REFUND_DAYS = 15  # a refund the user waits for is asked about this many days after they said so
+REFUND_DAYS = 15  # a refund the user waits for is asked about this many days after they said so, and said so again
+INCOME_DAYS = 62  # a payer is asked about by what came in these days
 LEAST_TWICE = Decimal(100)  # the same bus fare twice a day is a day out, not a mistake
 AWAITED_REFUND = "iade bekleniyor"  # the tag "İade isteyeceğim" puts on a row
 # The alerts that say something stopped: only the user can start it again. The others are questions of their own (the
@@ -79,18 +81,22 @@ def _name(ws: Workspace, a: Analysis) -> list[Question]:
 
 
 def _due(found: in_hand.InHand) -> list[Question]:
+    """What a document asks for by a day soon, and what the documents passed its day without: it was not paid as far
+    as they tell. The day it is due names it, whatever day it is counted on (Move.late); a seller may have two bills
+    due on one."""
     soon = found.today + timedelta(days=DUE_DAYS)
     return [
-        Question(f"due:{m.title}:{m.day.isoformat()}", QuestionKind.DUE, due=m)
+        Question(f"due:{m.bill or f'{m.title}:{(m.late or m.day).isoformat()}'}", QuestionKind.DUE, due=m)
         for m in found.moves
-        if m.expected and m.asked and found.today <= m.day <= soon
+        if m.expected and m.asked and (m.late or found.today <= m.day) and m.day <= soon
     ]
 
 
 def _stopped(ws: Workspace, a: Analysis, today: date, listed: list[Todo], at: datetime | None) -> list[Question]:
     return [
-        # A question of the day it is asked: answered today, it is asked again tomorrow while it stands.
-        Question(f"stopped:{alert.kind}:{today.isoformat()}", QuestionKind.STOPPED, alert=alert)
+        # A question of the day it is asked: answered today, it is asked again tomorrow while it stands. A failed
+        # backup and a failed rehearsal are two alerts of one kind: the title tells them apart.
+        Question(f"stopped:{alert.kind}:{fold(alert.title)}:{today.isoformat()}", QuestionKind.STOPPED, alert=alert)
         for alert in dashboard.alerts(ws, a, today, listed, at).items
         if alert.kind in _STOPPED
     ]
@@ -138,9 +144,9 @@ def _twice(a: Analysis, today: date) -> list[Question]:
     return found
 
 
-def _refunds(ws: Workspace, a: Analysis, today: date) -> list[Question]:
-    """The rows the user waits a refund for, once REFUND_DAYS went by since they said so; with the refund of the same
-    place and amount that came since, when one did."""
+def _refunds(ws: Workspace, a: Analysis, today: date, settled: Mapping[str, str]) -> list[Question]:
+    """The rows the user waits a refund for, once REFUND_DAYS went by since they said so, or since they last answered
+    that they still wait; with the refund of the same place and amount that came since, when one did."""
     with ws.db() as db:
         noted = {fp: found for fp, found in annotations.every(db).items() if AWAITED_REFUND in found.tags}
     found: list[Question] = []
@@ -160,35 +166,48 @@ def _refunds(ws: Workspace, a: Analysis, today: date) -> list[Question]:
             ),
             None,
         )
-        if back is None and (today - said).days < REFUND_DAYS:
+        about = f"refund:{t.fingerprint}:"
+        waited = [date.fromisoformat(at[:10]) for key, at in settled.items() if key.startswith(about)]
+        if back is None and (today - max([said, *waited])).days < REFUND_DAYS:
             continue
         rows = (_shown(t),) if back is None else (_shown(t), _shown(back))
-        # Asked again after as long while no refund comes: the key names the round.
-        rounds = max(0, (today - said).days // REFUND_DAYS) if back is None else "geldi"
-        found.append(Question(f"refund:{t.fingerprint}:{rounds}", QuestionKind.REFUND, rows=rows))
+        # Each answer that they still wait is a round, which the key names: taking it back asks the same again.
+        rounds = "geldi" if back is not None else len(waited)
+        found.append(Question(f"{about}{rounds}", QuestionKind.REFUND, rows=rows))
     return found
 
 
-def _income(a: Analysis, found: in_hand.InHand, candidates: Iterable[IncomeCandidate]) -> list[Question]:
-    """The payer who brought the most lately and paid in two months of the last three, asked about only while no
-    income that carries the month is known: said to pay every month, it gives the picture its next salary."""
+def _income(
+    a: Analysis, found: in_hand.InHand, candidates: Iterable[IncomeCandidate], settled: Mapping[str, str]
+) -> list[Question]:
+    """The payer who brought the most lately, enough to carry the month, in two months of the last three; or in one,
+    while the account's documents tell little more than a month. Asked about only while no income that carries the
+    month is known: said to pay every month, it gives the picture its next salary. One said not to is passed over for
+    the next."""
     if found.income is not None:
         return []
+    since = found.today - timedelta(days=INCOME_DAYS)
     for c in candidates:
-        months = {
-            month_of(t.date)
+        key = f"income:{fold(c.payee)}"
+        paid = [
+            t
             for t in a.dataset.transactions
             if t.kind is TransactionKind.INCOME and t.amount < 0 and fold(t.merchant) == fold(c.payee)
-        }
-        recent = {m for m in months if m >= month_of(found.today - timedelta(days=62))}
-        if len(recent) >= 2:
-            return [Question(f"income:{fold(c.payee)}", QuestionKind.INCOME, income=c)]
+        ]
+        months = {month_of(t.date) for t in paid if month_of(t.date) >= month_of(since)}
+        if key in settled or not months:
+            continue
+        brought = -sum((t.amount for t in paid if month_of(t.date) in months), Decimal(0)) / len(months)
+        first = min(t.date for t in a.dataset.transactions if t.account == c.account)
+        if (len(months) > 1 or first > since) and brought >= found.needed:
+            return [Question(key, QuestionKind.INCOME, income=c)]
     return []
 
 
 def questions(ws: Workspace, a: Analysis, today: date, at: datetime | None = None) -> list[Question]:
     """What waits for the user, the most pressing first; what they answered or took off the to-do list is left out."""
     listed = todos.items(ws, a, today)
+    settled = todos.settled(ws)
     hand = in_hand.in_hand(a, today)
     regular = outlook.subscriptions(a)
     asked = [
@@ -197,9 +216,8 @@ def questions(ws: Workspace, a: Analysis, today: date, at: datetime | None = Non
         *_stopped(ws, a, today, listed, at),
         *_after_cancel(Rows(a.dataset), regular.series, today),
         *_twice(a, today),
-        *_refunds(ws, a, today),
-        *_income(a, hand, regular.candidates),
+        *_refunds(ws, a, today, settled),
+        *_income(a, hand, regular.candidates, settled),
         *(Question(t.key, QuestionKind.TODO, todo=t) for t in listed),
     ]
-    answered = todos.ignored_keys(ws)
-    return [q for q in asked if q.key not in answered]
+    return [q for q in asked if q.key not in settled]

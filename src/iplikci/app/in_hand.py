@@ -143,6 +143,7 @@ class InHand:
     other: Decimal  # of now: the foreign currency and the investments, at today's value
     unvalued: tuple[str, ...]  # held accounts without a TL value, counted nowhere
     short: TlShort | None  # the TL accounts alone, whichever is counted
+    needed: Decimal  # the least an income brings to carry the month (CARRIES)
     notes: list[str]
 
 
@@ -422,5 +423,6 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
         other=other,
         unvalued=unvalued,
         short=_short(a, fc, last),
+        needed=needed,
         notes=[*fc.notes, *([now.UNTOLD_NOTE] if twice else [])],
     )

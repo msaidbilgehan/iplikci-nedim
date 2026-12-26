@@ -33,7 +33,7 @@ from .links import Link, Screen
 from .reading import FORMAT_ALARM
 from .workspace import Workspace
 
-__all__ = ["Actor", "Todo", "TodoAction", "TodoKind", "counts", "ignore", "ignored_keys", "items"]
+__all__ = ["Actor", "Todo", "TodoAction", "TodoKind", "counts", "ignore", "items", "settled"]
 
 IGNORED = "todos.ignored"  # feed_state: an item's key -> when the user took it off the list
 TODO_IGNORED = "todo.ignored"  # the audit log's action
@@ -326,11 +326,11 @@ def _ignored(db: Database) -> dict[str, str]:
     return {str(k): str(v) for k, v in cast(dict[str, Any], found).items()} if isinstance(found, dict) else {}
 
 
-def ignored_keys(ws: Workspace) -> frozenset[str]:
-    """The keys the user took off the list; the questions they answered on the home page are kept with them
-    (app.questions)."""
+def settled(ws: Workspace) -> dict[str, str]:
+    """The keys the user took off the list, each with when (an ISO time); the questions they answered on the home page
+    are kept with them (app.questions)."""
     with ws.db() as db:
-        return frozenset(_ignored(db))
+        return _ignored(db)
 
 
 def items(ws: Workspace, analysis: Analysis, today: date, with_ignored: bool = False) -> list[Todo]:
@@ -362,21 +362,21 @@ def counts(ws: Workspace, analysis: Analysis, today: date) -> dict[TodoKind, int
     return found
 
 
-def ignore(ws: Workspace, keys: Sequence[str], on: bool, actor: Actor) -> None:
+def ignore(ws: Workspace, keys: Sequence[str], on: bool, actor: Actor, at: datetime | None = None) -> None:
     """Take items off the list (on), or put them back: the ones the user chose together go together, and the audit log
-    keeps each.
+    keeps each. at: when they were taken off; now when it is left out.
 
     Raises:
         TypeError: keys is one key, not a list of them (a str is a sequence of one-letter keys).
     """
     if isinstance(keys, str):
         raise TypeError(f"todos.ignore takes a list of keys, not the key {keys!r} alone")
-    at = datetime.now(UTC).isoformat(timespec="seconds")
+    when = (at or datetime.now(UTC)).isoformat(timespec="seconds")
     with ws.db() as db, db.transaction():
         ignored = _ignored(db)
         for key in dict.fromkeys(keys):  # each once, in the order given
             if on:
-                ignored[key] = at
+                ignored[key] = when
             else:
                 ignored.pop(key, None)
             audit.record(db, actor, TODO_IGNORED if on else "todo.restored", key)
