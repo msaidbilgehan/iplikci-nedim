@@ -334,6 +334,13 @@ def test_the_newest_statement_before_its_due_date_is_still_open(ws):
     assert (statement["paid"], statement["status"]) == (tl(0), "open")
 
 
+def test_a_card_known_only_from_a_payments_receipt_has_a_page_without_statements(ws):
+    """The page answered with an error until v1.3.0's review: there was no statement to begin the list with."""
+    add(ws, "dekont.pdf", teb.card_payment_receipt(Decimal(1500), date(2026, 10, 20)))
+    found = get(client_for(ws, date(2026, 11, 13)), "/api/accounts/teb-1234")
+    assert found["card"]["statements"] == [] and found["card"]["installments"] == []
+
+
 def test_an_account_that_went_below_zero_shows_its_days_below_zero(ws):
     moves = [
         Move(date(2026, 1, 1), "ÖRNEK İŞVEREN A.Ş. den gelen havale", Decimal(1000)),

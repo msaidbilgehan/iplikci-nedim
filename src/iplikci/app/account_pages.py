@@ -36,7 +36,7 @@ from ..domain.codes import (
 from ..domain.models import TRY, Security, Statement
 from ..domain.money import round_half_up
 from ..domain.text import fold
-from ..forecast import CARD_PAYMENTS, IN_FULL, earned
+from ..forecast import IN_FULL, earned, paid_in
 from ..insights import FULL, complete_months, month_of, payments_after, shift
 from ..upcoming import Due, Installment, installment_items, installments_left
 from . import now, outlook
@@ -332,13 +332,13 @@ def card_page(a: Analysis, account: str, today: date) -> CardPage:
     )
     periods = {id(s): (start, end) for s, start, end in statement_periods(statements)}
     views: list[StatementView] = []
-    nexts: list[Statement | None] = [*statements[1:], None]
+    nexts: list[Statement | None] = [*statements[1:], None] if statements else []  # a receipt may be all there is
     for s, after in zip(statements, nexts, strict=True):
         paid: Decimal | None = None
         status: PaidStatus | None = None
         if credit:
             if after is not None:
-                paid = -sum((t.amount for t in after.transactions if t.kind in CARD_PAYMENTS and t.amount < 0), ZERO)
+                paid = paid_in(after)
             else:
                 paid = sum((t.amount for t in payments_after(ds, account, s.cut_date)), ZERO)
             open_ = after is None and (s.due_date is None or today <= s.due_date)

@@ -496,7 +496,7 @@ def statements_to_come(
     if not newest.transactions and newest.total is not None and newest.total <= 0:
         return []
     statements = sorted((s for s in ds.statements if s.account == card and s.currency == TRY), key=_cut)
-    paid = [_paid_in(s) for s in statements[1:]][-_STATEMENTS:]  # the first one's payments are of a debt not seen
+    paid = [paid_in(s) for s in statements[1:]][-_STATEMENTS:]  # the first one's payments are of a debt not seen
     usual = median(paid) if paid else ZERO
     if round_half_up(usual) <= 0:
         return []
@@ -516,7 +516,7 @@ def _cut(s: Statement) -> date:
     return s.cut_date
 
 
-def _paid_in(s: Statement) -> Decimal:
+def paid_in(s: Statement) -> Decimal:
     """What a card's statement shows paid onto the card."""
     return -sum((t.amount for t in s.transactions if t.kind in _ONTO_CARD and t.amount < 0), ZERO)
 
@@ -532,7 +532,7 @@ def paid_share(ds: Dataset, card: str) -> PaidShare | None:
     for before, after in pairwise(statements):
         if before.total is None or before.total <= 0:
             continue
-        shares.append(min(Decimal(1), max(ZERO, _paid_in(after) / before.total)))
+        shares.append(min(Decimal(1), max(ZERO, paid_in(after) / before.total)))
     shares = shares[-_STATEMENTS:]
     if not shares:
         return None
@@ -644,7 +644,8 @@ def _cards_note(cards: Spread, placed: Sequence[Due], rest: Spread | None) -> st
 
 def _others_note(others: Sequence[Due]) -> str:
     """The card payments expected that the account's own rows do not tell of (statements_to_come)."""
-    days = ", ".join(f"{item.title} {_day(item.day)} {_tl(item.amount)}" for item in others)
+    by_day = sorted(others, key=lambda item: (item.day, item.title))
+    days = ", ".join(f"{item.title} {_day(item.day)} {_tl(item.amount)}" for item in by_day)
     return f"Bu hesabın hareketlerinde görünmeyen kart ödemeleri, kartların kendi ekstrelerinden: {days}."
 
 
