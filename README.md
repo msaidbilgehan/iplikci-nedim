@@ -46,7 +46,7 @@ Yukarıdaki resimde elinizdeki para bir iplik demetidir. Her tel aynı tutardır
 ## Sizden bir şey beklenirse sorar
 
 <p align="center">
-  <img src="docs/gorseller/sorular.png" width="560" alt="Sizden beklenen 4 şey: son günü gelen bir kart ödemesi, bitirilen bir aboneliğin yine para çekmesi, eksik ve işlenemeyen birer belge">
+  <img src="docs/gorseller/sorular.png" width="560" alt="Sizden beklenen 5 şey: son günü gelen iki kart ödemesi, bitirilen bir aboneliğin yine para çekmesi, eksik ve işlenemeyen birer belge">
 </p>
 
 Bir kartın son günü gelince, bitirdiğiniz bir abonelik yine para çekince, aynı tutar iki kez alınınca ya da bir belge
