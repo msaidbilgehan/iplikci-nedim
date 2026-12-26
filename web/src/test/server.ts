@@ -3917,6 +3917,7 @@ export const OWN_RULES: CategoryRules = {
 /** A change's preview: three market rows become café rows, and the file gains the merchant. */
 export const RULE_CHANGE: RuleChange = {
   content: `${OWN_RULES.content}Yeme içme:\n  Kafe:\n    Örnek Kafe: [ORNEK KAFE]\n`,
+  before: OWN_RULES.content,
   diff: "--- personal.yaml\n+++ personal.yaml\n@@ -5,0 +6,3 @@\n+Yeme içme:\n+  Kafe:\n+    Örnek Kafe: [ORNEK KAFE]\n",
   changed: 3,
   moves: [{ before: "Market", after: "Kafe", count: 3, total: tl(252150) }],
@@ -4055,6 +4056,8 @@ export function handMove(overrides: Partial<HandMove> = {}): HandMove {
     expected: true,
     asked: false,
     minimum: null,
+    whole: null,
+    late: null,
     basis: "son ödeme 03.11.2026: 15.000,00 TL",
     row: "",
     series: "fp-kira",
@@ -4100,6 +4103,7 @@ export function inHand(overrides: Partial<InHand> = {}): InHand {
     last: "2026-11-30",
     guess_from: "2026-11-16",
     counted: "all",
+    is_known: true,
     now: tl(4500000),
     opening: tl(2000000),
     days,
@@ -4119,7 +4123,7 @@ export function inHand(overrides: Partial<InHand> = {}): InHand {
 
 /** A question of a kind with what that kind carries (F24). */
 export function question(overrides: Partial<Question> & Pick<Question, "key" | "kind">): Question {
-  return { due: null, alert: null, series: null, rows: [], income: null, todo: null, ...overrides };
+  return { due: null, alert: null, series: null, rows: [], noted_at: "", income: null, todo: null, ...overrides };
 }
 
 export const REFUND_TAG = "iade bekleniyor";

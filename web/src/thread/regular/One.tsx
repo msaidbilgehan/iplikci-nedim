@@ -13,7 +13,7 @@ import { exact, tl, whole } from "../lib/money";
 import { accountName, shortName } from "../lib/names";
 import { useRuleEdit, useRuleUndo } from "../lib/useRuleEdit";
 import { Name, Sub } from "../parts/Heading";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 import { Past } from "../parts/Past";
 import { Title } from "../parts/Title";
 import { IncomeSheet } from "./IncomeSheet";
@@ -168,10 +168,8 @@ function Ending({ series, found, isIncome, today }: EndingProps) {
   const write = (rule: RuleEdit, said: string): void => {
     void edit
       .mutateAsync(rule)
-      .then(({ before }) => say(said, () => undo.mutate(before)))
-      .catch((error: unknown) =>
-        say(t("end.failed", { error: error instanceof Error ? error.message : String(error) })),
-      );
+      .then((change) => say(said, () => undo.mutateAsync(change)))
+      .catch((error: unknown) => say(t("end.failed", { error: reasonOf(error) })));
   };
   const running = (isIncome ? found.income : found.series).filter(isRunning);
   const others = seriesOf(running, series.payee); // the rule names the payee, so it ends every one of them
@@ -245,10 +243,10 @@ function Declared({ series }: { series: Series }) {
   const drop = (): void => {
     void edit
       .mutateAsync({ action: "not_income", merchant: series.payee })
-      .then(({ before }) => say(t("income.dropped", { payee: shortName(series.payee) }), () => undo.mutate(before)))
-      .catch((error: unknown) =>
-        say(t("end.failed", { error: error instanceof Error ? error.message : String(error) })),
-      );
+      .then((change) =>
+        say(t("income.dropped", { payee: shortName(series.payee) }), () => undo.mutateAsync(change)),
+      )
+      .catch((error: unknown) => say(t("end.failed", { error: reasonOf(error) })));
   };
   return (
     <div className="buttons">

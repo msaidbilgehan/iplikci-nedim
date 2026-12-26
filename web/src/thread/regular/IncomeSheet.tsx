@@ -57,9 +57,9 @@ export function IncomeSheet({ candidates, onClose }: IncomeSheetProps) {
         currency,
         day: Number(day),
       })
-      .then(({ before }) => {
+      .then((change) => {
         onClose();
-        say(said, () => undo.mutate(before));
+        say(said, () => undo.mutateAsync(change));
       })
       .catch(() => undefined); // told in the sheet
   };

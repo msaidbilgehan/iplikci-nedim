@@ -5,8 +5,8 @@ import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { useCorrection, useSetIdentity, useSettings } from "../../api/queries";
-import type { HandMove, IncomeCandidate, Question, Row, Series, TodoItem } from "../../api/types";
+import { useCorrection, useSetIdentity, useSettings, useTakeBack } from "../../api/queries";
+import type { HandMove, IncomeCandidate, Question, Row, RuleChange, RuleEdit, Series, TodoItem } from "../../api/types";
 import { hrefOf } from "../../lib/links";
 import { possessiveLocative } from "../../lib/turkish";
 import { dayName, dayShort, onDay } from "../lib/days";
@@ -77,17 +77,22 @@ export function DueAnswer({ due, today, ...answering }: DueProps) {
   const answer = useAnswer(answering);
   const card = shortName(due.title);
   const to = due.link ? hrefOf(due.link) : null;
+  const day = due.late ?? due.day;
+  const said = [
+    due.minimum
+      ? t("due.whole", { amount: exact(due.whole ?? due.amount), least: exact(due.minimum) })
+      : t("due.wholeOnly", { amount: exact(due.whole ?? due.amount) }),
+    due.whole ? t("due.usual", { amount: exact(due.amount) }) : "",
+    due.late
+      ? t("due.late", { day: onDay(day, today) })
+      : due.minimum
+        ? t("due.interest", { day: withEnding(dayName(day, today), "den") })
+        : "",
+    t("due.settles"),
+  ];
   return (
     <>
-      <p>
-        {due.minimum
-          ? t("due.textLeast", {
-              amount: exact(due.amount),
-              least: exact(due.minimum),
-              day: withEnding(dayName(due.day, today), "den"),
-            })
-          : t("due.text", { amount: exact(due.amount) })}
-      </p>
+      <p>{said.filter(Boolean).join(" ")}</p>
       <div className="buttons">
         <button type="button" className="button main" onClick={() => answer({ said: t("due.done", { card }) })}>
           {t("due.paid")}
@@ -136,9 +141,29 @@ export function StoppedAnswer({ alert, ...answering }: Answering & { alert: Aler
 /** Tag a row as one a refund is awaited for, and take the tag off again (F24: asked about after 15 days). */
 function useAwaitRefund(row: Row, tag: string) {
   const correction = useCorrection(row.fingerprint);
+  const others = row.tags.filter((one) => one !== tag);
   return {
-    first: () => correction.mutateAsync({ tags: [...row.tags.filter((one) => one !== tag), tag] }),
-    undo: () => correction.mutateAsync({ tags: row.tags.filter((one) => one !== tag) }),
+    first: () => correction.mutateAsync({ tags: [...others, tag] }),
+    undo: () => correction.mutateAsync({ tags: others }),
+  };
+}
+
+/** A rule written as an answer, and that one change taken back. */
+function useRuleAnswer(): (rule: RuleEdit) => { first: () => Promise<unknown>; undo: () => Promise<unknown> } {
+  const edit = useRuleEdit();
+  const takeBack = useRuleUndo();
+  return (rule) => {
+    let change: RuleChange | null = null;
+    return {
+      first: async () => {
+        change = await edit.mutateAsync(rule);
+      },
+      undo: async () => {
+        if (change) {
+          await takeBack.mutateAsync(change);
+        }
+      },
+    };
   };
 }
 
@@ -153,19 +178,13 @@ export function AfterCancelAnswer({ series, row, today, tag, ...answering }: Aft
   const { t } = useTranslation("asks");
   const answer = useAnswer(answering);
   const refund = useAwaitRefund(row, tag);
-  const edit = useRuleEdit();
-  const write = useRuleUndo();
+  const rule = useRuleAnswer();
   const payee = shortName(series.payee);
-  const goesOn = (): void => {
-    let before = "";
+  const goesOn = (): void =>
     answer({
       said: t("afterCancel.doneAgain", { payee }),
-      first: async () => {
-        before = (await edit.mutateAsync({ action: "not_ended", merchant: series.payee })).before;
-      },
-      undo: () => write.mutateAsync(before),
+      ...rule({ action: "not_ended", merchant: series.payee }),
     });
-  };
   return (
     <>
       <p>
@@ -230,13 +249,22 @@ export function TwiceAnswer({ rows, today, tag, ...answering }: RowsProps & { ro
   );
 }
 
+interface RefundProps extends RowsProps {
+  rows: readonly [Row, ...Row[]];
+  notedAt: string; // when the wait began
+}
+
 /** The refund asked for: it came, or is still awaited. The first row is the payment, the second its refund. */
-export function RefundAnswer({ rows, today, tag, ...answering }: RowsProps & { rows: readonly [Row, ...Row[]] }) {
+export function RefundAnswer({ rows, today, tag, notedAt, ...answering }: RefundProps) {
   const { t } = useTranslation("asks");
   const answer = useAnswer(answering);
   const [paid, back] = rows;
   const awaited = useAwaitRefund(paid, tag);
-  const over = (said: string): void => answer({ said, first: awaited.undo, undo: awaited.first });
+  const takeBack = useTakeBack();
+  // The wait goes on from the day it began, not from now: the question is there again.
+  const again = { fingerprint: paid.fingerprint, category: null, tags: paid.tags, updated_at: notedAt };
+  const over = (said: string): void =>
+    answer({ said, first: awaited.undo, undo: () => takeBack.mutateAsync([again]) });
   return (
     <>
       <p>{back ? t("refund.textBack", { day: onDay(back.day, today) }) : t("refund.text")}</p>
@@ -267,20 +295,19 @@ export function RefundAnswer({ rows, today, tag, ...answering }: RowsProps & { r
 export function IncomeAnswer({ candidate, ...answering }: Answering & { candidate: IncomeCandidate }) {
   const { t } = useTranslation("asks");
   const answer = useAnswer(answering);
-  const edit = useRuleEdit();
-  const write = useRuleUndo();
+  const rule = useRuleAnswer();
   const { payee, amount, day } = candidate;
-  const declare = (): void => {
-    let before = "";
+  const declare = (): void =>
     answer({
       said: t("income.done", { payee: shortName(payee), day: onDate(day), amount: whole(amount) }),
-      first: async () => {
-        const rule = { action: "income", merchant: payee, currency: amount.currency, day } as const;
-        before = (await edit.mutateAsync({ ...rule, amount: (amount.minor / 100).toFixed(2) })).before;
-      },
-      undo: () => write.mutateAsync(before),
+      ...rule({
+        action: "income",
+        merchant: payee,
+        amount: (amount.minor / 100).toFixed(2),
+        currency: amount.currency,
+        day,
+      }),
     });
-  };
   return (
     <>
       <p>{t("income.text")}</p>
@@ -301,20 +328,24 @@ export function WhatAnswer({ todo, ...answering }: Answering & { todo: TodoItem 
   const { t } = useTranslation("asks");
   const answer = useAnswer(answering);
   const learn = useLearn();
-  const write = useRuleUndo();
+  const takeBack = useRuleUndo();
   const place = todo.target || todo.title;
   const teach = (category: string): void => {
-    let before = "";
+    let change: RuleChange | null = null;
     answer({
       said: t("what.done", { place, category }),
       first: async () => {
         try {
-          before = (await learn.mutateAsync({ merchant: place, category })).before;
+          change = await learn.mutateAsync({ merchant: place, category });
         } catch (error) {
           throw error instanceof NoRule ? new Error(t("what.noRule")) : error;
         }
       },
-      undo: () => write.mutateAsync(before),
+      undo: async () => {
+        if (change) {
+          await takeBack.mutateAsync(change);
+        }
+      },
     });
   };
   const to = todo.link ? hrefOf(todo.link) : null;

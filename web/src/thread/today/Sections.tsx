@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { useDashboard, useMonthEnd, useTransactions } from "../../api/queries";
 import type { HandMove, InHand, Pace } from "../../api/types";
 import { hrefOf } from "../../lib/links";
-import { dayShort, edge, inMonth, monthName, nearBeside } from "../lib/days";
+import { dayShort, edge, inMonth, monthName, nearBeside, onDay } from "../lib/days";
 import { withEnding } from "../lib/endings";
 import { sum, tl, whole } from "../lib/money";
 import { accountName } from "../lib/names";
@@ -57,7 +57,7 @@ export function Ahead({ hand }: { hand: InHand }) {
               to={move.link ? hrefOf(move.link) : null}
               when={dayShort(move.day)}
               name={move.title}
-              hint={hintOf(move, hand.today, (amount) => t("ahead.least", { amount }))}
+              hint={hintOf(move, hand.today, t)}
               amount={move.amount}
               incoming={move.direction === "in"}
               tone={move.kind === "saving" ? "gold" : "guess"}
@@ -74,11 +74,15 @@ export function Ahead({ hand }: { hand: InHand }) {
   );
 }
 
-function hintOf(move: HandMove, today: string, least: (amount: string) => string): string {
-  if (move.minimum) {
-    return least(whole(move.minimum));
+/** Beside an expected payment: the day it was due when that has passed, what its statement asks, or how near it is. */
+function hintOf(move: HandMove, today: string, t: Translate): string {
+  if (move.late) {
+    return t("ahead.late", { day: onDay(move.late, today) });
   }
-  return nearBeside(move.day, today);
+  if (move.whole) {
+    return t("ahead.whole", { amount: whole(move.whole) });
+  }
+  return move.minimum ? t("ahead.least", { amount: whole(move.minimum) }) : nearBeside(move.day, today);
 }
 
 export function Latest({ today }: { today: string }) {

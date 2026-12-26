@@ -4,7 +4,7 @@
 import { useTranslation } from "react-i18next";
 
 import { useIgnoreTodo } from "../../api/queries";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 
 export interface Answering {
   keys: readonly string[]; // the question's keys
@@ -28,20 +28,22 @@ export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
       await settle.mutateAsync({ keys: [...keys], ignored });
     }
   };
-  const fail = (error: unknown): void => {
-    onGone(false);
-    say(t("failed", { error: error instanceof Error ? error.message : String(error) }));
-  };
   // Promises, not the mutations' own callbacks: the question has left the page by the time the service answers.
-  return ({ said, first, undo }) => {
+  const run = async ({ said, first, undo }: Done): Promise<void> => {
     onGone(true);
-    const takeBack = (): void => {
+    try {
+      await first?.();
+      await settled(true);
+    } catch (error) {
       onGone(false);
-      void Promise.all([undo?.(), settled(false)]).catch(fail);
-    };
-    void (first?.() ?? Promise.resolve())
-      .then(() => settled(true))
-      .then(() => say(said, takeBack))
-      .catch(fail);
+      say(t("failed", { error: reasonOf(error) }));
+      return;
+    }
+    say(said, async () => {
+      onGone(false); // the service lists it again only once both are taken back
+      await undo?.();
+      await settled(false);
+    });
   };
+  return (done) => void run(done);
 }

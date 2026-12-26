@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { useNotifySettings, useSetup } from "../../api/queries";
+import { useCalendar, useNotifySettings, useSetup } from "../../api/queries";
 import type { Plan, Uploaded } from "../../api/types";
 import { fromList, type Upload, useUpload } from "../../hooks/useUpload";
 import { stretch } from "../lib/days";
@@ -54,8 +54,8 @@ export function AddSheet() {
       ask(false);
     }
   }, [step, t, upload]);
-  const changes = step.kind === "planned" || step.kind === "applying" ? step.plan.changes : null;
-  const title = changes === null ? t("title") : changes > 0 ? t("titlePlan") : t("titleNothing");
+  const plan = step.kind === "planned" || step.kind === "applying" ? step.plan : null;
+  const title = plan === null ? t("title") : newIn(plan).length > 0 ? t("titlePlan") : t("titleNothing");
   return (
     <>
       {isOver ? (
@@ -71,6 +71,11 @@ export function AddSheet() {
     </>
   );
 }
+
+const KEPT: readonly string[] = ["processed", "copy", "unreadable", "unprocessed"];
+
+/** What the plan would keep; a document that is already there comes again only as a note of how it came. */
+const newIn = (plan: Plan): Plan["items"] => plan.items.filter((item) => KEPT.includes(item.action));
 
 /** Files may be dropped anywhere on the window; whether some are over it now. */
 function useDrop(upload: Upload): boolean {
@@ -249,7 +254,7 @@ function Planned({ upload, onClose }: StepsProps) {
         </section>
       ) : null}
       <div className="buttons end">
-        {plan.changes > 0 ? (
+        {newIn(plan).length > 0 ? (
           <>
             <button type="button" className="button" disabled={isApplying} onClick={onClose}>
               {t("cancel")}
@@ -276,7 +281,8 @@ function Planned({ upload, onClose }: StepsProps) {
 /** What each file is, the new documents one by one, what is already there or is not taken counted. */
 function Verdicts({ plan, refused }: { plan: Plan; refused: readonly Uploaded[] }) {
   const { t } = useTranslation("add");
-  const told = plan.items.filter((item) => ["processed", "copy", "unreadable", "unprocessed"].includes(item.action));
+  const today = useCalendar().data?.today;
+  const told = newIn(plan);
   const count = (action: string): number => plan.items.filter((item) => item.action === action).length;
   const counted = [
     { key: "known", count: count("known"), text: t("known", { count: count("known") }) },
@@ -290,7 +296,7 @@ function Verdicts({ plan, refused }: { plan: Plan; refused: readonly Uploaded[] 
           {told.slice(0, SHOWN).map((item) => (
             <li key={`${item.source}/${item.name}`}>
               <Icon name="file" />
-              <PlanLine item={item} />
+              <PlanLine item={item} today={today} />
             </li>
           ))}
         </ul>
@@ -306,11 +312,11 @@ function Verdicts({ plan, refused }: { plan: Plan; refused: readonly Uploaded[] 
   );
 }
 
-function PlanLine({ item }: { item: Plan["items"][number] }) {
+function PlanLine({ item, today }: { item: Plan["items"][number]; today: string | undefined }) {
   const { t } = useTranslation("add");
   const { document } = item;
   const name = document
-    ? `${document.account}, ${document.start ? stretch(document.start, document.end) : stretch(document.end, document.end)}`
+    ? `${document.account}, ${stretch(document.start || document.end, document.end, today)}`
     : item.name;
   const said: Readonly<Record<string, string>> = {
     copy: t("copy"),

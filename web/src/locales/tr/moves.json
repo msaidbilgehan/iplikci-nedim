@@ -116,6 +116,7 @@
     "hint": "“Geçen ay” gibi sözler, açtığınız güne göre anlaşılır.",
     "save": "Sakla",
     "saved": "“{{name}}” saklandı. Üç noktanın altında bulursunuz.",
+    "replaced": "“{{name}}” artık bu aramayı açıyor.",
     "failed": "Saklanamadı: {{error}}"
   },
   "several": {

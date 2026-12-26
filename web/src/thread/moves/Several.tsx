@@ -3,12 +3,12 @@
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useBulkCorrection } from "../../api/queries";
+import { useBulkCorrection, useTakeBack } from "../../api/queries";
 import type { Row } from "../../api/types";
 import { dayShort } from "../lib/days";
 import { Categories } from "../parts/Categories";
 import { Menu } from "../parts/Menu";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 import { nameOf } from "./names";
 
 export interface Picking {
@@ -43,6 +43,7 @@ interface SeveralProps {
 export function Several({ rows, picking, onEnd }: SeveralProps) {
   const { t } = useTranslation("moves");
   const change = useBulkCorrection();
+  const takeBack = useTakeBack();
   const [tag, setTag] = useState("");
   const fingerprints = [...picking.chosen];
   const count = fingerprints.length;
@@ -51,12 +52,11 @@ export function Several({ rows, picking, onEnd }: SeveralProps) {
       .mutateAsync({ fingerprints, ...what })
       .then((done) => {
         const skipped = done.skipped.length > 0 ? ` ${t("several.skipped", { count: done.skipped.length })}` : "";
-        say(said(done.changed) + skipped);
+        // Each as it was: a kind the user had given one of them is theirs again.
+        say(said(done.changed) + skipped, done.changed > 0 ? () => takeBack.mutateAsync(done.was) : undefined);
         onEnd();
       })
-      .catch((error: unknown) =>
-        say(t("several.failed", { error: error instanceof Error ? error.message : String(error) })),
-      );
+      .catch((error: unknown) => say(t("several.failed", { error: reasonOf(error) })));
   };
   const addTag = (event: FormEvent): void => {
     event.preventDefault();

@@ -26,6 +26,7 @@ import type {
   BrokerageOut,
   BudgetLineOut,
   BulkOut,
+  EarlierOut,
   CalendarItemOut,
   CalendarOut,
   CardPageOut,
@@ -354,6 +355,7 @@ export type Sums = SumsOut; // what came, what went and what was put aside
 export type Where = WhereOut; // what went on one category
 export type { Period }; // a period the filters name: its days are reckoned from the service's today
 export type BulkResult = BulkOut;
+export type RowBefore = EarlierOut; // a row's own category or tags before a change, which take it back
 export type CategoryRules = CategoryRulesOut;
 export type Category = CategoryOut;
 export type MerchantRule = MerchantRuleIn;

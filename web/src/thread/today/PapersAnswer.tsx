@@ -9,7 +9,8 @@ import { useReparse } from "../../api/queries";
 import type { TodoItem } from "../../api/types";
 import { hrefOf } from "../../lib/links";
 import { addDocument } from "../frame/AddSheet";
-import { say } from "../parts/message";
+import { unreadOf } from "../papers/names";
+import { reasonOf, say } from "../parts/message";
 import { type Answering, useAnswer } from "./useAnswer";
 
 const SHOWN = 4;
@@ -57,8 +58,10 @@ function Paper({ todo, isAlone }: { todo: TodoItem; isAlone: boolean }) {
   const read = (): void =>
     void reparse
       .mutateAsync(todo.target)
-      .then(() => say(t("papers.reparsed")))
-      .catch((error: unknown) => say(t("failed", { error: error instanceof Error ? error.message : "" })));
+      .then(({ status }) =>
+        say(t(status === "processed" || status === "removed" ? `papers.${status}` : `papers.${unreadOf(status)}`)),
+      )
+      .catch((error: unknown) => say(t("failed", { error: reasonOf(error) })));
   return (
     <li>
       {to ? <Link to={to}>{todo.title}</Link> : <b>{todo.title}</b>} <span>{todo.detail}</span>

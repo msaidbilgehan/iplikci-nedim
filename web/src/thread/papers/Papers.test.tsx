@@ -153,6 +153,24 @@ describe("Belgeler: what came", () => {
     expect(location()).toBe("/belgeler?q=ekstre");
   });
 
+  it("says where it looked, and what the others have of it", async () => {
+    server.use(
+      http.get("/api/documents", ({ request }) => {
+        const kinds = new URL(request.url).searchParams.getAll("kind");
+        return HttpResponse.json({ ...FIRST_PAGE, items: kinds.includes("receipt") ? FIRST_PAGE.items : [], next: "" });
+      }),
+    );
+    const { user, location } = open("/belgeler?q=havale");
+    expect(await screen.findByText("Ekstre ve dökümlerin hiçbirinde “havale” geçmiyor.")).toBeVisible();
+    const others = await screen.findByRole("button", {
+      name: `Dekont ve bildirimler: ${FIRST_PAGE.items.length}, “havale”`,
+    });
+    expect(screen.queryByRole("button", { name: /^Okunmayanlar/ })).not.toBeInTheDocument(); // none of it there
+    await user.click(others);
+    expect(location()).toBe("/belgeler?q=havale&kind=receipt&kind=notice");
+    expect(await screen.findByRole("link", { name: /^TEB Hesap Dökümü Şubat 2026/ })).toBeVisible();
+  });
+
   it("shows what a link narrowed it to and takes it off", async () => {
     const queries = asked();
     const { user } = open(`/belgeler?account=${ACCOUNTS.groups[1]!.accounts[0]!.account.id}`);
@@ -164,6 +182,81 @@ describe("Belgeler: what came", () => {
     const { user } = open();
     await user.click(await screen.findByRole("button", { name: "Daha eskiler" }));
     expect(await screen.findByRole("link", { name: /^TEB Hesap Dökümü Ocak 2026/ })).toBeVisible();
+  });
+});
+
+describe("Belge ekle", () => {
+  const item = (action: string, start = "2024-11-01", end = "2024-11-30") => ({
+    name: "liste.xls",
+    source: "yukleme",
+    action,
+    reason: "",
+    document: { kind: "account_statement", account: "Örnek Vadesiz TL", start, end, rows: 12, check: "", name: "" },
+  });
+  /** The service's answers to an upload; each file waits until it is let through. */
+  function serve(items: ReturnType<typeof item>[], changes: number) {
+    const sent: string[] = [];
+    const waiting: (() => void)[] = [];
+    let isHeld = false;
+    let applied = 0;
+    server.use(
+      http.post("/api/uploads", async ({ request }) => {
+        sent.push(request.headers.get("x-filename") ?? "");
+        if (isHeld) {
+          await new Promise<void>((resolve) => waiting.push(resolve));
+        }
+        return HttpResponse.json({ batch: "0123456789abcdef", status: "eklendi", name: "liste.xls", reason: "" });
+      }),
+      http.post("/api/inbox/plan", () =>
+        HttpResponse.json({ plan_id: "p1", changes, by_action: {}, items, awaited: [] }),
+      ),
+      http.post("/api/inbox/apply", () => {
+        applied += 1;
+        return HttpResponse.json({ stored: 1, counts: {}, trash: null });
+      }),
+    );
+    return { sent, waiting, hold: () => (isHeld = true), applied: () => applied };
+  }
+  const files = (...names: string[]) => names.map((name) => new File(["x"], name));
+  const choose = async (user: ReturnType<typeof userEvent.setup>, chosen: File[]) => {
+    const [add] = await screen.findAllByRole("button", { name: "Belge ekle" });
+    await user.click(add!);
+    await user.upload(await screen.findByLabelText("Dosya seç…", { selector: "input" }), chosen);
+  };
+
+  it("names an old document with its year, and asks before it is kept", async () => {
+    const served = serve([item("processed")], 1);
+    const { user } = open();
+    await choose(user, files("liste.xls"));
+    const sheet = await screen.findByRole("dialog", { name: "Bunlar eklenecek" });
+    expect(await within(sheet).findByText("Örnek Vadesiz TL, 1–30 Kasım 2024")).toBeVisible();
+    expect(served.applied()).toBe(0);
+    await user.click(within(sheet).getByRole("button", { name: "Ekle" }));
+    expect(await screen.findByText(/^1 belge eklendi\./, { selector: "section span" })).toBeVisible();
+  });
+
+  it("does not say it will add a document that is already there", async () => {
+    serve([item("known")], 1); // the service would only note how it came again
+    const { user } = open();
+    await choose(user, files("liste.xls"));
+    const sheet = await screen.findByRole("dialog", { name: "Eklenecek yeni belge yok" });
+    expect(within(sheet).getByText("1 belge zaten vardı, ikinci kez sayılmaz.")).toBeVisible();
+    expect(within(sheet).queryByRole("button", { name: "Ekle" })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Tamam" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("sends no more files once it is closed, and does not open again by itself", async () => {
+    const served = serve([item("processed")], 1);
+    served.hold();
+    const { user } = open();
+    await choose(user, files("bir.xls", "iki.xls", "uc.xls"));
+    await waitFor(() => expect(served.waiting).toHaveLength(1));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kapat" }));
+    served.waiting[0]!();
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(served.sent).toEqual(["bir.xls"]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
@@ -212,6 +305,41 @@ describe("Belgeler: one document", () => {
     expect(await screen.findByText("Bu belge okunamadı")).toBeVisible();
     expect(screen.getByText("PDF şifreli")).toBeVisible();
     expect(screen.getByText("Aslı saklanır, hiçbir toplama girmez.")).toBeVisible();
+  });
+
+  it("says after reading it again whether it could be read this time", async () => {
+    let status = "unreadable";
+    server.use(http.post("/api/documents/:id/reparse", () => HttpResponse.json({ status })));
+    const { user } = open(`/belgeler/${LOCKED}`);
+    const again = async (): Promise<void> => {
+      await user.click(await screen.findByRole("button", { name: /için$/ }));
+      await user.click(await screen.findByRole("button", { name: "Yeniden oku" }));
+    };
+    await again();
+    expect(await screen.findByText(/ yine okunamadı\.$/, { selector: "section span" })).toBeVisible();
+    status = "processed";
+    await again();
+    expect(await screen.findByText(/ yeniden okundu\.$/, { selector: "section span" })).toBeVisible();
+  });
+
+  it("leaves whoever has gone on to another page where they are", async () => {
+    let answer = (): void => undefined;
+    server.use(
+      http.post("/api/documents/:id/reparse", async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return HttpResponse.json({ status: "removed" });
+      }),
+    );
+    const { user, location } = open(`/belgeler/${LOCKED}`);
+    await user.click(await screen.findByRole("button", { name: /için$/ }));
+    await user.click(await screen.findByRole("button", { name: "Yeniden oku" }));
+    await user.click(screen.getByRole("link", { name: "Belgeler" }));
+    await user.click(await screen.findByRole("link", { name: /^TEB Hesap Dökümü Şubat 2026/ }));
+    answer();
+    expect(await screen.findByText(/ bir şirket belgesiymiş; arşivden çıktı\.$/, { selector: "section span" })).toBeVisible();
+    expect(location()).toBe(`/belgeler/${ACCOUNT_LIST}`);
   });
 
   it("goes to the Trash only once it is said, then the list says so", async () => {

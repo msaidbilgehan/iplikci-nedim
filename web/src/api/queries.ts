@@ -75,6 +75,7 @@ import type {
   Removed,
   Reparsed,
   Restoring,
+  RowBefore,
   RuleChange,
   RuleEdit,
   SavedView,
@@ -385,7 +386,7 @@ const ONCE = "once=true";
  * The rows a query keeps, page by page as they are asked for: from the page that holds the row `at` when there is one,
  * so a link to a movement opens the list where it stands.
  */
-export function useMoves(query: string, at = "") {
+export function useMoves(query: string, at = "", enabled = true) {
   return useInfiniteQuery({
     queryKey: keys.moves(query, at),
     queryFn: ({ pageParam }) =>
@@ -394,16 +395,18 @@ export function useMoves(query: string, at = "") {
     getNextPageParam: (last) => (last.next === null ? undefined : `offset=${last.next}`),
     getPreviousPageParam: (first) =>
       first.offset > 0 ? `offset=${Math.max(0, first.offset - MOVES_PAGE)}` : undefined,
-    placeholderData: keepPreviousData,
+    enabled,
+    ...(enabled ? { placeholderData: keepPreviousData } : {}), // rows of another search are not this one's
   });
 }
 
 /** What the rows a query keeps come to: in all, by day for the year's picture, by month and category. */
-export function useMovesSummary(query: string) {
+export function useMovesSummary(query: string, enabled = true) {
   return useQuery({
     queryKey: keys.movesSummary(query),
     queryFn: () => api.get<MovesSummary>(`${TRANSACTIONS}/summary?${query}&${ONCE}`),
-    placeholderData: keepPreviousData,
+    enabled,
+    ...(enabled ? { placeholderData: keepPreviousData } : {}), // rows of another search are not this one's
   });
 }
 
@@ -501,6 +504,18 @@ export function useBulkCorrection() {
       category?: string;
       tags?: string[];
     }) => api.post<BulkResult>(`${TRANSACTIONS}/bulk`, change),
+    onSettled: () => refreshTransactions(client),
+  });
+}
+
+/** Rows given their own category or tags again, as they were before a change (BulkResult.was), with their own time. */
+export function useTakeBack() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (rows: RowBefore[]) =>
+      api.post<void>(`${TRANSACTIONS}/take-back`, {
+        rows: rows.map((row) => ({ ...row, updated_at: row.updated_at || null })),
+      }),
     onSettled: () => refreshTransactions(client),
   });
 }
@@ -1097,6 +1112,13 @@ export function useAlertRules() {
     queryKey: keys.alertRules,
     queryFn: () => api.get<AlertRules>(ALERT_RULES),
   });
+}
+
+/** The rules as they are now, asked of the service: what is written over them must not be made from an older list. */
+export function useNewestAlertRules(): () => Promise<AlertRules> {
+  const client = useQueryClient();
+  return () =>
+    client.fetchQuery({ queryKey: keys.alertRules, queryFn: () => api.get<AlertRules>(ALERT_RULES), staleTime: 0 });
 }
 
 /** Save the whole list of rules; the service checks it first and refuses it whole, saying why. */

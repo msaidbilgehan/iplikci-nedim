@@ -35,7 +35,10 @@ export function Sheet({ title, onClose, children, broad = false }: SheetProps) {
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            cameFrom.current?.focus();
+            // What opened it may have gone with its menu: the page has the focus then, not nothing.
+            const place = cameFrom.current;
+            const isThere = place !== null && place !== document.body && place.isConnected;
+            (isThere ? place : document.getElementById("main"))?.focus({ preventScroll: true });
           }}
         >
           <div className="sheet-in">

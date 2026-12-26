@@ -58,7 +58,13 @@
     "placeholder": "ekstre ağustos",
     "more": "Daha eskiler",
     "none": "Burada belge yok.",
-    "noneFound": "Hiçbir belgede “{{text}}” geçmiyor.",
+    "noneFound": "{{where}} hiçbirinde “{{text}}” geçmiyor.",
+    "where": {
+      "statements": "Ekstre ve dökümlerin",
+      "messages": "Dekont ve bildirimlerin",
+      "unread": "Okunmayanların"
+    },
+    "elsewhere": "Ötekilerde ara",
     "noneUnread": "Okunmayan belge yok.",
     "unreadText": "Asılları saklanır, hiçbir toplama girmezler.",
     "clear": "Hepsini göster",
@@ -113,6 +119,8 @@
     "reader": "Okuyan: {{reader}}",
     "reading": "Yeniden okunuyor…",
     "readAgain": "{{name}} yeniden okundu.",
+    "unreadableAgain": "{{name}} yine okunamadı.",
+    "unprocessedAgain": "{{name}} okundu; içinde yine bir hareket yok.",
     "company": "{{name}} bir şirket belgesiymiş; arşivden çıktı.",
     "failed": "Olmadı: {{error}}",
     "dropTitle": "Çöpe taşınsın mı?",

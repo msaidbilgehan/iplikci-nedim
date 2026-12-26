@@ -29,6 +29,7 @@ import { type Picking, Several } from "./Several";
 import { Year } from "./Year";
 
 const AHEAD_DAYS = 30;
+const NONE: ReadonlySet<string> = new Set();
 
 export default function Moves() {
   const { t } = useTranslation("moves");
@@ -69,11 +70,14 @@ function List({ params, onGo, chosen }: ListProps) {
   const isWide = useWide();
   const query = filtersOf(params, true).toString();
   const [first] = useState({ query, at: chosen }); // who comes from another page finds the row itself, wherever it is
-  const moves = useMoves(query, query === first.query ? first.at : "");
-  const summary = useMovesSummary(filtersOf(params, false).toString());
+  const isNone = choosesNone(params); // a filter with nothing chosen keeps no row: the service is not asked
+  const moves = useMoves(query, query === first.query ? first.at : "", !isNone);
+  const summary = useMovesSummary(filtersOf(params, false).toString(), !isNone);
   const [isFiltering, setFiltering] = useState(false);
-  const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);
-  const isNarrowed = isFiltered(params) || choosesNone(params);
+  const [picks, setPicking] = useState<{ query: string; chosen: ReadonlySet<string> } | null>(null);
+  // What is chosen is chosen from the rows one sees: another search begins with none.
+  const picked = picks && (picks.query === query ? picks.chosen : NONE);
+  const isNarrowed = isFiltered(params) || isNone;
   const isByDay = orderingOf(params).sort === "day";
   const found = summary.data;
   const pages = moves.data?.pages ?? [];
@@ -82,11 +86,10 @@ function List({ params, onGo, chosen }: ListProps) {
   const asked = page?.asked ?? null;
   const picking: Picking | null = picked && {
     chosen: picked,
-    onPick: (fingerprints, isOn) =>
-      setPicked((was) => {
-        const others = [...(was ?? [])].filter((one) => !fingerprints.includes(one));
-        return new Set(isOn ? [...others, ...fingerprints] : others);
-      }),
+    onPick: (fingerprints, isOn) => {
+      const others = [...picked].filter((one) => !fingerprints.includes(one));
+      setPicking({ query, chosen: new Set(isOn ? [...others, ...fingerprints] : others) });
+    },
   };
   useShown(chosen, page !== undefined);
   const sort = (): void => {
@@ -104,7 +107,7 @@ function List({ params, onGo, chosen }: ListProps) {
     <>
       <div className="field moves">
         <div className="moves-say">
-          <h1>{found ? <Finding found={found} isNarrowed={isNarrowed} /> : t("title")}</h1>
+          <h1>{found ? <Finding found={found} isNarrowed={isNarrowed} /> : t(isNone ? "say.none" : "title")}</h1>
           <Search params={params} onGo={onGo} isWriting={params.has(WRITE)} />
         </div>
         {found ? (
@@ -142,7 +145,7 @@ function List({ params, onGo, chosen }: ListProps) {
                   isByDay={isByDay}
                   onSort={sort}
                   onFilter={() => setFiltering(true)}
-                  onChoose={() => setPicked(new Set())}
+                  onChoose={() => setPicking({ query, chosen: NONE })}
                 />
               </div>
               {isNarrowed || !isByDay ? null : <Ahead />}
@@ -186,6 +189,8 @@ function List({ params, onGo, chosen }: ListProps) {
                 </p>
               ) : null}
             </>
+          ) : isNone ? (
+            <Nothing params={params} said="" isNarrowed onAll={() => onGo(everything(params))} />
           ) : (
             <Waiting query={moves} lines={8} />
           )}
@@ -200,12 +205,12 @@ function List({ params, onGo, chosen }: ListProps) {
           </aside>
         ) : null}
       </div>
-      {picking ? <Several rows={rows} picking={picking} onEnd={() => setPicked(null)} /> : null}
+      {picking ? <Several rows={rows} picking={picking} onEnd={() => setPicking(null)} /> : null}
       {isFiltering ? (
         <FilterSheet
           params={params}
           onChange={onGo}
-          count={page?.totals.count}
+          count={isNone ? 0 : page?.totals.count}
           onClose={() => setFiltering(false)}
         />
       ) : null}

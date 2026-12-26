@@ -11,7 +11,7 @@ import { NoRule, useLearn, useRuleUndo } from "../lib/useRuleEdit";
 import { Categories } from "../parts/Categories";
 import { Sub } from "../parts/Heading";
 import { Menu } from "../parts/Menu";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 
 type Translate = ReturnType<typeof useTranslation<"moves">>["t"];
 
@@ -77,33 +77,42 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
   const [isOnce, setOnce] = useState(false);
   const correction = useCorrection(row.fingerprint);
   const learn = useLearn();
-  const write = useRuleUndo();
+  const takeBack = useRuleUndo();
   const fail = (error: unknown): void =>
-    say(
-      error instanceof NoRule
-        ? t("row.noRule")
-        : t("row.failed", { error: error instanceof Error ? error.message : String(error) }),
-    );
+    say(error instanceof NoRule ? t("row.noRule") : t("row.failed", { error: reasonOf(error) }));
+  const setOwn = (chosen: string): Promise<unknown> => correction.mutateAsync({ category: chosen });
   const once = (chosen: string, said: string): void => {
-    void correction
-      .mutateAsync({ category: chosen })
-      .then(() => say(said, () => void correction.mutateAsync({ category: own }).catch(fail)))
+    setOwn(chosen)
+      .then(() => say(said, () => setOwn(own)))
       .catch(fail);
   };
-  const always = (chosen: string): void => {
-    void learn
-      .mutateAsync({ merchant: place, category: chosen })
-      .then(async ({ before }) => {
+  const always = async (chosen: string): Promise<void> => {
+    try {
+      if (own) {
+        await setOwn(""); // the row's own word stands above any rule, and would hide what this one moves
+      }
+      const change = await learn.mutateAsync({ merchant: place, category: chosen }).catch(async (error: unknown) => {
         if (own) {
-          await correction.mutateAsync({ category: "" }); // the row's own word would stand above the rule
+          await setOwn(own);
         }
-        say(t("row.doneAlways", { place: shortName(place), category: chosen }), () => {
-          void Promise.all([write.mutateAsync(before), own ? correction.mutateAsync({ category: own }) : null]).catch(
-            fail,
-          );
-        });
-      })
-      .catch(fail);
+        throw error;
+      });
+      say(t("row.doneAlways", { place: shortName(place), category: chosen }), async () => {
+        await takeBack.mutateAsync(change);
+        if (own) {
+          await setOwn(own);
+        }
+      });
+    } catch (error) {
+      fail(error);
+    }
+  };
+  const choose = (chosen: string): void => {
+    if (isOnce || !place) {
+      once(chosen, t("row.doneOnce", { category: chosen }));
+    } else if (own || chosen !== category) {
+      void always(chosen);
+    }
   };
   const name = shortName(place || row.title);
   const ask = t("row.ask", { place: name });
@@ -120,11 +129,7 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
             isBusy={correction.isPending || learn.isPending}
             onPick={(chosen) => {
               close();
-              if (isOnce || !place) {
-                once(chosen, t("row.doneOnce", { category: chosen }));
-              } else {
-                always(chosen);
-              }
+              choose(chosen);
             }}
           />
           {place ? (

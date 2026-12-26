@@ -152,6 +152,9 @@ describe("where notifications go", () => {
     await user.type(from, "22:30");
     await user.tab();
     await waitFor(() => expect(sent.map((one) => one.quiet_hours)).toEqual(["22:30-08:00"]));
+    // The next field keeps the focus while the first one is written.
+    expect(screen.getByLabelText("Bitiş")).toHaveFocus();
+    expect(from).toHaveValue("22:30");
   });
 
   it("leads to Telegram's own line while it is not set up", async () => {
@@ -162,6 +165,21 @@ describe("where notifications go", () => {
       "/ayarlar?acik=telegram",
     );
     expect(screen.queryByRole("switch", { name: /Telegram/ })).not.toBeInTheDocument();
+  });
+
+  it("brings the line a link on the page names into view, with the focus on it", async () => {
+    serveChannels(notifySettings({ channel: "telegram", on: true, ready: false, stage: "no_bot", note: "Bot yok." }));
+    const shown = vi.fn();
+    vi.stubGlobal("HTMLElement", HTMLElement);
+    HTMLElement.prototype.scrollIntoView = shown;
+    const { user } = open("/ayarlar?acik=bildirim");
+    await user.click(await screen.findByRole("link", { name: "Telegram’ı kur" }));
+    const opened = await line(/^Telegram/);
+    await waitFor(() => expect(opened).toHaveFocus());
+    expect(shown.mock.contexts.at(-1)).toBe(opened.closest("li"));
+    shown.mockClear();
+    await user.click(await line(/^Görünüm/)); // pressed itself, it is in view
+    expect(shown).not.toHaveBeenCalled();
   });
 
   it("sends a trial and says what kept it", async () => {
@@ -204,6 +222,24 @@ describe("when a notification comes", () => {
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(sent[0]?.map((rule) => rule.name)).toEqual(["Son ödemeye 3 gün", "Ay kapandı"]);
     expect(sent[1]).toEqual(ALERT_RULES.rules);
+  });
+
+  it("brings one back among the alerts there are now, not among those it knew", async () => {
+    const sent = serveAlerts();
+    const { user } = open("/ayarlar?acik=uyari");
+    await user.click(await screen.findByRole("button", { name: "Büyük harcama: değiştir ya da kaldır" }));
+    await user.click(await screen.findByRole("button", { name: "Kaldır" }));
+    const message = await screen.findByRole("region", { name: "Yapılan" });
+    const other = { ...ALERT_RULES.rules[0]!, name: "Claude’un eklediği" }; // written meanwhile
+    server.use(http.get("/api/rules/alerts", () => HttpResponse.json({ ...ALERT_RULES, rules: [...sent[0]!, other] })));
+    await user.click(within(message).getByRole("button", { name: "Geri al" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.map((rule) => rule.name)).toEqual([
+      "Son ödemeye 3 gün",
+      "Büyük harcama",
+      "Ay kapandı",
+      "Claude’un eklediği",
+    ]);
   });
 
   it("changes an alert in its place, and gives the focus back when a new one is given up", async () => {

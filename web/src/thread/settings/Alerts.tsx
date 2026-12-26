@@ -1,11 +1,10 @@
 // When a notification comes (F13, architecture §14): each rule with its switch and, in plain words, what makes it speak.
 // Changing one opens the older interface's editor in its place; one that is taken away can be brought back.
 
-import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { keys, useAlertRules, useLabels, useSetAlertRules } from "../../api/queries";
+import { useAlertRules, useLabels, useNewestAlertRules, useSetAlertRules } from "../../api/queries";
 import type { AlertRule, AlertRules } from "../../api/types";
 import { RuleEditor } from "../../components/notify/RuleEditor";
 import { conditionWords } from "../../components/notify/rules";
@@ -26,7 +25,7 @@ export function Alerts() {
 
 function AlertList({ found }: { found: AlertRules }) {
   const { t } = useTranslation("prefs");
-  const client = useQueryClient();
+  const newest = useNewestAlertRules();
   const save = useSetAlertRules();
   const [edited, setEdited] = useState<string | null>(null); // the name of the rule being changed
   const rules = save.isPending ? save.variables : found.rules;
@@ -42,9 +41,10 @@ function AlertList({ found }: { found: AlertRules }) {
   };
   const drop = (rule: AlertRule): void => {
     const at = rules.indexOf(rule);
-    const back = (): void => {
-      const now = client.getQueryData<AlertRules>(keys.alertRules)?.rules ?? [];
-      save.mutate([...now.slice(0, at), rule, ...now.slice(at)]);
+    // The whole list is written at once: it goes back among those there are now, which the service is asked for.
+    const back = async (): Promise<unknown> => {
+      const now = (await newest()).rules.filter((one) => one.name !== rule.name);
+      return save.mutateAsync([...now.slice(0, at), rule, ...now.slice(at)]);
     };
     save.mutate(
       rules.filter((one) => one !== rule),

@@ -1,11 +1,11 @@
 // One document (/belgeler/:id): what it covers, how it came, whether its rows add up to what it prints; the document
 // itself, and the rows read from it. A row chosen (?satir=) is marked where it is printed.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
-import { useDocumentDetail, useLabels, useRemoveDocument, useReparse } from "../../api/queries";
+import { useCalendar, useDocumentDetail, useLabels, useRemoveDocument, useReparse } from "../../api/queries";
 import type { DocumentDetail, DocumentRow } from "../../api/types";
 import { PAGE, ROW } from "../../components/documents/query";
 import { Viewer } from "../../components/documents/Viewer";
@@ -17,12 +17,12 @@ import { Fold } from "../parts/Fold";
 import { Icon } from "../parts/Icon";
 import { Line } from "../parts/Line";
 import { Menu } from "../parts/Menu";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 import { Sheet } from "../parts/Sheet";
 import { Title } from "../parts/Title";
 import { isNowhere, Waiting } from "../parts/Waiting";
 import { wayOf } from "./Arrived";
-import { paperName } from "./names";
+import { paperName, unreadOf } from "./names";
 
 const LIST = "/belgeler";
 
@@ -39,7 +39,7 @@ export default function Paper() {
         </Link>
       </p>
       {detail.data ? (
-        <One found={detail.data} />
+        <One key={id} found={detail.data} />
       ) : isNowhere(detail.error) ? (
         <p className="calm">{t("paper.gone")}</p>
       ) : (
@@ -61,7 +61,7 @@ function One({ found }: { found: DocumentDetail }) {
       <Head found={found} />
       {isRead ? null : (
         <div className="gap">
-          <b>{t(document.status === "unreadable" ? "paper.unreadable" : "paper.unprocessed")}</b>
+          <b>{t(`paper.${unreadOf(document.status)}`)}</b>
           {document.reason ? <p>{document.reason}</p> : null}
           <p>{t("paper.kept")}</p>
         </div>
@@ -82,7 +82,8 @@ function One({ found }: { found: DocumentDetail }) {
 
 function Head({ found }: { found: DocumentDetail }) {
   const { t } = useTranslation("papers");
-  const navigate = useNavigate();
+  const leave = useLeave();
+  const today = useCalendar().data?.today;
   const reparse = useReparse();
   const [isDropping, setDropping] = useState(false);
   const { document, rows, more_rows: hasMore } = found;
@@ -94,19 +95,21 @@ function Head({ found }: { found: DocumentDetail }) {
       .mutateAsync(document.sha256)
       .then(({ status }) => {
         if (status === "removed") {
-          void navigate(LIST, { replace: true, state: { said: t("paper.company", { name }) } });
+          leave(t("paper.company", { name }));
         } else {
-          say(t("paper.readAgain", { name }));
+          say(t(status === "processed" ? "paper.readAgain" : `paper.${unreadOf(status)}Again`, { name }));
         }
       })
-      .catch((error: unknown) =>
-        say(t("paper.failed", { error: error instanceof Error ? error.message : String(error) })),
-      );
+      .catch((error: unknown) => say(t("paper.failed", { error: reasonOf(error) })));
   };
   const said = [
-    start && end ? t("paper.days", { days: stretch(start, end) }) : end ? t("paper.days", { days: dayName(end) }) : "",
+    start && end
+      ? t("paper.days", { days: stretch(start, end, today) })
+      : end
+        ? t("paper.days", { days: dayName(end, today) })
+        : "",
     rows.length > 0 ? t("paper.rows", { count: rows.length }) : document.status === "processed" ? t("paper.noRows") : "",
-    way ? t(`paper.came.${way}`, { day: dayName(localDay(document.added_at)) }) : "",
+    way ? t(`paper.came.${way}`, { day: dayName(localDay(document.added_at), today) }) : "",
   ];
   return (
     <header>
@@ -130,6 +133,25 @@ function Head({ found }: { found: DocumentDetail }) {
       {isDropping ? <DropSheet sha256={document.sha256} name={name} onClose={() => setDropping(false)} /> : null}
     </header>
   );
+}
+
+/** To the list, which says why the page is gone; to whom has gone on to another page meanwhile it is only said. */
+function useLeave(): (said: string) => void {
+  const navigate = useNavigate();
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
+  return (said) => {
+    if (isHere.current) {
+      void navigate(LIST, { replace: true, state: { said } });
+    } else {
+      say(said);
+    }
+  };
 }
 
 /** Whether the rows add up to what the document prints, statement by statement. */
@@ -168,6 +190,7 @@ interface RowsProps {
 /** The rows as they were read; one pressed is marked in the document, pressed again it is let go. */
 function Rows({ found, chosen, params }: RowsProps) {
   const { t } = useTranslation("papers");
+  const today = useCalendar().data?.today;
   const to = (row: DocumentRow): string => {
     const next = new URLSearchParams(params);
     next.delete(PAGE);
@@ -192,7 +215,7 @@ function Rows({ found, chosen, params }: RowsProps) {
           <Line
             key={row.fingerprint}
             to={to(row)}
-            when={dayShort(row.day)}
+            when={dayShort(row.day, today)}
             isWhenSaid={rows[i - 1]?.day === row.day}
             name={row.description}
             sub={row.counted ? undefined : t("paper.notCounted")}
@@ -211,13 +234,14 @@ function Rows({ found, chosen, params }: RowsProps) {
 function Came({ found }: { found: DocumentDetail }) {
   const { t } = useTranslation("papers");
   const labels = useLabels().data ?? {};
+  const today = useCalendar().data?.today;
   const { arrivals, parent, attachments, document, parser_version: version } = found;
   return (
     <Fold said={t("paper.arrivals")}>
       <ul className="plain">
         {arrivals.map((one, i) => (
           <li key={`${one.received_at}${i}`}>
-            {labelOf(labels, "SourceKind", one.kind)}, {dayName(localDay(one.received_at))}
+            {labelOf(labels, "SourceKind", one.kind)}, {dayName(localDay(one.received_at), today)}
             <br />
             <span>
               {[one.sender, one.subject || one.name].filter(Boolean).join(": ")}
@@ -267,12 +291,12 @@ interface DropSheetProps {
 /** Asked before, as it cannot be taken back from here: the original goes to the system's Trash (ADR-0003). */
 function DropSheet({ sha256, name, onClose }: DropSheetProps) {
   const { t } = useTranslation("papers");
-  const navigate = useNavigate();
+  const leave = useLeave();
   const remove = useRemoveDocument();
   const drop = (): void => {
     void remove
       .mutateAsync(sha256)
-      .then(() => navigate(LIST, { replace: true, state: { said: t("paper.dropped", { name }) } }))
+      .then(() => leave(t("paper.dropped", { name })))
       .catch(() => undefined); // told in the sheet
   };
   return (

@@ -2,7 +2,7 @@
 // interface's own card where that does the job; what needs a page has one. The way back to the older interface stands on
 // its own line, its button in sight (ADR-0027). A step that ends the service takes the lines' place with what happened.
 
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router";
 
@@ -78,13 +78,19 @@ export default function Settings() {
 function useOpen(): [open: string, line: (id: string) => { id: string; isOpen: boolean; onToggle: () => void }] {
   const [params, setParams] = useSearchParams();
   const open = params.get(OPEN) ?? "";
-  const [asked] = useState(open);
+  const pressed = useRef(""); // the line opened by its own button, which is in view and has the focus
+  const isFirst = useRef(true);
   useEffect(() => {
-    if (asked) {
-      document.getElementById(lineId(asked))?.scrollIntoView({ block: "center", behavior: "instant" });
+    const line = open && open !== pressed.current ? document.getElementById(lineId(open)) : null;
+    line?.scrollIntoView({ block: "center", behavior: "instant" });
+    if (!isFirst.current) {
+      line?.querySelector("button")?.focus({ preventScroll: true }); // the link was in a line that closed
     }
-  }, [asked]);
-  const toggle = (id: string): void =>
+    isFirst.current = false;
+    pressed.current = "";
+  }, [open]);
+  const toggle = (id: string): void => {
+    pressed.current = id;
     setParams(
       (was) => {
         const next = new URLSearchParams(was);
@@ -97,6 +103,7 @@ function useOpen(): [open: string, line: (id: string) => { id: string; isOpen: b
       },
       { replace: true },
     );
+  };
   return [open, (id) => ({ id, isOpen: id === open, onToggle: () => toggle(id) })];
 }
 

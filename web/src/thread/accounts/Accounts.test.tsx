@@ -319,6 +319,23 @@ describe("Hesaplar: what the user says of an account", () => {
     await waitFor(() => expect(sent).toEqual([{ alias: "Maaş" }, { alias: "" }]));
   });
 
+  it("keeps a name the service refused in the form, to be changed", async () => {
+    const refused = "Bu ad başka bir hesapta kullanılıyor.";
+    server.use(
+      http.put("/api/accounts/:id/alias", () =>
+        HttpResponse.json({ code: "alias_refused", title: refused }, { status: 400 }),
+      ),
+    );
+    const { user } = open(`/hesaplar/${CASH}`);
+    await user.click(await screen.findByRole("button", { name: "Örnek Vadesiz TL için" }));
+    await user.click(screen.getByRole("button", { name: "Adını değiştir" }));
+    const name = screen.getByLabelText("Hesabın adı");
+    await user.clear(name);
+    await user.type(name, "Maaş{Enter}");
+    expect(await screen.findByText(new RegExp(refused), { selector: "section span" })).toBeVisible();
+    expect(screen.getByLabelText("Hesabın adı")).toHaveValue("Maaş");
+  });
+
   it("closes the account on a day and takes the mark back", async () => {
     const sent: unknown[] = [];
     server.use(

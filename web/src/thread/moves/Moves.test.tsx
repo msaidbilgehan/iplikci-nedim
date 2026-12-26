@@ -27,7 +27,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const open = (path = "/islemler") =>
   renderScreen(
-    <main id="main">
+    <main id="main" tabIndex={-1}>
       <Moves />
       <Message />
     </main>,
@@ -286,12 +286,55 @@ describe("Hareketler", () => {
     expect(await screen.findByText(/“Marketler” saklandı/, { selector: ".message span" })).toBeInTheDocument();
   });
 
-  it("changes several movements at once", async () => {
+  it("says that a name was taken, and gives the search kept under it back", async () => {
+    const kept: unknown[] = [];
+    const large = { name: "Büyükler", query: { min: ["2000"] } };
+    server.use(
+      http.get("/api/transactions/views", () => HttpResponse.json([large])),
+      http.put("/api/transactions/views", async ({ request }) => {
+        kept.push(await request.json());
+        return HttpResponse.json([large]);
+      }),
+    );
+    open("/islemler?q=market");
+    const user = userEvent.setup();
+    await line(/Örnek Market/);
+    await user.click(screen.getByRole("button", { name: "Bu liste için daha fazlası" }));
+    await user.click(await screen.findByRole("button", { name: "Bu aramayı sakla" }));
+    const sheet = await screen.findByRole("dialog", { name: "Bu aramayı sakla" });
+    await user.type(within(sheet).getByLabelText("Adı"), "büyükler{Enter}");
+    const said = await screen.findByText("“büyükler” artık bu aramayı açıyor.", { selector: ".message span" });
+    expect(screen.getByRole("main")).toHaveFocus(); // the menu that opened the sheet is gone: the page has the focus
+    await user.click(within(said.closest("section")!).getByRole("button", { name: "Geri al" }));
+    await waitFor(() => expect(kept[1]).toEqual(large));
+  });
+
+  it("asks the service nothing while a filter keeps no row, and says why the list is empty", async () => {
+    const { asked, summed } = record();
+    const { location } = open("/islemler?kind=");
+    expect(await screen.findByText("Süzgeçlerin birinde hiçbir şey seçili değil.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Aradığınız hareket yok." })).toBeInTheDocument();
+    expect([asked, summed]).toEqual([[], []]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Bütün hareketleri göster" }));
+    expect(location()).toBe("/islemler");
+    await line(/Örnek Market/);
+  });
+
+  it("changes several movements at once, and gives each what it had", async () => {
     const sent: unknown[] = [];
+    const back: unknown[] = [];
+    const was = [
+      { fingerprint: PURCHASE.fingerprint, category: null, tags: ["ev"], updated_at: "2026-11-13T09:00:00+00:00" },
+      { fingerprint: INCOME.fingerprint, category: null, tags: [], updated_at: "" },
+    ];
     server.use(
       http.post("/api/transactions/bulk", async ({ request }) => {
         sent.push(await request.json());
-        return HttpResponse.json({ changed: 2, skipped: [] });
+        return HttpResponse.json({ changed: 2, skipped: [], was });
+      }),
+      http.post("/api/transactions/take-back", async ({ request }) => {
+        back.push(await request.json());
+        return new HttpResponse(null, { status: 204 });
       }),
     );
     open();
@@ -309,8 +352,23 @@ describe("Hareketler", () => {
     await waitFor(() =>
       expect(sent).toEqual([{ fingerprints: [PURCHASE.fingerprint, INCOME.fingerprint], tags: ["tatil"] }]),
     );
-    expect(await screen.findByText("2 harekete “tatil” etiketi eklendi.", { selector: ".message span" }));
+    const said = await screen.findByText("2 harekete “tatil” etiketi eklendi.", { selector: ".message span" });
     expect(screen.queryByRole("region", { name: "Seçilen hareketler" })).not.toBeInTheDocument();
+    await user.click(within(said.closest("section")!).getByRole("button", { name: "Geri al" }));
+    await waitFor(() => expect(back).toEqual([{ rows: [was[0], { ...was[1], updated_at: null }] }]));
+  });
+
+  it("lets go of what was chosen when another search shows other rows", async () => {
+    open();
+    const user = userEvent.setup();
+    await line(/Örnek Market/);
+    await user.click(screen.getByRole("button", { name: "Bu liste için daha fazlası" }));
+    await user.click(await screen.findByRole("button", { name: "Birkaçını birden değiştir" }));
+    await user.click(screen.getByRole("checkbox", { name: /^Örnek Market, 12 Kas/ }));
+    const bar = screen.getByRole("region", { name: "Seçilen hareketler" });
+    expect(bar).toHaveTextContent("1 hareket seçildi");
+    await user.click(screen.getByRole("button", { name: "geçen ay" }));
+    await waitFor(() => expect(bar).toHaveTextContent("Değiştireceğiniz hareketleri seçin."));
   });
 });
 
@@ -367,7 +425,44 @@ describe("bir hareket", () => {
     );
     const said = await screen.findByText(`Örnek Market artık hep “${category}”.`, { selector: ".message span" });
     await user.click(within(said.closest("section")!).getByRole("button", { name: "Geri al" }));
-    await waitFor(() => expect(written[1]).toEqual({ action: "write", content: OWN_RULES.content }));
+    await waitFor(() =>
+      expect(written[1]).toEqual({ action: "take_back", content: RULE_CHANGE.content, before: RULE_CHANGE.before }),
+    );
+  });
+
+  it("teaches the place of a movement that had a kind of its own, and gives that back when no rule can be found", async () => {
+    const found = transactionDetail();
+    const own = { note: "", tags: [], category: "Kafe", necessity: null, parts: [], updated_at: "2026-11-13T09:00:00+00:00" };
+    const written: string[] = [];
+    let changed = 1;
+    server.use(
+      http.get("/api/rules/categories", () => HttpResponse.json(OWN_RULES)),
+      http.get(`/api/transactions/${PURCHASE.fingerprint}`, () => HttpResponse.json({ ...found, annotation: own })),
+      http.put("/api/transactions/:fingerprint/annotation", async ({ request }) => {
+        written.push(`own:${((await request.json()) as { category: string }).category}`);
+        return HttpResponse.json(own);
+      }),
+      http.post("/api/rules/categories/preview", () => HttpResponse.json({ ...RULE_CHANGE, changed, examples: [] })),
+      http.put("/api/rules/categories", async ({ request }) => {
+        written.push(`rule:${((await request.json()) as { only: boolean }).only}`);
+        return HttpResponse.json({ ...RULE_CHANGE, saved: true });
+      }),
+    );
+    open(`/islemler?satir=${PURCHASE.fingerprint}`);
+    const user = userEvent.setup();
+    const choose = async (): Promise<void> => {
+      await user.click(within(await detail()).getByRole("button", { name: "Değiştir: Örnek Market ne sayılsın?" }));
+      const menu = await screen.findByRole("dialog", { name: "Örnek Market ne sayılsın?" });
+      await user.click(within(menu).getAllByRole("button")[0]!);
+    };
+    // Its own kind stands above any rule: it goes first, or the rule would seem to change nothing.
+    await choose();
+    await waitFor(() => expect(written).toEqual(["own:", "rule:true"]));
+    written.length = 0;
+    changed = 0;
+    await choose();
+    expect(await screen.findByText(/^Bankanın yazdığında bu yere özgü bir söz bulunamadı/, { selector: ".message span" }));
+    expect(written).toEqual(["own:", "own:Kafe"]);
   });
 
   it("changes this movement alone when that is ticked", async () => {
@@ -407,6 +502,48 @@ describe("bir hareket", () => {
     await user.type(box, "kışlıklar");
     await user.click(within(move).getByRole("button", { name: "Kaydet" }));
     await waitFor(() => expect(sent).toEqual([{ note: "kışlıklar" }]));
+    await waitFor(() => expect(within(move).getByRole("button", { name: "Değiştir: Not" })).toHaveFocus());
+  });
+
+  it("does not lose a note that cannot be kept", async () => {
+    server.use(
+      http.put("/api/transactions/:fingerprint/annotation", () =>
+        HttpResponse.json({ code: "busy", title: "Servis meşgul." }, { status: 503 }),
+      ),
+    );
+    open(`/islemler?satir=${PURCHASE.fingerprint}`);
+    const user = userEvent.setup();
+    const move = await detail();
+    await user.click(within(move).getByRole("button", { name: "Değiştir: Not" }));
+    const box = await within(move).findByLabelText("Not");
+    await user.clear(box);
+    await user.type(box, "uzun uzun yazılmış");
+    await user.click(within(move).getByRole("button", { name: "Kaydet" }));
+    expect(await screen.findByText("Değiştirilemedi: Servis meşgul.", { selector: ".message span" })).toBeInTheDocument();
+    expect(within(move).getByLabelText("Not")).toHaveValue("uzun uzun yazılmış");
+  });
+
+  it("shows the tags as they are once a change to them is taken back", async () => {
+    let tags = ["ev"];
+    const found = transactionDetail();
+    const annotation = () => ({ ...found.annotation!, tags });
+    server.use(
+      http.get(`/api/transactions/${PURCHASE.fingerprint}`, () => HttpResponse.json({ ...found, annotation: annotation() })),
+      http.put("/api/transactions/:fingerprint/annotation", async ({ request }) => {
+        tags = ((await request.json()) as { tags: string[] }).tags;
+        return HttpResponse.json(annotation());
+      }),
+    );
+    open(`/islemler?satir=${PURCHASE.fingerprint}`);
+    const user = userEvent.setup();
+    const move = await detail();
+    await user.click(within(move).getByText("Daha fazlası"));
+    const box = within(move).getByLabelText("Etiketler, aralarında virgülle");
+    await user.type(box, ", tatil{Enter}");
+    const said = await screen.findByText("Etiketler kaydedildi.", { selector: ".message span" });
+    expect(box).toHaveValue("ev, tatil");
+    await user.click(within(said.closest("section")!).getByRole("button", { name: "Geri al" }));
+    await waitFor(() => expect(box).toHaveValue("ev"));
   });
 
   it("is a page of its own on a phone, with the way back to the list", async () => {

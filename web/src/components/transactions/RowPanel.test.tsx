@@ -294,6 +294,7 @@ describe("RowPanel: corrections", () => {
   it("makes the category a rule for the merchant only after showing what it would change", async () => {
     const change: RuleChange = {
       content: "kategoriler: …",
+      before: "",
       diff: "+  Kafe:\n+    - ORNEK",
       changed: 3,
       moves: [{ before: "Market", after: "Kafe", count: 3, total: tl(252150) }],

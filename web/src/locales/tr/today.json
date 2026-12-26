@@ -4,6 +4,7 @@
   "short": "{{until}} kadar <lack>{{amount}}</lack> eksik kalıyor.",
   "leftWished": "Bunu alırsanız <gold>{{amount}}</gold> kalıyor.",
   "shortWished": "Bunu alırsanız <lack>{{amount}}</lack> eksik kalıyor.",
+  "untilIncome_zero": "Geliriniz bugün bekleniyor.",
   "untilIncome_one": "Sonraki gelir yarın.",
   "untilIncome_other": "Sonraki gelire {{count}} gün var.",
   "cameToday_one": "Geliriniz geldi, sonraki yarın.",
@@ -17,6 +18,13 @@
   "tlShort": "TL hesaplarınız {{day}} yetmiyor.",
   "sale": "{{account}} hesabından {{amount}} bozdurursanız yeter.",
   "noSale": "{{amount}} eksik kalıyor.",
+  "unknown": {
+    "title": "Elinizde ne kadar olduğu belgelerde yok.",
+    "text": "Bir banka hesabınızın dökümü gelince ne kalacağını burada görürsünüz.",
+    "titleTl": "TL hesabınız belgelerde yok.",
+    "textTl": "Dövizi ve yatırımları da sayarsanız ne kalacağını burada görürsünüz.",
+    "add": "Belge ekle"
+  },
   "waiting_one": "{{count}} şey sizi bekliyor",
   "waiting_other": "{{count}} şey sizi bekliyor",
   "wish": {
@@ -76,6 +84,8 @@
     "days_one": "Önümüzdeki 30 günde {{count}} ödeme, {{amount}}",
     "days_other": "Önümüzdeki 30 günde {{count}} ödeme, {{amount}}",
     "least": "en az {{amount}}",
+    "whole": "tamamı {{amount}}",
+    "late": "{{day}} bekleniyordu",
     "all": "Bütün gelecek günler",
     "none": "Düzenli bir ödeme ya da ekstre çıkınca burada görünür."
   },

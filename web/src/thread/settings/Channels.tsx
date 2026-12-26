@@ -64,7 +64,7 @@ function Choices({ settings }: { settings: NotifySettings }) {
         />
       </label>
       {chosen.quiet_hours ? (
-        <Hours key={chosen.quiet_hours} hours={chosen.quiet_hours} onPick={(hours) => write({ quiet_hours: hours })} />
+        <Hours hours={chosen.quiet_hours} onPick={(hours) => write({ quiet_hours: hours })} />
       ) : null}
       {save.isError ? (
         <p role="alert" className="wrong">
@@ -161,12 +161,17 @@ interface HoursProps {
 /** When it is quiet, written once a field is left: a time is typed a part at a time. */
 function Hours({ hours, onPick }: HoursProps) {
   const { t } = useTranslation("prefs");
-  const [[from = "", to = ""], setDraft] = useState(() => hours.split("-"));
+  const [draft, setDraft] = useState<[from: string, to: string] | null>(null); // while a time is typed
+  const [from = "", to = ""] = draft ?? hours.split("-");
   const problem = useId();
   const isSame = from !== "" && from === to;
   const leave = (): void => {
     const next = `${from}-${to}`;
-    if (from && to && !isSame && next !== hours) {
+    if (!from || !to || isSame) {
+      return;
+    }
+    setDraft(null);
+    if (next !== hours) {
       onPick(next);
     }
   };

@@ -20,7 +20,7 @@ import { Name, Sub } from "../parts/Heading";
 import { useGiveBack } from "../parts/hooks";
 import { Line } from "../parts/Line";
 import { Menu } from "../parts/Menu";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 import { Title } from "../parts/Title";
 import { isNowhere, Waiting } from "../parts/Waiting";
 import { movesOf } from "./address";
@@ -30,8 +30,6 @@ import { Kind } from "./Kinds";
 const LAST = 5; // movements; the rest is a press away
 const NAME_MOST = 60; // accounts.rename
 const LONGEST = 30; // the letters of a movement's name beside the list; the movement has it whole
-
-const wrong = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 interface OneProps {
   id: string;
@@ -69,8 +67,8 @@ function Head({ item, today }: { item: AccountItem; today: string }) {
     const was = item.closed_on;
     void close
       .mutateAsync(null)
-      .then(() => say(t("closing.reopened", { name }), was ? () => close.mutate(was) : undefined))
-      .catch((error: unknown) => say(t("closing.failed", { error: wrong(error) })));
+      .then(() => say(t("closing.reopened", { name }), was ? () => close.mutateAsync(was) : undefined))
+      .catch((error: unknown) => say(t("closing.failed", { error: reasonOf(error) })));
   };
   const said = [
     t("one.what", { kind: labelOf(labels, "AccountType", item.type), bank: item.bank }),
@@ -126,14 +124,17 @@ function NameForm({ item, onDone }: { item: AccountItem; onDone: () => void }) {
   const save = (event: FormEvent): void => {
     event.preventDefault();
     const name = draft.trim();
-    onDone();
     if (name === item.alias || (!item.alias && name === accountName(item.label))) {
+      onDone();
       return;
     }
     void rename
       .mutateAsync(name)
-      .then(() => say(name ? t("name.saved", { name }) : t("name.gone"), () => rename.mutate(item.alias)))
-      .catch((error: unknown) => say(t("name.failed", { error: wrong(error) })));
+      .then(() => {
+        onDone(); // only now: a name the service refuses is still there to change
+        say(name ? t("name.saved", { name }) : t("name.gone"), () => rename.mutateAsync(item.alias));
+      })
+      .catch((error: unknown) => say(t("name.failed", { error: reasonOf(error) })));
   };
   return (
     <form className="form" onSubmit={save} onKeyDown={(event) => (event.key === "Escape" ? onDone() : undefined)}>
@@ -148,7 +149,7 @@ function NameForm({ item, onDone }: { item: AccountItem; onDone: () => void }) {
         />
       </label>
       <p className="small">{t("name.hint")}</p>
-      <Buttons save={t("name.save")} cancel={t("name.cancel")} onCancel={onDone} />
+      <Buttons save={t("name.save")} cancel={t("name.cancel")} onCancel={onDone} isBusy={rename.isPending} />
     </form>
   );
 }
@@ -172,7 +173,7 @@ function ClosingForm({ item, name, today, onDone }: ClosingFormProps) {
       .mutateAsync(day)
       .then(() => {
         onDone();
-        say(t("closing.saved", { name }), () => close.mutate(was));
+        say(t("closing.saved", { name }), () => close.mutateAsync(was));
       })
       .catch(() => undefined); // told in the form
   };

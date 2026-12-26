@@ -14,7 +14,7 @@ import { hrefOf } from "../../lib/links";
 import { dayName } from "../lib/days";
 import { accountName } from "../lib/names";
 import { Fold } from "../parts/Fold";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 
 const NEEDS: readonly Necessity[] = ["required", "optional", "unnecessary", "unknown"];
 
@@ -75,15 +75,18 @@ function Corrections({ found, fingerprint }: ExtrasProps) {
   const [isSplitting, setSplitting] = useState(false);
   const { row, annotation, parts, splittable, split_dropped: isDropped } = found;
   const kept = annotation?.tags ?? [];
-  const [text, setText] = useState(kept.join(", "));
+  const [draft, setDraft] = useState<string | null>(null); // what is being written; the kept ones otherwise
+  const text = draft ?? kept.join(", ");
   const need = annotation?.necessity ?? "";
+  const fail = (error: unknown): void => say(t("row.failed", { error: reasonOf(error) }));
   const save = (change: Correction, back: Correction, said: string): void => {
     void correction
       .mutateAsync(change)
-      .then(() => say(said, () => correction.mutate(back)))
-      .catch((error: unknown) =>
-        say(t("row.failed", { error: error instanceof Error ? error.message : String(error) })),
-      );
+      .then(() => {
+        setDraft(null);
+        say(said, () => correction.mutateAsync(back));
+      })
+      .catch(fail);
   };
   const saveTags = (event: FormEvent): void => {
     event.preventDefault();
@@ -95,7 +98,7 @@ function Corrections({ found, fingerprint }: ExtrasProps) {
       <form className="form inline" onSubmit={saveTags}>
         <label>
           {t("row.tagsLabel")}
-          <input value={text} maxLength={200} onChange={(event) => setText(event.target.value)} />
+          <input value={text} maxLength={200} onChange={(event) => setDraft(event.target.value)} />
         </label>
         <button
           type="submit"
@@ -130,7 +133,7 @@ function Corrections({ found, fingerprint }: ExtrasProps) {
       {isDropped ? (
         <div className="gap">
           <p>{t("row.splitDropped")}</p>
-          <button type="button" className="link" onClick={() => correction.mutate({ parts: [] })}>
+          <button type="button" className="link" onClick={() => void correction.mutateAsync({ parts: [] }).catch(fail)}>
             {t("row.splitGone")}
           </button>
         </div>

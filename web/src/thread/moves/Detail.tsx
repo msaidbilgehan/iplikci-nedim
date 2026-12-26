@@ -17,7 +17,7 @@ import { Name, Sub } from "../parts/Heading";
 import { useGiveBack } from "../parts/hooks";
 import { paperName } from "../papers/names";
 import { Line } from "../parts/Line";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 import { Past } from "../parts/Past";
 import { isNowhere, Waiting } from "../parts/Waiting";
 import { Counted } from "./Counted";
@@ -103,7 +103,7 @@ export function Detail({ fingerprint, params, today }: DetailProps) {
           ))}
       </section>
       <Earlier row={row} params={params} today={today} />
-      {found.correctable ? <Note key={found.annotation?.note} found={found} fingerprint={fingerprint} /> : null}
+      {found.correctable ? <Note found={found} fingerprint={fingerprint} /> : null}
       <Extras found={found} fingerprint={fingerprint} />
     </article>
   );
@@ -157,7 +157,12 @@ function Note({ found, fingerprint }: { found: TransactionDetail; fingerprint: s
   const kept = found.annotation?.note ?? "";
   const correction = useCorrection(fingerprint);
   const [draft, setDraft] = useState<string | null>(null);
+  const [before, setBefore] = useState(kept); // as the form opened: while it is saved, the row shows the new one
   const back = useGiveBack<HTMLButtonElement>(draft !== null);
+  const open = (): void => {
+    setBefore(kept);
+    setDraft(kept);
+  };
   if (draft === null) {
     return (
       <p className="note">
@@ -167,7 +172,7 @@ function Note({ found, fingerprint }: { found: TransactionDetail; fingerprint: s
           type="button"
           className="link"
           aria-label={kept ? `${t("row.noteChange")}: ${t("row.noteLabel")}` : undefined}
-          onClick={() => setDraft(kept)}
+          onClick={open}
         >
           {t(kept ? "row.noteChange" : "row.noteAdd")}
         </button>
@@ -177,15 +182,17 @@ function Note({ found, fingerprint }: { found: TransactionDetail; fingerprint: s
   const save = (event: FormEvent): void => {
     event.preventDefault();
     const note = draft.trim();
-    setDraft(null);
-    if (note !== kept) {
-      void correction
-        .mutateAsync({ note })
-        .then(() => say(t(note ? "row.noteSaved" : "row.noteGone"), () => correction.mutate({ note: kept })))
-        .catch((error: unknown) =>
-          say(t("row.failed", { error: error instanceof Error ? error.message : String(error) })),
-        );
+    if (note === before) {
+      setDraft(null);
+      return;
     }
+    void correction
+      .mutateAsync({ note })
+      .then(() => {
+        setDraft(null); // only now: what was written is not lost when it cannot be kept
+        say(t(note ? "row.noteSaved" : "row.noteGone"), () => correction.mutateAsync({ note: before }));
+      })
+      .catch((error: unknown) => say(t("row.failed", { error: reasonOf(error) })));
   };
   return (
     <form className="form" onSubmit={save}>
@@ -201,7 +208,7 @@ function Note({ found, fingerprint }: { found: TransactionDetail; fingerprint: s
         />
       </label>
       <div className="buttons">
-        <button type="submit" className="button main">
+        <button type="submit" className="button main" disabled={correction.isPending}>
           {t("row.save")}
         </button>
         <button type="button" className="button" onClick={() => setDraft(null)}>

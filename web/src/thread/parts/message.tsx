@@ -10,7 +10,7 @@ interface Said {
   id: number;
   text: string;
   since: number;
-  undo?: (() => void) | undefined;
+  undo?: (() => Promise<unknown>) | undefined;
 }
 
 const NEWS = "haberler"; // the polite live region's id
@@ -44,8 +44,11 @@ export function announce(text: string): void {
   }, 60); // a region emptied and filled at once is not read again
 }
 
-/** Say what was done and offer to take it back. */
-export function say(text: string, undo?: () => void): void {
+/** What went wrong, in the service's words. */
+export const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Say what was done and offer to take it back; a way back that fails is told in the same place. */
+export function say(text: string, undo?: () => Promise<unknown>): void {
   count += 1;
   set({ id: count, text, since: Date.now(), undo });
   announce(text);
@@ -66,6 +69,14 @@ export function Message() {
     set(null);
     document.getElementById("main")?.focus({ preventScroll: true });
   };
+  const takeBack = async (undo: () => Promise<unknown>): Promise<void> => {
+    leave();
+    try {
+      await undo();
+    } catch (error) {
+      say(t("message.undoFailed", { error: reasonOf(error) }));
+    }
+  };
   return (
     <>
       <p id={NEWS} className="sr" aria-live="polite" />
@@ -73,13 +84,7 @@ export function Message() {
         <section className="message" aria-label={t("message.label")} key={message.id}>
           <span>{message.text}</span>
           {message.undo ? (
-            <button
-              type="button"
-              onClick={() => {
-                message.undo?.();
-                leave();
-              }}
-            >
+            <button type="button" onClick={() => message.undo && void takeBack(message.undo)}>
               {t("message.undo")}
             </button>
           ) : null}

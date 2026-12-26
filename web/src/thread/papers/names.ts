@@ -12,3 +12,7 @@ export function paperName(name: string): string {
     whole.replace(/\D/g, "").length > 6 ? `•${last}${sub ?? ""}` : whole,
   );
 }
+
+/** What a document without rows is: one no reader could read, or one that has none to read. */
+export const unreadOf = (status: string): "unreadable" | "unprocessed" =>
+  status === "unreadable" ? "unreadable" : "unprocessed";

@@ -4,6 +4,7 @@
 import { Trans, useTranslation } from "react-i18next";
 
 import type { InHand } from "../../api/types";
+import { addDocument } from "../frame/AddSheet";
 import { addDays, dayName, daysBetween, onDay } from "../lib/days";
 import { withEnding } from "../lib/endings";
 import { tl, whole } from "../lib/money";
@@ -54,6 +55,33 @@ export function Headline({ hand, left, isWished, waiting, onCount, wish }: Headl
           <Icon name="down" size={18} />
         </a>
       ) : null}
+    </div>
+  );
+}
+
+interface UnknownProps {
+  isTl: boolean; // only the TL accounts are counted, and there are none
+  onCount: () => void;
+}
+
+/** No account's balance is in the documents yet (a card's statement came first): what is left cannot be told. */
+export function Unknown({ isTl, onCount }: UnknownProps) {
+  const { t } = useTranslation("today");
+  return (
+    <div className="say">
+      <h1>{t(isTl ? "unknown.titleTl" : "unknown.title")}</h1>
+      <p>{t(isTl ? "unknown.textTl" : "unknown.text")}</p>
+      <div className="also">
+        {isTl ? (
+          <button type="button" className="on-field-link" onClick={onCount}>
+            {t("all")}
+          </button>
+        ) : (
+          <button type="button" className="button main on-field" onClick={addDocument}>
+            {t("unknown.add")}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

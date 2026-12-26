@@ -5,7 +5,7 @@
 // never its name (K24).
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ApiError, api } from "../api/client";
@@ -41,8 +41,23 @@ export function useUpload(): Upload {
   const { t: tc } = useTranslation();
   const [step, setStep] = useState<UploadStep>({ kind: "idle" });
   const client = useQueryClient();
-  const fail = (error: unknown): void =>
-    setStep({ kind: "failed", message: error instanceof Error ? error.message : tc("unexpected") });
+  // Each upload has its number, and reset takes the next: one the person left is not told of any more, and sends no
+  // further file.
+  const run = useRef(0);
+  const begin = (): ((step: UploadStep) => boolean) => {
+    run.current += 1;
+    const mine = run.current;
+    return (next) => {
+      if (mine === run.current) {
+        setStep(next);
+      }
+      return mine === run.current;
+    };
+  };
+  const failure = (error: unknown): UploadStep => ({
+    kind: "failed",
+    message: error instanceof Error ? error.message : tc("unexpected"),
+  });
 
   async function send(picked: Picked[]): Promise<void> {
     const chosen = picked.filter(({ path }) => !path.split("/").some((part) => part.startsWith(".")));
@@ -52,37 +67,39 @@ export function useUpload(): Upload {
       }
       return;
     }
+    const tell = begin();
     try {
-      setStep({ kind: "uploading", done: 0, total: chosen.length });
-      const { batch, refused } = await uploadAll(chosen, (done) =>
-        setStep({ kind: "uploading", done, total: chosen.length }),
-      );
-      setStep({ kind: "reading", total: chosen.length - refused.length });
-      const plan = await api.post<Plan>("/api/inbox/plan", { upload: batch });
-      setStep({ kind: "planned", batch, plan, refused, renewed: false });
+      tell({ kind: "uploading", done: 0, total: chosen.length });
+      const sent = await uploadAll(chosen, (done) => tell({ kind: "uploading", done, total: chosen.length }));
+      if (!sent || !tell({ kind: "reading", total: chosen.length - sent.refused.length })) {
+        return;
+      }
+      const plan = await api.post<Plan>("/api/inbox/plan", { upload: sent.batch });
+      tell({ kind: "planned", batch: sent.batch, plan, refused: sent.refused, renewed: false });
     } catch (error) {
-      fail(error);
+      tell(failure(error));
     }
   }
 
   async function apply(batch: string, plan: Plan, refused: Uploaded[]): Promise<void> {
-    setStep({ kind: "applying", batch, plan, refused });
+    const tell = begin();
+    tell({ kind: "applying", batch, plan, refused });
     try {
       const applied = await api.post<Applied>("/api/inbox/apply", { plan_id: plan.plan_id });
-      setStep({ kind: "applied", applied, refused });
+      tell({ kind: "applied", applied, refused });
       void client.invalidateQueries({ queryKey: keys.allDocuments });
       void client.invalidateQueries({ queryKey: keys.system });
     } catch (error) {
       if (error instanceof ApiError && error.code === "plan_stale") {
         try {
           const again = await api.post<Plan>("/api/inbox/plan", { upload: batch });
-          setStep({ kind: "planned", batch, plan: again, refused, renewed: true });
+          tell({ kind: "planned", batch, plan: again, refused, renewed: true });
         } catch (renewing) {
-          fail(renewing);
+          tell(failure(renewing));
         }
         return;
       }
-      fail(error);
+      tell(failure(error));
     }
   }
 
@@ -96,7 +113,9 @@ export function useUpload(): Upload {
       void send(fromList(dropped.files));
       return;
     }
-    void filesOf(entries).then(send).catch(fail);
+    void filesOf(entries)
+      .then(send)
+      .catch((error: unknown) => setStep(failure(error)));
   }
 
   return {
@@ -105,7 +124,7 @@ export function useUpload(): Upload {
     send,
     drop,
     apply,
-    reset: () => setStep({ kind: "idle" }),
+    reset: () => begin()({ kind: "idle" }),
   };
 }
 
@@ -153,10 +172,11 @@ function isFolderEntry(entry: FileSystemEntry): entry is FileSystemDirectoryEntr
   return entry.isDirectory;
 }
 
+/** The files sent one by one into one batch; null when the person left meanwhile (progress says so). */
 async function uploadAll(
   chosen: Picked[],
-  progress: (done: number) => void,
-): Promise<{ batch: string; refused: Uploaded[] }> {
+  progress: (done: number) => boolean,
+): Promise<{ batch: string; refused: Uploaded[] } | null> {
   let batch = "";
   const refused: Uploaded[] = [];
   for (const [i, { file, path }] of chosen.entries()) {
@@ -169,7 +189,9 @@ async function uploadAll(
     if (result.status === "reddedildi") {
       refused.push(result);
     }
-    progress(i + 1);
+    if (!progress(i + 1)) {
+      return null;
+    }
   }
   return { batch, refused };
 }

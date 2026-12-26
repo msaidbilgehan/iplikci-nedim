@@ -7,9 +7,10 @@ import { Link } from "react-router";
 
 import { useRemoveView, useSavedViews, useSaveView } from "../../api/queries";
 import { filtersOf, paramsOfView, viewQuery } from "../../components/transactions/query";
+import { fold } from "../../lib/turkish";
 import { Icon } from "../parts/Icon";
 import { Menu } from "../parts/Menu";
-import { say } from "../parts/message";
+import { reasonOf, say } from "../parts/message";
 import { Sheet } from "../parts/Sheet";
 
 interface ListMenuProps {
@@ -30,11 +31,22 @@ export function ListMenu({ params, isNarrowed, isByDay, onSort, onFilter, onChoo
   const forget = (name: string, query: Record<string, string[]>): void => {
     void remove
       .mutateAsync(name)
-      .then(() => say(t("menu.forgot", { name }), () => void save.mutateAsync({ name, query })))
+      .then(() => say(t("menu.forgot", { name }), () => save.mutateAsync({ name, query })))
       .catch(tellFailed);
   };
-  const tellFailed = (error: unknown): void =>
-    say(t("keep.failed", { error: error instanceof Error ? error.message : String(error) }));
+  /** Kept under a name that is taken, it takes that one's place; taking it back brings the earlier one. */
+  const keep = (name: string): void => {
+    const was = views.find((view) => fold(view.name) === fold(name));
+    void save
+      .mutateAsync({ name, query: viewQuery(params) })
+      .then(() =>
+        say(t(was ? "keep.replaced" : "keep.saved", { name }), () =>
+          was ? save.mutateAsync(was) : remove.mutateAsync(name),
+        ),
+      )
+      .catch(tellFailed);
+  };
+  const tellFailed = (error: unknown): void => say(t("keep.failed", { error: reasonOf(error) }));
   return (
     <>
       <Menu label={t("menu.label")}>
@@ -76,10 +88,7 @@ export function ListMenu({ params, isNarrowed, isByDay, onSort, onFilter, onChoo
           onClose={() => setKeeping(false)}
           onKeep={(name) => {
             setKeeping(false);
-            void save
-              .mutateAsync({ name, query: viewQuery(params) })
-              .then(() => say(t("keep.saved", { name })))
-              .catch(tellFailed);
+            keep(name);
           }}
         />
       ) : null}

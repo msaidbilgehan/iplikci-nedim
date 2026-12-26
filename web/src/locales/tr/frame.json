@@ -21,6 +21,7 @@
   "message": {
     "label": "Yapılan",
     "undo": "Geri al",
+    "undoFailed": "Geri alınamadı: {{error}}",
     "close": "Kapat"
   },
   "away": {

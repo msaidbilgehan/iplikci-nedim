@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
 import { useQuestions } from "../../api/queries";
+import type { HandMove } from "../../api/types";
 import { dayName, monthName, near } from "../lib/days";
 import { exact, sum, whole } from "../lib/money";
 import { accountName, shortName } from "../lib/names";
@@ -146,14 +147,7 @@ function useTitle({ kind, question, todos }: Ask, today: string): [title: string
     case "name":
       return [t("name.title"), t("name.hint")];
     case "due":
-      return due
-        ? [
-            t("due.title", { card: shortName(due.title), day: near(due.day, today) }),
-            due.minimum
-              ? t("due.hintLeast", { amount: whole(due.amount), least: whole(due.minimum) })
-              : t("due.hint", { amount: whole(due.amount) }),
-          ]
-        : ["", ""];
+      return due ? titleOfDue(due, today, t) : ["", ""];
     case "stopped":
       return [alert?.title ?? "", t("stopped.hint")];
     case "after_cancel":
@@ -202,6 +196,21 @@ function useTitle({ kind, question, todos }: Ask, today: string): [title: string
   }
 }
 
+type Translate = ReturnType<typeof useTranslation<"asks">>["t"];
+
+/** When a payment is due, or was; with what is asked in all, and the least of it. */
+function titleOfDue(due: HandMove, today: string, t: Translate): [title: string, hint: string] {
+  const card = shortName(due.title);
+  const asked = {
+    amount: whole(due.whole ?? due.amount),
+    least: due.minimum ? whole(due.minimum) : "",
+  };
+  return [
+    due.late ? t("due.titleLate", { card, day: dayName(due.late, today) }) : t("due.title", { card, day: near(due.day, today) }),
+    due.minimum ? t("due.hintLeast", asked) : t("due.hint", asked),
+  ];
+}
+
 function Answer({ ask, today, tag, ...answering }: AskProps & Answering & { tag: string }) {
   const { due, alert, series, rows, income } = ask.question;
   const [row, ...others] = rows;
@@ -219,7 +228,15 @@ function Answer({ ask, today, tag, ...answering }: AskProps & Answering & { tag:
     case "twice":
       return row ? <TwiceAnswer rows={[row, ...others]} today={today} tag={tag} {...answering} /> : null;
     case "refund":
-      return row ? <RefundAnswer rows={[row, ...others]} today={today} tag={tag} {...answering} /> : null;
+      return row ? (
+        <RefundAnswer
+          rows={[row, ...others]}
+          today={today}
+          tag={tag}
+          notedAt={ask.question.noted_at}
+          {...answering}
+        />
+      ) : null;
     case "income":
       return income ? <IncomeAnswer candidate={income} {...answering} /> : null;
     case "what":

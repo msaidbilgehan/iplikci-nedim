@@ -5,13 +5,14 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useDashboard, useInHand, useNow, useSetup } from "../../api/queries";
+import type { InHand } from "../../api/types";
 import { type Holdings, readHoldings, saveHoldings } from "../../lib/preferences";
 import { useWide } from "../parts/hooks";
 import { Title } from "../parts/Title";
 import { Waiting } from "../parts/Waiting";
 import { isFirstDay } from "./firstDay";
 import { Hanging } from "./Hanging";
-import { Headline } from "./Headline";
+import { Headline, Unknown } from "./Headline";
 import { Lying } from "./Lying";
 import { Nedim } from "./Nedim";
 import { leftWith, stepsOf } from "./picture";
@@ -62,13 +63,25 @@ function TodayWithMoney() {
       </div>
     );
   }
-  const left = leftWith(hand, steps);
   const count = (): void => {
     const next = counted === "all" ? "tl" : "all";
     saveHoldings(next);
     setCounted(next);
   };
   const hasOther = hand.counted === "tl" || hand.other.minor > 0;
+  const nedim = <Nedim sayings={sayings} />;
+  if (!hand.is_known) {
+    return (
+      <>
+        <div className="field today plain-head">
+          <Unknown isTl={hand.counted === "tl"} onCount={count} />
+          {nedim}
+        </div>
+        <Under found={found} hand={hand} isWide={isWide} />
+      </>
+    );
+  }
+  const left = leftWith(hand, steps);
   const headline = (
     <Headline
       hand={hand}
@@ -79,7 +92,6 @@ function TodayWithMoney() {
       wish={<WishLine hand={hand} terms={terms} wish={wish} onWish={setWish} />}
     />
   );
-  const nedim = <Nedim sayings={sayings} />;
   return (
     <>
       <div className="field today">
@@ -93,12 +105,25 @@ function TodayWithMoney() {
           </Hanging>
         )}
       </div>
-      <div className="paper two">
-        <Questions found={found} today={hand.today} />
-        {isWide ? <Ahead hand={hand} /> : null}
-        <Latest today={hand.today} />
-        <ThisMonth />
-      </div>
+      <Under found={found} hand={hand} isWide={isWide} />
     </>
+  );
+}
+
+interface UnderProps {
+  found: ReturnType<typeof useAsks>;
+  hand: InHand;
+  isWide: boolean;
+}
+
+/** What stands under the thread; on a phone the thread itself tells what is ahead, when there is one. */
+function Under({ found, hand, isWide }: UnderProps) {
+  return (
+    <div className="paper two">
+      <Questions found={found} today={hand.today} />
+      {isWide || !hand.is_known ? <Ahead hand={hand} /> : null}
+      <Latest today={hand.today} />
+      <ThisMonth />
+    </div>
   );
 }

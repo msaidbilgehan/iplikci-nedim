@@ -151,7 +151,8 @@ describe("Düzenli: one payment", () => {
     ).toBeVisible();
     expect(sent).toEqual([{ action: "ended", merchant: "Örnek Müzik", month: "2026-10" }]);
     await user.click(screen.getByRole("button", { name: "Geri al" }));
-    await waitFor(() => expect(sent[1]).toEqual({ action: "write", content: CATEGORY_RULES.content }));
+    // That one change alone, whatever was written since.
+    await waitFor(() => expect(sent[1]).toMatchObject({ action: "take_back" }));
   });
 
   it("warns that a payee's every payment ends with it", async () => {

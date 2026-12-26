@@ -22,7 +22,7 @@ const ENDED_DIFF = [
 ].join("\n");
 
 function change(diff: string, saved = false): RuleChange {
-  return { content: "", diff, changed: 0, moves: [], examples: [], saved, backup: saved ? "personal 1.yaml" : "" };
+  return { content: "", before: "", diff, changed: 0, moves: [], examples: [], saved, backup: saved ? "personal 1.yaml" : "" };
 }
 
 /** The rule edits the screen previews and saves, as the service received them. */

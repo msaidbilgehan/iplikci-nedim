@@ -25,6 +25,7 @@ const KINDS: Readonly<Record<Exclude<Shown, "unread">, readonly string[]>> = {
   statements: ["card_statement", "account_statement", "invoice"],
   messages: ["receipt", "notice"],
 };
+const SHOWN: readonly Shown[] = ["statements", "messages", "unread"];
 const CHIPS = ["account", "bank", "source"] as const;
 type Way = "email" | "upload" | "inbox" | "import" | "telegram";
 const WAYS: Readonly<Record<Way, IconName>> = {
@@ -126,10 +127,13 @@ export function Arrived({ today }: { today: string }) {
                 <Paper key={item.sha256} item={item} today={today} />
               ))}
             </ol>
+          ) : q ? (
+            <>
+              <Nothing>{t("list.noneFound", { text: q, where: t(`list.where.${shown}`) })}</Nothing>
+              <OtherTabs q={q} params={params} shown={shown} onShow={setParams} />
+            </>
           ) : (
-            <Nothing>
-              {q ? t("list.noneFound", { text: q }) : t(shown === "unread" ? "list.noneUnread" : "list.none")}
-            </Nothing>
+            <Nothing>{t(shown === "unread" ? "list.noneUnread" : "list.none")}</Nothing>
           )
         ) : (
           <Waiting query={list} lines={8} />
@@ -154,6 +158,38 @@ const Nothing = ({ children }: { children: ReactNode }) => (
     {children}
   </p>
 );
+
+interface OtherTabsProps {
+  q: string;
+  params: URLSearchParams;
+  shown: Shown;
+  onShow: (next: URLSearchParams) => void;
+}
+
+/** The search looks in one of the three at a time: how many the others have of it, each a press away. */
+function OtherTabs({ q, params, shown, onShow }: OtherTabsProps) {
+  const others = SHOWN.filter((one) => one !== shown);
+  return (
+    <div className="buttons">
+      {others.map((one) => (
+        <OtherTab key={one} q={q} params={showing(params, one)} shown={one} onShow={onShow} />
+      ))}
+    </div>
+  );
+}
+
+function OtherTab({ q, params, shown, onShow }: OtherTabsProps) {
+  const { t } = useTranslation("papers");
+  const first = useDocuments(queryOf(params)).data?.pages[0];
+  const count = first?.items.length ?? 0;
+  return count > 0 ? (
+    <button type="button" className="button" onClick={() => onShow(params)}>
+      {t(`list.${shown}`)}: {count}
+      {first?.next ? "+" : ""}
+      <span className="sr">, “{q}”</span>
+    </button>
+  ) : null;
+}
 
 /** What the page before said: a document that went to the Trash from its own page (Paper.tsx). */
 function useSaid(): void {
