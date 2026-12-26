@@ -821,8 +821,8 @@ Teknoloji ADR-0008'dedir. Ekranlar ve davranışları [features.md](features.md)
   - Windows: oturum açılışında başlayan görev,
   - Linux: kullanıcı systemd birimi.
 - Servis kurulu sürümü çalıştırır, geliştirme klasörünü asla çalıştırmaz.
-- Program kendini günceller (ADR-0022, `app/update`): her gün 05.00'ten sonra GitHub'daki son sürümün imzalı
-  bildirgesine bakar; ayar `auto` ise yeni sürümü indirir, boyutunu ve SHA-256'sını denetler, yedek alır, yerine koyar
+- Program kendini günceller (ADR-0022, `app/update`): üç saatte bir GitHub'daki son sürümün imzalı bildirgesine bakar;
+  ayar `auto` ise yeni sürümü indirir, boyutunu ve SHA-256'sını denetler, yedek alır, yerine koyar
   ve 75 koduyla yeniden başlar. Yeni sürüm açılırken sonucu `run/guncelleme.json`'a yazar ve eskinin dosyalarını
   kaldırır. Elle kurulan kopya yalnızca haber verir. Yeni paketi elle açmak da güncellemedir.
 - Geliştiriciler servisi `uv run iplikci servis calistir` ile ön planda çalıştırır.

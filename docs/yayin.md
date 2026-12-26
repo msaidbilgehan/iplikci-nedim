@@ -23,8 +23,8 @@ terminal kullanmaz.
    - **magaza:** `CWS_ITEM_ID` tanımlıysa `packaging/chrome_store.py` eklentiyi mağazaya yükler ve incelemeye
      gönderir; sürümü mağazadakinden yeni değilse yüklemez. Daha eski bir sürüm incelemedeyse hiçbir şey yüklemez ve iş
      başarısız olur: inceleme bitince bu iş yeniden çalıştırılır (Actions → çalışma → "Re-run failed jobs").
-4. Kurulu kopyalar ertesi sabah (05.00'ten sonraki ilk fırsatta) yeni sürümü bulur. Ayarları "Kendiliğinden kur" ise
-   önce yedek alır, sonra kurar.
+4. Kurulu kopyalar üç saatte bir bakar ve yeni sürümü bulur. Ayarları "Kendiliğinden kur" ise önce yedek alır, sonra
+   kurar.
 
 İş akışı elle de çalıştırılabilir (`workflow_dispatch`): o zaman yalnızca derler, dosyaları iki hafta saklar ve hiçbir
 şey yayımlamaz.
