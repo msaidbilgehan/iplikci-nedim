@@ -4,6 +4,9 @@
 # yazılarında aranır: yer, kişi, kategori, hesap, açıklama, not, etiket. Tırnak içindeki söz de hep yazı olarak aranır:
 # "kasım". Ay adları ("kasım", "kasımda", "12 kasım 2025"), yıllar, tarihler ve tutarın kendisi kendiliğinden anlaşılır.
 
+# Aşağıdaki sözlerden biriyle başlayan ama bir yerin ya da ödemenin adı olanlar: yazı olarak aranır.
+adlar: [gelir idaresi, gelir vergisi, zorunlu deprem, zorunlu trafik]
+
 # Bugüne göre günler: anlamı: [onu söyleyen sözler]
 günler:
   bugün: [bugün, bugünkü, bugünküler]

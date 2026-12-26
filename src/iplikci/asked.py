@@ -177,6 +177,7 @@ class Vocabulary:
     days: Mapping[Phrase, str]  # the phrase to its meaning's name: "geçen ay"
     spans: Mapping[Phrase, str]  # "gün", "hafta", "ay", "yıl"
     amounts: Mapping[str, frozenset[Phrase]]  # each of the file's own names to its phrases
+    names: Mapping[Phrase, str]  # names that begin with a word of the others: looked for as written
     movements: Mapping[Phrase, Meaning]
     longest: int = field(default=1)  # the most words a phrase has
 
@@ -222,12 +223,14 @@ def vocabulary() -> Vocabulary:
     for item in cast(list[dict[str, Any]], data["hareketler"]):
         movements |= dict.fromkeys(map(_phrase, cast(list[object], item["sözler"])), _meaning(item))
     days = by_phrase("günler")
+    names = {_phrase(name): str(name) for name in cast(list[object], data["adlar"])}
     return Vocabulary(
         days=days,
         spans=by_phrase("süreler"),
         amounts={name: frozenset(_phrase(word) for word in words) for name, words in amounts.items()},
+        names=names,
         movements=movements,
-        longest=max(len(phrase) for phrase in (*days, *movements)),
+        longest=max(len(phrase) for phrase in (*days, *movements, *names)),
     )
 
 
@@ -287,7 +290,7 @@ class _Reader:
 
     def _at(self, at: int) -> Read:
         word = self.words[at]
-        if not word.quoted:
+        if not word.quoted and self._phrase(at, self.vocabulary.names) is None:
             for read in (self._days, self._bounds, self._movement):
                 found = read(at)
                 if found is not None:
@@ -414,8 +417,11 @@ class _Reader:
         return None if days is None else (days, _span_said(days), 1)
 
     def _year_at(self, at: int) -> tuple[int, int] | None:
-        """The year the words from a place on say, and how many they are: "2025", "2025 yılının", "geçen yıl"."""
+        """The year the words from a place on say, and how many they are: "2025", "2025 yılının", "geçen yıl"; none
+        in "2025 TL" and "2025 üstü", which are amounts."""
         found = _YEAR.match(self._word(at))
+        if found is not None and (_LIRA.match(self._word(at + 1)) or self._bounds(at) is not None):
+            return None
         if found is not None:
             used = 2 if _OF_YEAR.match(self._word(at + 1)) else 1
             return (int(found.group(1)), used) if int(found.group(1)) <= self.today.year else None
@@ -424,7 +430,7 @@ class _Reader:
 
     def _year(self, at: int) -> tuple[Days, str, int] | None:
         found = self._year_at(at)
-        if found is None or self._bounds(at) is not None:  # "2020 üstü" is an amount
+        if found is None:
             return None
         year, used = found
         return (date(year, 1, 1), date(year, 12, 31)), str(year), used

@@ -113,6 +113,7 @@ def test_a_month_and_a_word_are_both_needed():
         ("349,90", "349,90 TL", ["349.90"], ["349", "349.91"]),
         ("349 TL", "349 TL", ["349", "349.90"], ["350"]),
         ("2020 üstü", "2.020 TL ve üstü", ["2020"], ["2019"]),
+        ("2025 TL", "2.025 TL", ["2025"], ["2024"]),  # money, said so: no year
     ],
 )
 def test_amounts_are_understood_with_the_words_beside_them(search, name, kept, left_out):
@@ -151,6 +152,19 @@ def test_what_a_movement_is_is_understood(search, name, row):
     assert said(search) == name
     assert finds(search, row)
     assert not finds(search, Row(kind=TransactionKind.CASH_ADVANCE))
+
+
+def test_an_amount_that_looks_like_a_year_beside_a_month_is_still_an_amount():
+    assert said("ekim 2025 tl") == "Ekim 2026 + 2.025 TL"
+    assert said("ekim 2025 üstü") == "Ekim 2026 + 2.025 TL ve üstü"
+    assert said("ekim 2025") == "Ekim 2025"
+
+
+@pytest.mark.parametrize("search", ["gelir idaresi", "Gelir Vergisi 2. taksit", "zorunlu deprem sigortası"])
+def test_a_name_that_begins_with_an_understood_word_is_looked_for_as_written(search):
+    assert "Gelenler" not in said(search) and "Gerekliler" not in said(search)
+    assert finds(search, Row(fold(search), kind=TransactionKind.PURCHASE, installment="2/3"))
+    assert said("gelir ekim") == "Gelenler + Ekim 2026"  # the word itself is understood as before
 
 
 def test_a_comma_leaves_each_part_its_own_days():
