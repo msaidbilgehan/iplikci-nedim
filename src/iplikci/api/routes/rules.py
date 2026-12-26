@@ -80,12 +80,22 @@ class WriteRulesIn(BaseModel):
     content: str = Field(max_length=1_000_000)
 
 
+class TakeBackIn(BaseModel):
+    """One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in
+    the file since stays; refused when the change's own lines have changed."""
+
+    action: Literal["take_back"]
+    content: str = Field(max_length=1_000_000)
+    before: str = Field(max_length=1_000_000)
+
+
 class MerchantRuleIn(BaseModel):
     """A named merchant under a category: its rows get the category ("bu işyerini her zaman X say")."""
 
     action: Literal["merchant"]
     category: Name
     merchant: Name
+    only: bool = False  # under this category alone: what the file says of it under others moves here
     patterns: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(min_length=1, max_length=20)
     necessity: Necessity | None = None  # the merchant's own level, when it differs from its category's
 
@@ -140,7 +150,15 @@ class MerchantNecessityIn(BaseModel):
 
 
 RuleChangeIn = Annotated[
-    WriteRulesIn | MerchantRuleIn | EndedIn | NotEndedIn | IncomeIn | NotIncomeIn | CommitmentIn | MerchantNecessityIn,
+    WriteRulesIn
+    | TakeBackIn
+    | MerchantRuleIn
+    | EndedIn
+    | NotEndedIn
+    | IncomeIn
+    | NotIncomeIn
+    | CommitmentIn
+    | MerchantNecessityIn,
     Field(discriminator="action"),
 ]
 
@@ -170,6 +188,7 @@ class CategoryMoveOut(BaseModel):
 
 class RuleChangeOut(BaseModel):
     content: str  # the rule file the change makes
+    before: str  # the file it is made from; with content, it takes the change back (take_back)
     diff: str  # against the file now, as a unified diff
     changed: int  # rows whose category, necessity, kind or merchant name it changes
     moves: list[CategoryMoveOut]  # the most rows first
@@ -190,6 +209,7 @@ def _out(change: Change) -> RuleChangeOut:
 
     return RuleChangeOut(
         content=change.content,
+        before=change.before,
         diff=change.diff,
         changed=change.changed,
         moves=[
@@ -216,8 +236,10 @@ def _text(ws: Workspace, analysis: Analysis, body: RuleChangeIn) -> str:
     match body:
         case WriteRulesIn():
             return body.content
+        case TakeBackIn():
+            return rules.take_back(ws, body.content, body.before)
         case MerchantRuleIn():
-            return rules.merchant_rule(ws, body.category, body.merchant, body.patterns, body.necessity)
+            return rules.merchant_rule(ws, body.category, body.merchant, body.patterns, body.necessity, body.only)
         case EndedIn():
             return rules.ended(ws, analysis.dataset, body.merchant, body.month, body.note)
         case NotEndedIn():

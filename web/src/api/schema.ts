@@ -1092,6 +1092,8 @@ export interface HandMoveOut {
   expected: boolean;
   asked: boolean;
   minimum: MoneyOut | null;
+  whole: MoneyOut | null;
+  late: string | null;
   basis: string;
   row: string;
   series: string;
@@ -1155,6 +1157,7 @@ export interface InHandOut {
   last: string;
   guess_from: string;
   counted: Counted;
+  is_known: boolean;
   now: MoneyOut;
   opening: MoneyOut;
   days: BalanceOut[];
@@ -1410,6 +1413,7 @@ export interface MerchantRuleIn {
   action: "merchant";
   category: string;
   merchant: string;
+  only?: boolean;
   patterns: string[];
   necessity?: Necessity | null;
 }
@@ -2152,6 +2156,7 @@ export interface RowOut {
 
 export interface RuleChangeOut {
   content: string;
+  before: string;
   diff: string;
   changed: number;
   moves: CategoryMoveOut[];
@@ -2544,6 +2549,16 @@ export interface TableOut {
 export interface TagOut {
   tag: string;
   count: number;
+}
+
+/**
+ * One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in the
+ * file since stays; refused when the change's own lines have changed.
+ */
+export interface TakeBackIn {
+  action: "take_back";
+  content: string;
+  before: string;
 }
 
 export interface TelegramCheckOut {

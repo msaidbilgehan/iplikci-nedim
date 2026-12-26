@@ -50,6 +50,7 @@ __all__ = [
     "preview",
     "read",
     "save",
+    "take_back",
 ]
 
 RULES_CHANGED = "rules.categories_changed"
@@ -118,6 +119,7 @@ class Move:
 @dataclass(frozen=True, slots=True)
 class Change:
     content: str  # the rule file the change makes
+    before: str  # the file it was made from: with content, what takes the change back (take_back)
     diff: str  # against the file now
     changed: int  # rows whose category, necessity, kind or merchant name it changes
     moves: list[Move]
@@ -255,7 +257,7 @@ def preview(ws: Workspace, before: Dataset, text: str) -> Change:
     old = _personal(ws)
     rules = _checked(ws, text)
     changed, moves, examples = _effect(before, _ledger(ws, rules))
-    return Change(text, rulefile.diff(old, text, ws.rules.name), changed, moves, examples, False, "")
+    return Change(text, old, rulefile.diff(old, text, ws.rules.name), changed, moves, examples, False, "")
 
 
 # One change of the rule file at a time: the service's threads by this lock, the other processes (the command line,
@@ -288,6 +290,7 @@ def save(ws: Workspace, current: Current, text: str | Callable[[], str], actor: 
     background.request_refresh(ws)
     return Change(
         new,
+        old,
         rulefile.diff(old, new, ws.rules.name),
         changed,
         moves,
@@ -304,13 +307,24 @@ def _edited(edit: Callable[[], str]) -> str:
         raise RulesError(str(exc)) from exc
 
 
+def take_back(ws: Workspace, made: str, before: str) -> str:
+    """The user's rules without one change they were given (Change.content and Change.before), what was written
+    elsewhere in the file since kept."""
+    return _edited(lambda: rulefile.take_back(_personal(ws), made, before))
+
+
 def merchant_rule(
-    ws: Workspace, category: str, merchant: str, patterns: list[str], necessity: Necessity | None = None
+    ws: Workspace,
+    category: str,
+    merchant: str,
+    patterns: list[str],
+    necessity: Necessity | None = None,
+    only: bool = False,
 ) -> str:
     """The user's rules with a named merchant under category ("bu işyerini her zaman X say"), and, when necessity is
-    given, the merchant's own level of necessity."""
+    given, the merchant's own level of necessity. only: under no other category of the file any more."""
     homes = Categorizer.from_layers(*_layers(_personal(ws), ws.rules.name)).categories
-    text = _edited(lambda: rulefile.add_merchant_rule(_personal(ws), category, merchant, patterns, homes))
+    text = _edited(lambda: rulefile.add_merchant_rule(_personal(ws), category, merchant, patterns, homes, only))
     if necessity is not None:
         text = _edited(lambda: rulefile.set_merchant_necessity(text, merchant, NECESSITY[necessity]))
     return text

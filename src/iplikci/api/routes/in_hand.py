@@ -34,6 +34,8 @@ class HandMoveOut(BaseModel):
     expected: bool  # it has not happened yet, as far as the documents tell
     asked: bool  # expected, and a document asks for it: a statement's due date, a bill
     minimum: MoneyOut | None  # a card due's minimum payment
+    whole: MoneyOut | None  # what a card's statement asks in all, when amount is the part the user usually pays
+    late: date | None  # the day it was expected on, when the documents passed that day without it
     basis: str  # what an expected one rests on
     row: str  # a past one's fingerprint; "" for an expected one
     series: str  # the regular payment or income an expected one continues; "" for none
@@ -63,6 +65,7 @@ class InHandOut(BaseModel):
     last: date  # the last day the money has to last: the day before the next income, or the 30th day
     guess_from: date  # the first day that is an estimate: after today, or the first one with something unseen yet
     counted: Counted
+    is_known: bool  # a counted account has a balance: without one there is no saying what is in hand, or left
     now: MoneyOut  # today, as far as the documents tell; the line's today counts what was expected since them too
     opening: MoneyOut  # at the end of the day before start: what the first day's income joined
     days: list[BalanceOut]  # at each day's end, from start to end
@@ -89,6 +92,8 @@ def hand_move_out(m: Move, labels: dict[str, str]) -> HandMoveOut:
         expected=m.expected,
         asked=m.asked,
         minimum=money(m.minimum) if m.minimum is not None else None,
+        whole=money(m.whole) if m.whole is not None else None,
+        late=m.late,
         basis=m.basis,
         row=m.row,
         series=m.series,
@@ -129,6 +134,7 @@ def the_money_in_hand(request: Request, counted: Counted = Counted.ALL) -> InHan
         last=found.last,
         guess_from=found.guess_from,
         counted=found.counted,
+        is_known=found.is_known,
         now=money(found.now),
         opening=money(found.opening),
         days=[BalanceOut(day=day, balance=money(value)) for day, value in found.days],

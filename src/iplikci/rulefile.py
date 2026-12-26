@@ -12,10 +12,13 @@ import json
 import os
 import re
 import tempfile
-from collections.abc import Mapping
+import textwrap
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 
 import yaml
 
@@ -121,17 +124,62 @@ def _add_category(lines: list[str], category: str, group: str) -> list[str]:
     return [*lines, *gap, f"{_scalar(group, key=True)}:\n", entry]
 
 
+def _patterns(entry: list[str]) -> list[str]:
+    """The patterns of a named merchant's entry, on one line or listed under it."""
+    try:
+        read: object = yaml.safe_load(textwrap.dedent("".join(entry)))
+    except yaml.YAMLError:
+        return []
+    value = next(iter(cast(dict[object, object], read).values()), None) if isinstance(read, dict) else None
+    listed: list[object] = [value] if isinstance(value, str) else cast(list[object], value) if value else []
+    return [str(pattern) for pattern in listed]
+
+
+def _take_out(lines: list[str], category: str, merchant: str) -> tuple[list[str], list[str]]:
+    """(the lines without what they say of a merchant under any category but this one, its patterns there)."""
+    kept: list[str] = []
+    moved: list[str] = []
+    is_category = False  # whether the lines are under a category other than this one
+    group = ""
+    i = 0
+    while i < len(lines):
+        key, level = _key(lines[i]) if _is_content(lines[i]) else None, _indent(lines[i])
+        if key is not None and level == 0:
+            group, is_category = key, False
+        elif key is not None and level == 2:
+            is_category = not group.startswith("_") and fold(key) != fold(category)
+        elif key is not None and level == 4 and is_category and fold(key) == fold(merchant):
+            end = _block_end(lines, i)
+            moved += _patterns(lines[i:end])
+            i = end
+            continue
+        kept.append(lines[i])
+        i += 1
+    return kept, moved
+
+
 def add_merchant_rule(
-    text: str, category: str, merchant: str, patterns: list[str], homes: Mapping[str, str] | None = None
+    text: str,
+    category: str,
+    merchant: str,
+    patterns: list[str],
+    homes: Mapping[str, str] | None = None,
+    only: bool = False,
 ) -> str:
     """Add a named merchant (or more patterns for one) to a category. Named rules are tried before every keyword,
     in file order. homes (category -> group, e.g. the categorizer's categories) lets the rule go to a category the
-    file does not have yet: one of the rules shipped with the app."""
+    file does not have yet: one of the rules shipped with the app. only: the merchant counts as this and nothing else,
+    so what the file says of it under other categories moves here, its patterns with it; left there, an earlier entry
+    stands before this one and nothing changes."""
     patterns = [p.strip() for p in patterns if p.strip()]
     if not merchant.strip() or not patterns:
         raise ValueError("işyeri adı ve en az bir desen gerekli")
     merchant = merchant.strip()
     lines = _lines(text)
+    if only:
+        lines, moved = _take_out(lines, category, merchant)
+        known = {fold(p) for p in patterns}
+        patterns += [p for p in moved if fold(p) not in known]
     start = _find_category(lines, category)
     if start is None:
         home = next(((c, g) for c, g in (homes or {}).items() if fold(c) == fold(category)), None)
@@ -169,6 +217,85 @@ def add_merchant_rule(
     line = " " * 4 + f"{_scalar(merchant, key=True)}: [{', '.join(_scalar(p) for p in patterns)}]\n"
     lines.insert(insert, line)
     return "".join(lines)
+
+
+def _entries(text: str) -> list[str]:
+    """The lines of a text, each with the blank lines above it: a block comes and goes with the one before it, which
+    keeps two blocks side by side apart."""
+    found: list[str] = []
+    blank = ""
+    for line in _lines(text):
+        if line.strip():
+            found.append(blank + line)
+            blank = ""
+        else:
+            blank += line
+    return [*found, blank] if blank else found
+
+
+_Span = tuple[int, int, list[str]]  # entries [a, b) of a text, and what takes their place
+
+
+def _spans(old: list[str], new: list[str]) -> list[_Span]:
+    """What turns old into new."""
+    found = difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
+    return [(a, b, new[c:d]) for tag, a, b, c, d in found if tag != "equal"]
+
+
+def _written(entry: str) -> str:
+    return entry.splitlines()[-1] if entry.strip() else ""
+
+
+def _needed(entries: list[str], spans: Iterable[_Span]) -> set[int]:
+    """The entries that something written under them since (spans) still hangs from: its group, its category, its
+    section, with the comment lines above them."""
+    found: set[int] = set()
+    for start, end, new in spans:
+        first = next((line for line in map(_written, new) if _is_content(line)), None)
+        if first is None or start != end:
+            continue
+        level = _indent(first)
+        for i in range(start - 1, -1, -1):  # upwards: each line less deep than the ones below it so far is a parent
+            line = _written(entries[i])
+            if _is_content(line) and _indent(line) < level:
+                level = _indent(line)
+                found.add(i)
+                above = i - 1
+                while above >= 0 and _written(entries[above]).lstrip().startswith("#"):
+                    found.add(above)
+                    above -= 1
+            if level == 0:
+                break
+    return found
+
+
+def take_back(now: str, made: str, before: str) -> str:
+    """The file as it is now without one earlier change (it made `made` of `before`), what was written elsewhere since
+    kept: two answers in a row stand in one file, and taking the first back must not lose the second. A group or a
+    category the change made stays while something written since is in it.
+
+    Raises:
+        ValueError: the change's own lines have changed since; what is left of it cannot be told.
+    """
+    entries = _entries(made)
+    back, since = _spans(entries, _entries(before)), _spans(entries, _entries(now))
+    gone = {i for a, b, _ in back for i in range(a, b)}
+    changed = {i for a, b, _ in since for i in range(a, b)}
+    if gone & changed:
+        raise ValueError("kural o zamandan beri değişti; geri almadan önce Kurallar'dan bakın")
+    kept = gone & _needed(entries, since)
+    names = {(_key(_written(entries[i])), _indent(_written(entries[i]))) for i in kept} - {(None, 0)}
+    put: dict[int, list[str]] = defaultdict(list)
+    for a, _, new in back:  # an empty category comes back as it was ("Kira: {}") only while it is empty
+        put[a] += [entry for entry in new if (_key(_written(entry)), _indent(_written(entry))) not in names]
+    for a, _, new in since:
+        put[a] += new
+    out: list[str] = []
+    for i in range(len(entries) + 1):
+        out += put[i]
+        if i < len(entries) and i not in changed and (i not in gone or i in kept):
+            out.append(entries[i])
+    return "".join(out)
 
 
 def add_ended(text: str, merchant: str, month: str, note: str = "") -> str:

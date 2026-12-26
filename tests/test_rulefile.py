@@ -1,6 +1,7 @@
 """Editing the user's rule file as text: the user's comments and layout survive every change."""
 
 from decimal import Decimal
+from itertools import permutations
 
 import pytest
 import yaml
@@ -139,3 +140,76 @@ def test_a_commitment_category_is_added_once_and_taken_off_whatever_the_lists_st
     assert "Dijital Abonelikler" not in (yaml.safe_load(back)["_düzenli"] or [])
     with pytest.raises(ValueError, match="düzenli ödeme kategorisi olarak yazılı değil"):
         rulefile.remove_regular(back, "Dijital Abonelikler")
+
+
+def test_a_place_that_counts_as_one_thing_alone_moves_there_with_its_patterns():
+    """A place taught once could never be taught again: its earlier entry stood before the new one (v1.3.0's review)."""
+    first = rulefile.add_merchant_rule(RULES, "Kafe & Kahve", "Örnek Kahve", ["ORNEKKAHVE"])
+    text = rulefile.add_merchant_rule(first, "Market & Gıda", "örnek kahve", ["ORNEK KAHVE"], only=True)
+    data = yaml.safe_load(text)["Yeme & İçme"]
+    assert "Örnek Kahve" not in data["Kafe & Kahve"]
+    assert data["Market & Gıda"]["örnek kahve"] == ["ORNEK KAHVE", "ORNEKKAHVE"]
+    assert data["Kafe & Kahve"]["_"] == ["KAHVE"]  # what is not the place's stays
+    # Under its own category it is a known merchant, and a listed entry is read as one on a line is.
+    again = rulefile.add_merchant_rule(text, "Market & Gıda", "Örnek Kahve", ["ORNK KHV"], only=True)
+    assert yaml.safe_load(again)["Yeme & İçme"]["Market & Gıda"]["örnek kahve"][-1] == "ORNK KHV"
+    listed = "Yeme & İçme:\n  Kafe & Kahve:\n    Örnek Kahve:\n      - ORNEK KAHVE\n      - KHV\n  Market & Gıda: {}\n"
+    moved = yaml.safe_load(rulefile.add_merchant_rule(listed, "Market & Gıda", "Örnek Kahve", ["KHV"], only=True))
+    assert moved == {"Yeme & İçme": {"Kafe & Kahve": None, "Market & Gıda": {"Örnek Kahve": ["KHV", "ORNEK KAHVE"]}}}
+
+
+def test_one_change_is_taken_back_and_the_ones_after_it_stay():
+    """Two answers in a row write one file: taking the first back put the whole earlier file back, and the second
+    answer was lost (v1.3.0's review)."""
+    first = rulefile.add_merchant_rule(RULES, "Kafe & Kahve", "Kahve Durağı", ["KAHVE DURAGI"])
+    second = rulefile.add_merchant_rule(first, "Kafe & Kahve", "Kahve Evi", ["KAHVE EVI"])
+    third = rulefile.add_income(second, "Örnek İşveren", Decimal(40000), "TRY", 5)
+    text = rulefile.take_back(third, first, RULES)
+    assert "Kahve Durağı" not in text and "Kahve Evi: [KAHVE EVI]" in text and "Örnek İşveren" in text
+    assert rulefile.take_back(first, first, RULES) == RULES  # nothing came after it
+    # The other way round: the later one goes, the earlier stays.
+    assert rulefile.take_back(third, second, first) == rulefile.add_income(
+        first, "Örnek İşveren", Decimal(40000), "TRY", 5
+    )
+    # What it took out comes back beside what was written since.
+    ended = rulefile.remove_ended(RULES, "Eski Abonelik")
+    later = rulefile.add_merchant_rule(ended, "Kafe & Kahve", "Kahve Evi", ["KAHVE EVI"])
+    back = rulefile.take_back(later, ended, RULES)
+    assert "  Eski Abonelik: 2025-01  # örnek not\n" in back and "Kahve Evi" in back
+
+
+@pytest.mark.parametrize("start", [RULES, "", "# Kurallarım\n\nYeme & İçme:\n  Kafe & Kahve: {}\n"])
+def test_changes_are_taken_back_in_any_order(start):
+    """Each answer may stand on a group or a category an earlier one made: it stays until nothing is in it."""
+
+    def said(text: str) -> dict:  # what the file says; a heading left empty says nothing
+        read = yaml.safe_load(text) or {}
+        found = {k: {c: m for c, m in v.items() if m} for k, v in read.items() if isinstance(v, dict)}
+        return {k: v for k, v in found.items() if v}
+
+    homes = {"Kafe & Kahve": "Yeme & İçme", "Market & Gıda": "Yeme & İçme"}
+    edits = [
+        lambda text: rulefile.add_merchant_rule(text, "Kafe & Kahve", "Kahve Durağı", ["KAHVE DURAGI"], homes),
+        lambda text: rulefile.add_merchant_rule(text, "Market & Gıda", "Örnek Market", ["ORNEK MARKET"], homes),
+        lambda text: rulefile.add_income(text, "Örnek İşveren", Decimal(40000), "TRY", 5),
+        lambda text: rulefile.add_ended(text, "Örnek Dergi", "2026-10"),
+    ]
+    made, text = [], start
+    for change in edits:
+        after = change(text)
+        made.append((after, text))
+        text = after
+    for order in permutations(made):
+        now = text
+        for after, before in order:
+            now = rulefile.take_back(now, after, before)
+            rulefile.validate(now)
+        assert said(now) == said(start)
+        assert now == start or start == ""
+
+
+def test_a_change_whose_own_line_changed_since_is_not_taken_back():
+    made = rulefile.add_income(RULES, "Örnek İşveren", Decimal(40000), "TRY", 5)
+    raised = rulefile.add_income(made, "Örnek İşveren", Decimal(45000), "TRY", 5)
+    with pytest.raises(ValueError, match="o zamandan beri değişti"):
+        rulefile.take_back(raised, made, RULES)

@@ -135,6 +135,48 @@ def test_an_income_is_declared_monthly_at_its_amount_and_day_and_taken_back(clie
     assert unknown.status_code == 400 and "gelen bir gelir işlemlerde yok" in unknown.json()["title"]
 
 
+def test_one_change_is_taken_back_without_the_ones_made_since(client):
+    signed_in(client)
+
+    def put(change: dict) -> dict:
+        answer = client.put("/api/rules/categories", json=change, headers=OWN_PAGE)
+        assert answer.status_code == 200, answer.text
+        return answer.json()
+
+    was = client.get("/api/rules/categories", headers=bearer()).json()
+    income = {"action": "income", "merchant": "Örnek İşveren A.Ş.", "amount": "42000", "currency": "TRY", "day": 3}
+    first = put(income)
+    assert first["before"] == was["content"]
+    ended = put({"action": "ended", "merchant": "Spotify", "month": "2026-10"})
+    put({"action": "take_back", "content": first["content"], "before": first["before"]})
+    found = client.get("/api/rules/categories", headers=bearer()).json()
+    assert found["income"] == [] and "Spotify" in [e["merchant"] for e in found["ended"]]
+    put({"action": "take_back", "content": ended["content"], "before": ended["before"]})
+    assert client.get("/api/rules/categories", headers=bearer()).json()["content"] == was["content"]
+    # Changed again since: what is left of it cannot be told, and nothing is written.
+    first = put(income)
+    put({**income, "amount": "45000"})
+    refused = client.put(
+        "/api/rules/categories",
+        json={"action": "take_back", "content": first["content"], "before": first["before"]},
+        headers=OWN_PAGE,
+    )
+    assert (refused.status_code, refused.json()["code"]) == (400, "rules_refused")
+    assert "o zamandan beri değişti" in refused.json()["title"]
+    assert client.get("/api/rules/categories", headers=bearer()).json()["income"][0]["amount"]["minor"] == 4500000
+
+
+def test_a_place_already_taught_is_taught_again(client):
+    signed_in(client)
+    for category in ("Market & Gıda", "Restoran & Yemek"):
+        change = {**COFFEE, "category": category, "only": True}
+        assert client.put("/api/rules/categories", json=change, headers=OWN_PAGE).json()["changed"] == 10
+        rows = client.get("/api/transactions", params={"merchant": "Ornek Kahve"}, headers=bearer()).json()["rows"]
+        assert {row["category"] for row in rows} == {category}
+    places = client.get("/api/rules/categories", headers=bearer()).json()["places"]
+    assert [p["category"] for p in places if p["merchant"] == "Ornek Kahve"] == ["Restoran & Yemek"]
+
+
 def test_a_commitment_category_and_a_merchants_own_necessity_are_set_and_taken_back(client):
     signed_in(client)
     on = {"action": "commitment", "category": "Kafe & Kahve", "on": True}
