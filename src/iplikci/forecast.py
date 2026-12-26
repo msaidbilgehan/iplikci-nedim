@@ -5,14 +5,18 @@ TL, for the next 60 days. An estimate (tahmin), always labelled as one.
   closing balance, or a bank notice's balance after its row) moved by the receipts and notices that came after it.
 * On top of it come the calendar's items the account pays or receives: the regular and periodic payments last paid
   from it, the income last paid into it, the loans' installments and the cards' due dates it pays (in full or in part,
-  as the user paid the card's statements before).
+  as the user paid the card's statements before). What the user pays is paid whether the documents tell the account or
+  not: a card nobody is seen paying, a seller's first bill or a payment from an account whose balance no document
+  prints is counted on the account most is paid from, and its basis says so.
 * The account's other money out is spread evenly over each month's days: the median month of its last six complete
   months. Its card payments are a median apart, and fall on the days they are paid: the due dates the cards' next
   statements will have. What came in outside the series is not counted on: irregular income is never projected.
 * The days between the balance a document printed and today count too, up to as many days as the forecast looks
   ahead: what was expected on them (a salary paid on the 1st, read on the 2nd from the list of the 31st) is in
-  today's balance unless a document says otherwise, so the items and the spread of those days are counted before
-  today's, and a note says so.
+  today's balance unless a document says otherwise, and so is a card's payment its own statement shows before the
+  account's list does. The items and the spread of those days are counted before today's, and a note says so.
+* What the documents passed without showing is late, not gone: it is expected on the first day they do not reach, for
+  LATE days.
 """
 
 from calendar import monthrange
@@ -24,10 +28,10 @@ from decimal import Decimal
 from itertools import pairwise
 from statistics import median
 
-from .analysis import MOST_INTEREST, Dataset, Start, start_of, whole
+from .analysis import MOST_INTEREST, Dataset, Start, cards_named, own_sides, start_of, whole
 from .domain.codes import CARD_TYPES, AccountType, PaymentKind, TransactionKind
 from .domain.labels import format_amount
-from .domain.models import TRY, Account, Transaction
+from .domain.models import TRY, Account, Statement, Transaction
 from .domain.money import round_half_up
 from .domain.text import fold
 from .insights import FULL, Insights, Series, month_name, month_of, pct
@@ -37,7 +41,11 @@ ESTIMATE = "tahmin"  # what every forecast is labelled (F09)
 ZERO = Decimal(0)
 # The accounts with a balance from day to day; foreign currency and gold move with their rates and are left out.
 BANK_TYPES = (AccountType.CURRENT, AccountType.OVERDRAFT, AccountType.DEPOSIT)
+# The accounts the forecast leaves out, as their value moves with a rate or a market (app.now.outside lists them).
+OUTSIDE_TYPES = frozenset({AccountType.FX, AccountType.GOLD, AccountType.BROKERAGE})
 CARD_PAYMENTS = (TransactionKind.CARD_PAYMENT, TransactionKind.CARD_PAYMENT_NO_STATEMENT)
+# A card's own row of a payment to it: a transfer from another bank is an own transfer once the ledger has paired it.
+_ONTO_CARD = (*CARD_PAYMENTS, TransactionKind.OWN_TRANSFER)
 # A balance this much older than the newest document says nothing about today (interpretation.md, "Eski belge").
 STALE_DAYS = 180
 GAP_DAYS = HORIZON  # the days before today a forecast fills in at most, as many as it looks ahead
@@ -45,6 +53,7 @@ _BASE_MONTHS = 6  # the complete months the money spread over the days is the me
 _STATEMENTS = 6  # the card statements whose payments tell how the user pays the card
 IN_FULL = Decimal("0.99")  # a statement paid this much of before the next cut was paid in full
 _DUE_AFTER = 10  # the days from a cut to its due date when none of the card's statements prints one
+LATE = 10  # days a payment or an income the documents do not show on its day is still expected: a weekend, a holiday
 
 
 @dataclass(frozen=True)
@@ -93,8 +102,8 @@ class AccountForecast:
     spend: Spread | None  # money out outside the series, card payments apart
     cards: Spread | None  # card payments beyond the due dates known: the median month
     notes: list[str]  # what the forecast assumes, in Turkish, each with its window and numbers
-    # The median month's card payments on the days they are expected: a card at its next statements' due dates
-    # (card_payments). No statement asks them yet, so they are no items of the calendar.
+    # The card payments to come on the days they are expected: each card at its next statements' due dates
+    # (card_payments, statements_to_come). No statement asks them yet, so they are no items of the calendar.
     card_dues: list[Due] = field(default_factory=list[Due])
     # The balance at the end of each day before today its documents do not reach yet, as expected (_begin).
     before: list[tuple[date, Decimal]] = field(default_factory=list[tuple[date, Decimal]])
@@ -129,13 +138,19 @@ class Forecast:
     today: date
     end: date
     accounts: list[AccountForecast]
-    elsewhere: list[Due]  # items no forecast account takes: paid by card, or from an account whose balance is unknown
+    # The calendar's items no account's line counts: what a card pays (it comes with the card's statement), what enters
+    # or leaves a foreign currency or brokerage account, and everything while no TL account has a balance.
+    elsewhere: list[Due]
     skipped: list[tuple[str, str]]  # (account, why it has no forecast), by the accounts' labels
     notes: list[str]  # what every account's forecast assumes, in Turkish
     label: str = ESTIMATE
-    # The income expected into the foreign currency, gold and brokerage accounts the forecast leaves out (among
-    # elsewhere): money the user converts as they need, in TL at today's rate; none of the TL lines counts it.
+    # The income expected into the foreign currency, gold and brokerage accounts the forecast leaves out, from the
+    # days their own documents do not reach yet: money the user converts as they need, in TL at today's rate; none of
+    # the TL lines counts it.
     outside_income: list[Due] = field(default_factory=list[Due])
+    # What the user pays beside the accounts' lines (among elsewhere, but for what a card pays): from a foreign
+    # currency account, or anything while no TL account has a balance. The money in hand counts it.
+    loose: list[Due] = field(default_factory=list[Due])
 
     def summed(self) -> list[tuple[date, Decimal]]:
         """The accounts' summed balance at each day's end, from today: the transfers between own accounts cancel out
@@ -170,8 +185,12 @@ class Forecast:
         return any(account.earned is not None for account in self.accounts)
 
     def coming(self, until: date) -> Decimal:
-        """What the income expected into the accounts the forecast leaves out brings from today to until, in TL."""
+        """What the income expected into the accounts the forecast leaves out brings by until, in TL."""
         return -sum((item.amount for item in self.outside_income if item.day <= until), ZERO)
+
+    def owed(self, until: date) -> Decimal:
+        """What is paid beside the accounts' lines (loose) by until, less what comes in beside them, in TL."""
+        return sum((item.amount for item in self.loose if item.day <= until), ZERO)
 
     @property
     def warnings(self) -> list[tuple[str, tuple[date, Decimal]]]:
@@ -186,10 +205,10 @@ class Forecast:
 
     def short(self, held: Decimal) -> tuple[date, Decimal] | None:
         """The first day the money in hand runs short, with what it comes to then: the accounts' summed balance with
-        what the forecast leaves out (held: the foreign currency and investments at today's value) and the income
-        expected into that by the day, below zero; None while it lasts."""
+        what the forecast leaves out (held: the foreign currency and investments at today's value) and what is expected
+        into that and out of it by the day, below zero; None while it lasts."""
         for day, balance in self.summed():
-            if (whole := balance + held + self.coming(day)) < 0:
+            if (whole := balance + held + self.coming(day) - self.owed(day)) < 0:
                 return day, whole
         return None
 
@@ -267,10 +286,38 @@ def _begin(start: Start, today: date) -> date:
     return min(today, start.on + timedelta(days=1))
 
 
+def is_outside(account: Account) -> bool:
+    """An account the forecast leaves out, as its value moves with a rate or a market."""
+    return account.type in OUTSIDE_TYPES or (account.type in BANK_TYPES and account.currency != TRY)
+
+
+def _outside_starts(ds: Dataset) -> dict[str, Start]:
+    """The newest balance of each foreign currency and gold account: the income expected into it counts after it."""
+    found: dict[str, Start] = {}
+    for account in ds.accounts.values():
+        if is_outside(account) and account.id not in ds.closed and (start := start_of(ds, account.id)) is not None:
+            found[account.id] = start
+    return found
+
+
 def counted_from(ds: Dataset, today: date) -> date:
-    """The first day the forecast needs the calendar's items from: the earliest day an account's balance does not
-    know of yet, today at the latest (forecast's items start there)."""
-    return min([today, *(_begin(start, today) for start in starts(ds)[0].values())])
+    """The first day the forecast needs the calendar's items from: LATE days before the earliest day an account's
+    balance does not know of yet, as what its documents passed without showing may still come (_still_expected)."""
+    known = [*starts(ds)[0].values(), *_outside_starts(ds).values()]
+    return min([today, *(_begin(start, today) for start in known)]) - timedelta(days=LATE)
+
+
+def _still_expected(item: Due, start: Start, today: date) -> Due | None:
+    """The item as an account counts it: on its own day where its documents do not reach it; on the first day they do
+    not reach when its list shows the day without it, for LATE days. None after them, and for a day before a balance a
+    notice prints: that balance knows of the day, but no document tells its rows."""
+    begin = _begin(start, today)
+    if item.day >= begin:
+        return item
+    if start.notice or item.day > start.on or (begin - item.day).days > LATE:
+        return None
+    basis = f"{item.basis}; {_day(item.day)} günü bekleniyordu, o günü gösteren belgede yok"
+    return replace(item, day=begin, late=item.day, basis=basis)
 
 
 # --- money out spread over the days ------------------------------------------------------------------------------
@@ -321,52 +368,51 @@ def funded_by_own(ds: Dataset, account: str, months: Sequence[str]) -> tuple[Dec
 # --- who pays what -----------------------------------------------------------------------------------------------
 
 
-def paying_account(ds: Dataset, card: str) -> str | None:
-    """The bank account that paid the card last: a card payment naming the card's last digits, else one made at the
-    card's bank when the bank has no other card."""
-    found = ds.accounts.get(card)
-    if found is None:
-        return None
-    pays = _payment_to(ds, found)
-    payer = None
-    for t in ds.transactions:  # by day: the last match is the newest
-        if pays(t):
-            payer = t.account
-    return payer
-
-
-def _payment_to(ds: Dataset, card: Account) -> Callable[[Transaction], bool]:
-    """Whether a bank account's row is a payment to card: it names the card's last digits, or it was made at the card's
-    bank when the bank has no other card."""
-    digits = card.number[-4:]
-    alone = sum(1 for a in ds.accounts.values() if a.bank == card.bank and a.type in CARD_TYPES) == 1
-
-    def pays(t: Transaction) -> bool:
-        source = ds.accounts.get(t.account)
-        if t.kind not in CARD_PAYMENTS or t.amount <= 0 or source is None or source.type in CARD_TYPES:
-            return False
-        return bool(digits and digits in t.description) or (alone and source.bank == card.bank)
-
-    return pays
-
-
 def card_paid(ds: Dataset) -> Callable[[Transaction], str]:
-    """The card a bank account's row pays (its id): the one whose last digits it names, else its bank's only card; ""
-    for a row that is no card payment, or tells none of them (a bank with two cards, a row that names neither)."""
-    cards = [(card, _payment_to(ds, card)) for card in ds.accounts.values() if card.type in CARD_TYPES]
+    """The card a bank account's row pays (its id): the one whose last digits it names, else the one whose own statement
+    shows the same payment (analysis.own_sides: a transfer from another bank too), else its bank's only card; "" for a
+    row that pays none, or tells none of them (a bank with two cards, a row that names neither)."""
+    cards = {card.id: card for card in ds.accounts.values() if card.type in CARD_TYPES}
+    sides = own_sides(ds.transactions, ds.accounts)
 
     def card_of(t: Transaction) -> str:
-        to = [card for card, pays in cards if pays(t)]
-        named = [card for card in to if card.number and card.number[-4:] in t.description]
-        return (named or to)[0].id if to else ""
+        source = ds.accounts.get(t.account)
+        if t.amount <= 0 or source is None or source.id in cards:
+            return ""
+        other = sides.get(t.fingerprint)
+        shown = other.account if other is not None and other.account in cards else ""
+        if t.kind not in CARD_PAYMENTS:
+            return shown
+        named = cards_named(t, ds.accounts)
+        if named and shown not in named:
+            return next(card for card in cards if card in named)
+        at_bank = [card.id for card in cards.values() if card.bank == source.bank]
+        return shown or (at_bank[0] if len(at_bank) == 1 else "")
 
     return card_of
 
 
-def paid_to_cards(ds: Dataset, account: str, months: Collection[str]) -> dict[str, Decimal]:
+def card_payers(ds: Dataset, card_of: Callable[[Transaction], str]) -> dict[str, str]:
+    """The bank account that paid each card last, by the card; the cards no row pays (card_paid) are not in it."""
+    return {card: t.account for t in ds.transactions if (card := card_of(t))}  # by day: the last one is the newest
+
+
+def _paid_on(ds: Dataset, card_of: Callable[[Transaction], str]) -> dict[str, list[date]]:
+    """The days each card was paid on, by the card, as the accounts' rows and the card's own tell."""
+    days: dict[str, list[date]] = defaultdict(list)
+    for t in ds.transactions:
+        account = ds.accounts.get(t.account)
+        on_card = account is not None and account.type in CARD_TYPES
+        if card := (t.account if t.kind in _ONTO_CARD else "") if on_card else card_of(t):
+            days[card].append(t.date)
+    return days
+
+
+def paid_to_cards(
+    ds: Dataset, account: str, months: Collection[str], card_of: Callable[[Transaction], str]
+) -> dict[str, Decimal]:
     """What the account's card payments of those months brought each card, by the card; under "" what went to a card
     the rows do not tell."""
-    card_of = card_paid(ds)
     found: dict[str, Decimal] = defaultdict(Decimal)
     for t in ds.transactions:
         if t.account == account and t.kind in CARD_PAYMENTS and t.amount > 0 and month_of(t.date) in months:
@@ -374,35 +420,48 @@ def paid_to_cards(ds: Dataset, account: str, months: Collection[str]) -> dict[st
     return dict(found)
 
 
-def _dues_to_come(ds: Dataset, card: str, start: date, end: date) -> list[date]:
-    """The due dates from start to end of the card's statements after its newest one: each cut as that one tells it
-    (Statement.cut_after), and as many days on as the card's last statements gave. None for a card whose statements no
-    document shows."""
+def _dues_to_come(ds: Dataset, card: str, paid_on: Collection[date], start: date, end: date) -> list[tuple[date, str]]:
+    """The due dates from start to end of the card's statements to come, each with why no statement asks for it: every
+    cut after the newest statement's as that one tells it (Statement.cut_after), as many days on as the card's last
+    statements gave; the newest statement's own when it asks something and prints no due date. A statement already
+    paid (between its cut and the next, before it came itself), one the ledger does not wait for (Quiet) and a closed
+    card's ask nothing. None for a card no statement shows."""
     newest = newest_statements(ds).get(card)
-    if newest is None:
+    if newest is None or card in ds.closed:
         return []
+    skipped = {cut.day for cut in ds.quiet[card].skipped} if card in ds.quiet else set[date]()
     terms = [
         (s.due_date - s.cut_date).days
-        for s in sorted(ds.statements, key=lambda s: s.cut_date)
+        for s in sorted(ds.statements, key=_cut)
         if s.account == card and not s.is_account and s.due_date is not None
     ][-_STATEMENTS:]
     given = timedelta(days=round(median(terms)) if terms else _DUE_AFTER)
-    found: list[date] = []
-    k = 1
-    while (day := newest.cut_after(k).day + given) <= end:
-        if day >= start:
-            found.append(day)
-        k += 1
+    is_undated = newest.due_date is None and newest.total is not None and newest.total > 0
+    found: list[tuple[date, str]] = []
+    k, cut = (0, newest.cut_date) if is_undated else (1, newest.cut_after(1).day)
+    while (day := cut + given) <= end:
+        after = newest.cut_after(k + 1).day
+        if day >= start and cut not in skipped and not any(cut < paid <= after for paid in paid_on):
+            found.append((day, "ekstresi henüz yok" if k else "ekstresi son ödeme gününü yazmıyor"))
+        k, cut = k + 1, after
     return found
 
 
-def card_payments(ds: Dataset, account: str, cards: Spread, start: date, end: date) -> tuple[list[Due], Spread | None]:
+def card_payments(
+    ds: Dataset,
+    account: str,
+    cards: Spread,
+    paid: Mapping[str, Decimal],
+    paid_on: Mapping[str, Collection[date]],
+    start: date,
+    end: date,
+) -> tuple[list[Due], Spread | None]:
     """The median month's card payments on the days they will be paid, and what stays spread over the days.
 
-    Each card the account paid in the months of the median takes its share of them, on every due date to come of its
-    statements after the newest one: the newest statement, paid or not, stands for itself. What went to a card the
-    rows do not tell, or whose statements no document shows, stays spread (on the days after cards.after)."""
-    paid = paid_to_cards(ds, account, cards.months)
+    Each card the account paid in the months of the median (paid: paid_to_cards) takes its share of them, on every due
+    date to come of its statements after the newest one: the newest statement, paid or not, stands for itself. A card
+    closed since takes its share with it. What went to a card the rows do not tell, or whose statements no document
+    shows, stays spread (on the days after cards.after)."""
     whole_ = sum(paid.values(), ZERO)
     if whole_ <= 0:
         return [], cards
@@ -411,23 +470,55 @@ def card_payments(ds: Dataset, account: str, cards: Spread, start: date, end: da
     months = f"{_window(cards.months)} arasındaki {len(cards.months)} tam ayın"
     for card, amount in paid.items():
         share = cards.monthly * amount / whole_
+        if card in ds.closed:
+            left -= share
+            continue
         if not card or newest_statements(ds).get(card) is None or round_half_up(share) <= 0:
             continue
         left -= share
         found += [
-            Due(
-                day,
-                PaymentKind.CARD_DUE,
-                ds.accounts[card].label,
-                account,
-                round_half_up(share),
-                f"ekstresi henüz yok: {months} kart ödemelerinin medyanından bu karta düşen pay",
-                card=card,
-            )
-            for day in _dues_to_come(ds, card, start, end)
+            _to_pay(ds, card, account, day, share, f"{why}: {months} kart ödemelerinin medyanından bu karta düşen pay")
+            for day, why in _dues_to_come(ds, card, paid_on.get(card, ()), start, end)
         ]
     rest = replace(cards, monthly=left) if round_half_up(left) > 0 else None
     return sorted(found, key=lambda item: (item.day, item.title)), rest
+
+
+def statements_to_come(
+    ds: Dataset, card: str, account: str, paid_on: Collection[date], start: date, end: date
+) -> list[Due]:
+    """The next statements of a card no account's card payments tell of (one nobody is seen paying, or paid by a
+    transfer from another bank), on the days they are paid: each at the median of what the card's last statements show
+    paid. None for a card not in use: its newest statement is empty (no row, nothing to pay), or came STALE_DAYS ago."""
+    newest = newest_statements(ds).get(card)
+    if newest is None or (start - newest.cut_date).days > STALE_DAYS:
+        return []
+    if not newest.transactions and newest.total is not None and newest.total <= 0:
+        return []
+    statements = sorted((s for s in ds.statements if s.account == card and s.currency == TRY), key=_cut)
+    paid = [_paid_in(s) for s in statements[1:]][-_STATEMENTS:]  # the first one's payments are of a debt not seen
+    usual = median(paid) if paid else ZERO
+    if round_half_up(usual) <= 0:
+        return []
+    basis = f"kartın son {len(paid)} ekstresinde görünen ödemelerin medyanı"
+    return [
+        _to_pay(ds, card, account, day, usual, f"{why}: {basis}")
+        for day, why in _dues_to_come(ds, card, paid_on, start, end)
+    ]
+
+
+def _to_pay(ds: Dataset, card: str, account: str, day: date, amount: Decimal, basis: str) -> Due:
+    title = ds.accounts[card].label
+    return Due(day, PaymentKind.CARD_DUE, title, account, round_half_up(amount), basis, card=card)
+
+
+def _cut(s: Statement) -> date:
+    return s.cut_date
+
+
+def _paid_in(s: Statement) -> Decimal:
+    """What a card's statement shows paid onto the card."""
+    return -sum((t.amount for t in s.transactions if t.kind in _ONTO_CARD and t.amount < 0), ZERO)
 
 
 def paid_share(ds: Dataset, card: str) -> PaidShare | None:
@@ -441,43 +532,96 @@ def paid_share(ds: Dataset, card: str) -> PaidShare | None:
     for before, after in pairwise(statements):
         if before.total is None or before.total <= 0:
             continue
-        paid = -sum((t.amount for t in after.transactions if t.kind in CARD_PAYMENTS and t.amount < 0), ZERO)
-        shares.append(min(Decimal(1), max(ZERO, paid / before.total)))
+        shares.append(min(Decimal(1), max(ZERO, _paid_in(after) / before.total)))
     shares = shares[-_STATEMENTS:]
     if not shares:
         return None
     return PaidShare(median(shares), sum(1 for s in shares if s >= IN_FULL), len(shares))
 
 
-def _card_due(ds: Dataset, item: Due, payer: str) -> Due:
-    """A card's due date as its paying account pays it: in full, or at the share of its statements the user paid."""
+def _card_due(ds: Dataset, item: Due) -> Due:
+    """A card's due date as it is paid: in full, or at the share of its statements the user paid."""
     share = paid_share(ds, item.account)
     if share is None:
-        return replace(item, account=payer, basis=f"{item.basis}; geçmiş ödemesi belgelerde yok, tamamı sayıldı")
+        return replace(item, basis=f"{item.basis}; geçmiş ödemesi belgelerde yok, tamamı sayıldı")
     if share.share >= IN_FULL:
         basis = f"{item.basis}; son {share.of} ekstreden {share.full} tanesinin tamamı ödendi, tamamı sayıldı"
-        return replace(item, account=payer, basis=basis)
-    amount = max(item.minimum or ZERO, round_half_up(item.amount * share.share))
+        return replace(item, basis=basis)
+    amount = min(item.amount, max(item.minimum or ZERO, round_half_up(item.amount * share.share)))
     basis = f"{item.basis}; son {share.of} ekstrede ödenen payın medyanı ekstrenin {pct(share.share)}"
-    return replace(item, account=payer, amount=amount, basis=basis)
+    return replace(item, amount=amount, basis=basis, whole=item.amount)
 
 
-def _assign(ds: Dataset, item: Due, accounts: Collection[str]) -> Due | None:
-    """The item as the forecast counts it, on the account it leaves or enters; None when no forecast account takes it
-    (a card's own items reach the bank account through the card's payments)."""
-    if item.kind == PaymentKind.CARD_DUE:
-        payer = paying_account(ds, item.account)
-        return _card_due(ds, item, payer) if payer is not None and payer in accounts else None
-    if item.kind == PaymentKind.LOAN:
-        bank = ds.accounts[item.account].bank
-        same = [a for a in accounts if ds.accounts[a].bank == bank]
-        if len(same) != 1:
+@dataclass(frozen=True)
+class _Payer:
+    """The account the forecast counts an item on."""
+
+    account: str
+    is_told: bool  # the documents tell it; else the account most is paid from stands in for it
+    said: str = ""  # how it was chosen, for the item's basis
+
+
+@dataclass(frozen=True)
+class _Payers:
+    """Which account pays what: the cards' payers as the rows tell them, and the account most is paid from."""
+
+    ds: Dataset
+    found: Mapping[str, Start]  # the accounts with a forecast
+    monthly: Mapping[str, Decimal]  # what each of them pays in a usual month, series apart
+    cards: Mapping[str, str]  # card_payers
+
+    def of_card(self, card: str) -> str:
+        """The account a card's payments are counted on; "" while no account has a balance."""
+        payer = self.cards.get(card, "")
+        return payer if payer in self.found else self.main()
+
+    def main(self, among: Collection[str] | None = None) -> str:
+        """The account most is paid from, the one that holds the most among those nothing is paid from; "" for none."""
+        accounts = self.found if among is None else among
+        return max(accounts, key=lambda a: (self.monthly[a], self.found[a].balance), default="")
+
+    def of(self, item: Due) -> _Payer | None:
+        """The account an item leaves or enters: the one the documents tell; else the account most is paid from, as
+        what is owed is paid from somewhere. None while no account has a balance."""
+        account = item.account
+        if item.kind == PaymentKind.CARD_DUE:
+            account = self.cards.get(item.account, "")
+        elif item.kind == PaymentKind.LOAN:
+            bank = self.ds.accounts[item.account].bank
+            same = [a for a in self.found if self.ds.accounts[a].bank == bank]
+            if same:
+                payer, alone = self.main(same), len(same) == 1
+                how = "bankanın tek TL hesabı" if alone else "bankanın TL hesaplarından en çok ödeme yapılanı"
+                return _Payer(payer, alone, f"ödeyen hesap {self.ds.accounts[payer].label} sayıldı ({how})")
+        if account in self.found:
+            return _Payer(account, True)
+        main = self.main()
+        if not main:
             return None
-        payer = ds.accounts[same[0]].label
-        return replace(
-            item, account=same[0], basis=f"{item.basis}; ödeyen hesap {payer} sayıldı (bankanın tek TL hesabı)"
-        )
-    return item if item.account in accounts else None
+        label = self.ds.accounts[main].label
+        if item.amount < 0:
+            return _Payer(main, False, f"geldiği hesabın bakiyesi belgelerde yok, {label} hesabına sayıldı")
+        said = f"hangi hesaptan ödendiği belgelerde yok, en çok ödeme yapılan {label} hesabından sayıldı"
+        return _Payer(main, False, said)
+
+
+def _told_by_cards(ds: Dataset, payers: _Payers) -> list[Due]:
+    """The card payments no account's list shows yet, on the account that pays the card: the card's statement comes by
+    e-mail, a receipt the same day, the account's own list once a month. The money has left the account all the same."""
+    sides = own_sides(ds.transactions, ds.accounts)
+    items: list[Due] = []
+    for t in ds.transactions:
+        card = ds.accounts.get(t.account)
+        if t.kind not in CARD_PAYMENTS or card is None or card.type not in CARD_TYPES or t.fingerprint in sides:
+            continue
+        if t.amount > 0 and not t.provisional:
+            continue  # a receipt is booked on the card as money out; one a list or a statement shows is told by it
+        payer = payers.of_card(card.id)
+        if payer and t.date > payers.found[payer].on:
+            where = "ekstresinde" if t.amount < 0 else "ödeme dekontunda"
+            basis = f"kartın {where} {_day(t.date)} günü ödenmiş görünüyor; hesabın o günkü dökümü henüz gelmedi"
+            items.append(_to_pay(ds, card.id, payer, t.date, abs(t.amount), basis))
+    return items
 
 
 # --- the forecast ------------------------------------------------------------------------------------------------
@@ -498,8 +642,19 @@ def _cards_note(cards: Spread, placed: Sequence[Due], rest: Spread | None) -> st
     return text + "."
 
 
+def _others_note(others: Sequence[Due]) -> str:
+    """The card payments expected that the account's own rows do not tell of (statements_to_come)."""
+    days = ", ".join(f"{item.title} {_day(item.day)} {_tl(item.amount)}" for item in others)
+    return f"Bu hesabın hareketlerinde görünmeyen kart ödemeleri, kartların kendi ekstrelerinden: {days}."
+
+
 def _notes(
-    start: Start, spend: Spread | None, cards: Spread | None, placed: Sequence[Due], rest: Spread | None
+    start: Start,
+    spend: Spread | None,
+    cards: Spread | None,
+    placed: Sequence[Due],
+    others: Sequence[Due],
+    rest: Spread | None,
 ) -> list[str]:
     where = "banka bildirimindeki bakiye" if start.notice else "hesap dökümünün kapanış bakiyesi"
     first = f"Başlangıç: {_day(start.on)} tarihli {where} {_tl(start.stated)}"
@@ -522,6 +677,8 @@ def _notes(
         )
     if cards is not None:
         notes.append(_cards_note(cards, placed, rest))
+    if others:
+        notes.append(_others_note(others))
     return notes
 
 
@@ -551,6 +708,55 @@ def _interest(account: AccountForecast, rate: Decimal | None) -> tuple[Decimal |
     return interest, f"KMH faizi: belgedeki aylık %{shown} oranıyla, eksi günler için yaklaşık {_tl(interest)}."
 
 
+@dataclass
+class _Placed:
+    """The calendar's items where the forecast counts them (Forecast tells what each list is)."""
+
+    counted: dict[str, list[Due]] = field(default_factory=lambda: defaultdict[str, list[Due]](list))  # by account
+    elsewhere: list[Due] = field(default_factory=list[Due])
+    outside_income: list[Due] = field(default_factory=list[Due])
+    loose: list[Due] = field(default_factory=list[Due])
+
+
+def _is_on_card(ds: Dataset, item: Due) -> bool:
+    """Whether a card pays the item: it reaches the accounts with the card's statement."""
+    account = ds.accounts.get(item.account)
+    return item.kind != PaymentKind.CARD_DUE and account is not None and account.type in CARD_TYPES
+
+
+def _place(ds: Dataset, items: Iterable[Due], payers: _Payers, today: date, end: date) -> _Placed:
+    """Each item on the account it leaves or enters, as that account counts it (_still_expected), or in the list that
+    says why no account's line does."""
+    abroad = _outside_starts(ds)
+    found = _Placed()
+    for item in items:
+        taken = _card_due(ds, item) if item.kind == PaymentKind.CARD_DUE else item
+        account = ds.accounts.get(item.account)
+        is_abroad = account is not None and is_outside(account)
+        payer = None if is_abroad or _is_on_card(ds, item) else payers.of(item)
+        if payer is not None:
+            basis = f"{taken.basis}; {payer.said}" if payer.said else taken.basis
+            placed = _still_expected(
+                replace(taken, account=payer.account, basis=basis), payers.found[payer.account], today
+            )
+            # An account only taken for the payer shows nothing of a payment it did not make: that is not late.
+            if placed is not None and placed.day <= end and (payer.is_told or placed.late is None):
+                found.counted[payer.account].append(placed)
+            continue
+        if item.day >= today:  # what nobody's balance takes is listed as the calendar lists it: from today on
+            found.elsewhere.append(item)
+        if is_abroad and item.account in abroad:
+            placed = _still_expected(item, abroad[item.account], today)
+        else:
+            placed = taken if item.day >= today and not _is_on_card(ds, item) else None
+        if placed is not None:
+            (found.outside_income if is_abroad and placed.amount < 0 else found.loose).append(placed)
+    for item in _told_by_cards(ds, payers):
+        if _begin(payers.found[item.account], today) <= item.day <= end:
+            found.counted[item.account].append(item)
+    return found
+
+
 def forecast(
     ds: Dataset,
     ins: Insights,
@@ -561,26 +767,42 @@ def forecast(
 ) -> Forecast:
     """The balances of the bank accounts in TL from today on, for days days, with the calendar's items from
     counted_from(ds, today) on: an account counts those dated after the newest day its balance knows of, the days
-    before today among them too. Overdraft rates (monthly, by account) come from the documents; none prints one yet,
-    so no interest is estimated."""
+    before today among them too, and those that are late (_still_expected). Overdraft rates (monthly, by account) come
+    from the documents; none prints one yet, so no interest is estimated."""
     end = horizon_end(today, days)
     found, skipped = starts(ds)
-    counted: dict[str, list[Due]] = defaultdict(list)
-    elsewhere: list[Due] = []
-    for item in items:
-        taken = _assign(ds, item, found)
-        if taken is None:
-            if item.day >= today:  # what nobody's balance takes is listed as the calendar lists it: from today on
-                elsewhere.append(item)
-        elif _begin(found[taken.account], today) <= taken.day <= end:
-            counted[taken.account].append(taken)
+    card_of = card_paid(ds)
+    usual = {account: spreads(ds, ins, account) for account in found}
+    monthly = {account: sum((s.monthly for s in both if s is not None), ZERO) for account, both in usual.items()}
+    payers = _Payers(ds, found, monthly, card_payers(ds, card_of))
+    placed = _place(ds, items, payers, today, end)
+    # The cards the accounts' own card payments tell of take their share of those; the others their own statements'.
+    paid = {
+        account: paid_to_cards(ds, account, cards.months, card_of) if cards is not None else {}
+        for account, (_, cards) in usual.items()
+    }
+    paid_on = _paid_on(ds, card_of)
+    newest = newest_statements(ds)
+    others: dict[str, list[Due]] = defaultdict(list)
+    for card in sorted(newest.keys() - {card for by_card in paid.values() for card in by_card}):
+        payer = payers.of_card(card)
+        begin = _begin(found[payer], today) if payer else today
+        others[payer] += statements_to_come(ds, card, payer, paid_on.get(card, ()), begin, end)
     # Each card's due date, by card: the calendar's while the newest statement asks something, that statement's once it
     # is paid (the payment is in its payer's balance then).
-    dues = {card: s.due_date for card, s in newest_statements(ds).items() if s.due_date is not None}
+    dues = {card: s.due_date for card, s in newest.items() if s.due_date is not None}
     dues |= {item.account: item.day for item in items if item.kind == PaymentKind.CARD_DUE}
     rates = overdraft_rates or {}
     accounts = [
-        _account(ds, ins, account, start, counted[account], today, end, dues, rates.get(account))
+        _account(
+            ds,
+            start,
+            _Counted(account, placed.counted[account], usual[account], paid[account], paid_on, others[account]),
+            today,
+            end,
+            dues,
+            rates.get(account),
+        )
         for account, start in found.items()
     ]
     notes = [
@@ -590,27 +812,19 @@ def forecast(
     ]
     if uncounted := _uncounted(ds, ins, today):
         notes.append(uncounted)
-    by_card = sum(
-        1 for item in elsewhere if item.account in ds.accounts and ds.accounts[item.account].type in CARD_TYPES
-    )
-    if by_card:
+    if by_card := sum(1 for item in placed.elsewhere if _is_on_card(ds, item)):
         notes.append(f"Kartla ödenen {by_card} kalem kartın ekstresine girer; hesaptan kart ödemesiyle çıkar.")
-    outside = [
-        item
-        for item in elsewhere
-        if item.amount < 0 and item.account in ds.accounts and ds.accounts[item.account].type in OUTSIDE_TYPES
-    ]
+    outside = placed.outside_income
     if outside:
         notes.append(
             f"Döviz ve yatırım hesaplarına {len(outside)} gelir bekleniyor, bugünkü kurla toplam "
             f"{_tl(-sum((item.amount for item in outside), ZERO))}: TL hesaplarına bozdurdukça geçer, bu yüzden TL "
             "çizgisinde yok."
         )
-    return Forecast(today, end, accounts, elsewhere, skipped, notes, outside_income=outside)
+    loose = sorted([*placed.loose, *others[""]], key=lambda item: (item.day, item.kind, item.title))
+    return Forecast(today, end, accounts, placed.elsewhere, skipped, notes, outside_income=outside, loose=loose)
 
 
-# The accounts the forecast leaves out, as their value moves with a rate or a market (app.now.outside lists them).
-OUTSIDE_TYPES = frozenset({AccountType.FX, AccountType.GOLD, AccountType.BROKERAGE})
 _UNCOUNTED_DAYS = 90  # how far back the income the forecast does not expect again is named
 _UNCOUNTED_NAMED = 3  # the payers named by name; the rest are counted
 
@@ -742,19 +956,29 @@ def earned(ds: Dataset, account: str, start: Start) -> Earned | None:
     return Earned(rate, total, run[0].day, until, max(start.balance, ZERO) * rate, before)
 
 
+@dataclass(frozen=True)
+class _Counted:
+    """What an account's forecast counts beside its balance."""
+
+    account: str
+    items: list[Due]  # the calendar's items it pays or receives
+    usual: tuple[Spread | None, Spread | None]  # spreads: money out outside the series, card payments
+    paid: Mapping[str, Decimal]  # what its card payments of the spread's months brought each card (paid_to_cards)
+    paid_on: Mapping[str, Collection[date]]  # the days each card was paid on, whoever paid
+    others: list[Due]  # the card payments to come its rows do not tell of (statements_to_come)
+
+
 def _account(
     ds: Dataset,
-    ins: Insights,
-    account: str,
     start: Start,
-    items: list[Due],
+    counted: _Counted,
     today: date,
     end: date,
     dues: Mapping[str, date],
     rate: Decimal | None,
 ) -> AccountForecast:
     begin = _begin(start, today)
-    spend, cards = spreads(ds, ins, account)
+    account, items, (spend, cards) = counted.account, counted.items, counted.usual
     placed: list[Due] = []
     rest: Spread | None = None
     if cards is not None:
@@ -762,16 +986,15 @@ def _account(
         # cards' newest statements, the statements stand for them, paid or not, whichever account pays them (the dues
         # it pays are among its items): a card paid lately from another account than before is not paid twice, and a
         # statement paid before its due date leaves the forecast as it was.
-        paid = paid_to_cards(ds, account, cards.months)
-        known = [day for card, day in dues.items() if card in paid]
+        known = [day for card, day in dues.items() if card in counted.paid]
         known += [item.day for item in items if item.kind == PaymentKind.CARD_DUE]
         if known := [day for day in known if day >= begin]:
             cards = replace(cards, after=max(known))
         # They fall on the days they will be paid, not a little every day: a card's payment leaves at its due date
         # (until v1.3.0 the whole median was spread over the days, and the line only ever sank).
-        placed, rest = card_payments(ds, account, cards, begin, end)
+        placed, rest = card_payments(ds, account, cards, counted.paid, counted.paid_on, begin, end)
     by_day: dict[date, Decimal] = defaultdict(Decimal)
-    for item in [*items, *placed]:
+    for item in [*items, *placed, *counted.others]:
         by_day[item.day] += item.amount
     gained = earned(ds, account, start)
     earning = gained.rate if gained is not None else ZERO  # a deposit's interest a day, for one TL
@@ -787,8 +1010,8 @@ def _account(
             filled.append((day, round_half_up(balance)))
             spread_before += spread
         day += timedelta(days=1)
-    notes = _notes(start, spend, cards, placed, rest)
-    before = [item for item in [*items, *placed] if item.day < today]
+    notes = _notes(start, spend, cards, placed, counted.others, rest)
+    before = [item for item in [*items, *placed, *counted.others] if item.day < today]
     if gap := _gap_note(start, begin, today, before, round_half_up(spread_before)):
         notes.insert(1, gap)
     found = AccountForecast(
@@ -800,7 +1023,7 @@ def _account(
         spend,
         cards,
         notes,
-        placed,
+        sorted([*placed, *counted.others], key=lambda item: (item.day, item.title)),
         filled,
     )
     found.interest, note = _interest(found, rate)

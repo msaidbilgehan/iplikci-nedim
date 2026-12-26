@@ -7,27 +7,32 @@ What counts is what the user holds: the TL accounts with the foreign currency an
 A currency sold for TL moves within it and changes nothing.
 
 * The days the documents tell come back from today's balances, row by row: a foreign account's rows at the TL value
-  the ledger gives them, its balance at today's rate all along, so the line moves only when money does.
+  the ledger gives them, its balance at today's rate all along, so the line moves only when money does. What moved
+  between two of the accounts changes nothing, also when only one of them shows it (analysis.drawn), and money no
+  document tells yet, which another account still shows (now.untold), counts once, as in the net worth.
 * The days they do not reach are the cash-flow forecast's (forecast.Forecast), with what it leaves out at today's
   value and the income expected into that; nothing is estimated here a second time. They begin after today, or on the
   day of the first payment or income that was expected before today and is in no document yet: a list downloaded once
   a month leaves the weeks since it to the forecast (guess_from).
-* The days the money has to last run to the day before the next income that carries the month. With none known, the
-  next 30 days are looked at, and the picture says so.
+* The days the money has to last run to the day before the next income that carries the month; on its own day, that
+  day alone. With none known, the next 30 days are looked at, and the picture says so.
+* While no counted account has a balance (a card's statement came first), what is in hand is not known, and nothing is
+  said of what is left (InHand.is_known).
 """
 
-from collections.abc import Iterable
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import ROUND_CEILING, Decimal
 from enum import StrEnum
 
-from ..analysis import Dataset
+from ..analysis import Dataset, drawn
 from ..categorize import FX_CATEGORY
 from ..domain.codes import AccountType, PaymentKind, TransactionKind
 from ..domain.models import Transaction
 from ..domain.text import fold
-from ..forecast import BANK_TYPES, CARD_PAYMENTS, Forecast, card_paid
+from ..forecast import BANK_TYPES, CARD_PAYMENTS, Forecast, card_paid, is_outside
 from ..insights import SAVINGS_ACCOUNTS
 from ..upcoming import Due
 from . import now, outlook, reach
@@ -89,6 +94,9 @@ class Move:
     expected: bool  # it has not happened yet, as far as the documents tell
     asked: bool = False  # expected, and a document asks for it: a statement's due date, a bill
     minimum: Decimal | None = None  # a card due's minimum payment
+    whole: Decimal | None = None  # what a card's statement asks in all, when amount is the part the user usually pays
+    late: date | None = None  # the day it was expected on, when the documents passed that day without it
+    bill: str = ""  # the bill it is (upcoming.Due.bill)
     basis: str = ""  # what an expected one rests on
     row: str = ""  # a past one's fingerprint
     series: str = ""  # the regular payment or income an expected one continues
@@ -122,6 +130,7 @@ class InHand:
     last: date  # the last day the money has to last: the day before the next income, or the 30th day
     guess_from: date  # the first day of the picture that is an estimate; the day after today at the latest
     counted: Counted
+    is_known: bool  # a counted account has a balance: without one there is no saying what is in hand, or left
     now: Decimal  # today, as far as the documents tell
     opening: Decimal  # at the end of the day before start: what the first day's income joined
     days: list[tuple[date, Decimal]]  # at each day's end, from start to end; today's before what is expected today
@@ -180,9 +189,14 @@ def _held(a: Analysis, fc: Forecast, counted: Counted) -> tuple[set[str], Decima
 
 
 def _past(ds: Dataset, held: set[str], counted: Counted, since: date, today: date) -> list[Transaction]:
-    """The rows of the held accounts from since to today that move the money in hand, oldest first."""
+    """The rows of the held accounts from since to today that move the money in hand, oldest first. An own transfer
+    only the receiving account shows, placed on the one that must have paid it (analysis.drawn), moves within it: that
+    one's balance has it taken off already."""
+    within = {id(t) for account, rows in drawn(ds).items() if account in held for t in rows}
     return [
-        t for t in ds.transactions if t.account in held and since <= t.date <= today and _taken(ds, t, counted) != 0
+        t
+        for t in ds.transactions
+        if t.account in held and since <= t.date <= today and id(t) not in within and _taken(ds, t, counted) != 0
     ]
 
 
@@ -226,7 +240,7 @@ def _told(ds: Dataset, rows: Iterable[Transaction]) -> list[Move]:
     return sorted(found, key=lambda m: (m.day, m.amount, m.title))
 
 
-def _expected(item: Due, asked: bool) -> Move:
+def _expected(item: Due) -> Move:
     kind = {PaymentKind.INCOME: MoveKind.INCOME, PaymentKind.CARD_DUE: MoveKind.CARD}.get(item.kind, MoveKind.PAYMENT)
     link = Link(Screen.SUBSCRIPTION, item.series) if item.series else Link(Screen.ACCOUNT, item.card or item.account)
     return Move(
@@ -236,40 +250,54 @@ def _expected(item: Due, asked: bool) -> Move:
         amount=item.amount,
         account=item.account,
         expected=True,
-        asked=asked,
+        asked=item.asks,
         minimum=item.minimum,
+        whole=item.whole,
+        late=item.late,
+        bill=item.bill,
         basis=item.basis,
         series=item.series,
         link=link,
     )
 
 
-def _ahead(fc: Forecast, counted: Counted) -> list[Move]:
+def _beside(ds: Dataset, fc: Forecast, counted: Counted) -> list[Due]:
+    """What the forecast expects beside the TL accounts' lines (Forecast.outside_income, loose): the foreign currency
+    accounts' own only while they count."""
+    if counted is Counted.ALL:
+        return [*fc.outside_income, *fc.loose]
+    return [item for item in fc.loose if item.account not in ds.accounts or not is_outside(ds.accounts[item.account])]
+
+
+def _ahead(fc: Forecast, beside: Iterable[Due]) -> list[Move]:
     """What the forecast expects to come in and to be paid: from today on, and on the days before it that the
     documents do not reach yet."""
-    asked = {PaymentKind.CARD_DUE, PaymentKind.BILL}
-    found = [_expected(item, item.kind in asked) for account in fc.accounts for item in account.items]
+    found = [_expected(item) for account in fc.accounts for item in account.items]
+    found += [_expected(item) for item in beside]
     # Two accounts may pay one card: it is one payment on its due day.
     cards: dict[tuple[date, str], Move] = {}
     for item in (item for account in fc.accounts for item in account.card_dues):
-        m, was = _expected(item, False), cards.get((item.day, item.title))
+        m, was = _expected(item), cards.get((item.day, item.title))
         cards[item.day, item.title] = m if was is None else replace(was, amount=was.amount + m.amount)
-    found += cards.values()
-    if counted is Counted.ALL:
-        found += [_expected(item, False) for item in fc.outside_income]
-    return sorted(found, key=lambda m: (m.day, m.amount, m.title))
+    return sorted([*found, *cards.values()], key=lambda m: (m.day, m.amount, m.title))
 
 
-def _line(fc: Forecast, counted: Counted, other: Decimal) -> list[tuple[date, Decimal]]:
-    """The forecast's line, from today: with what it leaves out at today's value when that counts."""
-    if counted is Counted.TL:
-        return fc.summed()
-    return [(day, balance + other + fc.coming(day)) for day, balance in fc.summed()]
+def _out_by(items: Iterable[Due], day: date) -> Decimal:
+    return sum((item.amount for item in items if item.day <= day), ZERO)
+
+
+def _line(fc: Forecast, beside: Sequence[Due], known: Decimal) -> list[tuple[date, Decimal]]:
+    """What is in hand at each day's end as the forecast expects it, today's first: known today, then what the TL
+    accounts' lines move by and what is expected beside them."""
+    summed, starting = dict(fc.summed()), sum((account.start.balance for account in fc.accounts), ZERO)
+    days = [fc.today + timedelta(days=n) for n in range((fc.end - fc.today).days + 1)]
+    return [(day, known + summed.get(day, ZERO) - starting - _out_by(beside, day)) for day in days]
 
 
 def _next_income(moves: Iterable[Move], today: date, needed: Decimal) -> Move | None:
-    """The next income that carries the month: of the payer whose payment is the largest, the first after today."""
-    coming = [m for m in moves if m.kind is MoveKind.INCOME and m.day > today and -m.amount >= needed]
+    """The next income that carries the month: of the payer whose payment is the largest, the first from today on
+    that no document shows yet."""
+    coming = [m for m in moves if m.kind is MoveKind.INCOME and m.day >= today and -m.amount >= needed]
     if not coming:
         return None
     main = min(coming, key=lambda m: m.amount)
@@ -277,25 +305,17 @@ def _next_income(moves: Iterable[Move], today: date, needed: Decimal) -> Move | 
 
 
 def _until_today(
-    ds: Dataset,
-    fc: Forecast,
-    rows: Iterable[Transaction],
-    counted: Counted,
-    other: Decimal,
-    start: date,
-    unseen: bool,
+    fc: Forecast, taken: Mapping[date, Decimal], known: Decimal, start: date, unseen: Sequence[Due] | None
 ) -> list[tuple[date, Decimal]]:
-    """The money in hand at the end of each day from start to today: today's balances with what moved after the day
-    put back. With something expected that no document shows yet (unseen), an account's days past its documents are the
-    forecast's, today among them."""
-    taken: dict[date, Decimal] = {}
-    for t in rows:
-        taken[t.date] = taken.get(t.date, ZERO) + _taken(ds, t, counted)
-    filled = [dict(account.before) | dict(account.days[:1]) for account in fc.accounts] if unseen else []
+    """The money in hand at the end of each day from start to today: what is known today with what moved after the day
+    (taken, by day) put back. With something expected that no document shows yet, an account's days past its documents
+    are the forecast's, today among them, and what is expected beside the accounts (unseen) comes on its day; None when
+    every day is told."""
+    filled = [] if unseen is None else [dict(account.before) | dict(account.days[:1]) for account in fc.accounts]
     found: list[tuple[date, Decimal]] = []
     since, day = ZERO, fc.today
     while day >= start:
-        held = other + sum((account.start.balance for account in fc.accounts), ZERO)
+        held = known - _out_by(unseen or (), day)
         for account, days in zip(fc.accounts, filled, strict=False):
             held += days.get(day, account.start.balance) - account.start.balance
         found.append((day, held + since))
@@ -347,15 +367,18 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
     ds = a.dataset
     fc = outlook.cash_flow(a, today).forecast
     held, other, unvalued = _held(a, fc, counted)
-    known = sum((account.start.balance for account in fc.accounts), ZERO) + other
-    line = _line(fc, counted, other)
-    ahead = _ahead(fc, counted)
+    # The TL accounts alone hold their balances whatever another account still shows.
+    twice = [u for u in now.untold(now.balances(a)[0]) if u.account in held] if counted is Counted.ALL else []
+    known = sum((account.start.balance for account in fc.accounts), ZERO) + other - sum((u.value for u in twice), ZERO)
+    beside = _beside(ds, fc, counted)
+    line = _line(fc, beside, known)
+    ahead = _ahead(fc, beside)
     month = today + timedelta(days=AHEAD - 1)
-    needed = CARRIES * sum((m.amount for m in ahead if m.amount > 0 and m.day <= month), ZERO)
+    needed = CARRIES * sum((m.amount for m in ahead if m.amount > 0 and today <= m.day <= month), ZERO)
     daily = sum((s.on(today + timedelta(days=1)) for x in fc.accounts if (s := x.spend) is not None), ZERO)
     needed += CARRIES * daily * AHEAD
     income = _next_income(ahead, today, needed)
-    last = income.day - timedelta(days=1) if income is not None else month
+    last = max(today, income.day - timedelta(days=1)) if income is not None else month
     end = min(income.day + timedelta(days=AFTER) if income is not None else month, fc.end)
 
     by_print = {t.fingerprint: t for t in ds.transactions if t.fingerprint}
@@ -366,13 +389,18 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
     start = came.day if came is not None else today - timedelta(days=BEHIND)
 
     eve = start - timedelta(days=1)
-    (_, opening), *days = _until_today(ds, fc, rows, counted, other, eve, bool(unseen))
-    if (
-        unseen
-    ):  # what today brings and asks for is still to come: today stands before it, as where the documents reach it
+    taken: dict[date, Decimal] = defaultdict(Decimal)
+    for t in rows:
+        taken[t.date] += _taken(ds, t, counted)
+    (_, opening), *days = _until_today(fc, taken, known, eve, beside if unseen else None)
+    if unseen:
+        # What today brings and asks for is still to come: today stands before it, as where the documents reach it.
         days[-1] = (today, days[-1][1] + sum((m.amount for m in ahead if m.day == today), ZERO))
     days += [(day, value) for day, value in line if today < day <= end]
     lasting = [(day, value) for day, value in days if today <= day <= last]
+    if last == today:  # the income comes today or tomorrow: what today asks for is paid from what there is
+        asked_today = sum((m.amount for m in ahead if m.day == today and m.amount > 0), ZERO)
+        lasting.append((today, lasting[-1][1] - asked_today))
     left_day, left = min(lasting, key=lambda point: point[1])
     return InHand(
         today=today,
@@ -381,6 +409,7 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
         last=last,
         guess_from=min((m.day for m in unseen), default=today + timedelta(days=1)),
         counted=counted,
+        is_known=bool(fc.accounts) or (counted is Counted.ALL and other > 0),
         now=known,
         opening=opening,
         days=days,
@@ -393,5 +422,5 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
         other=other,
         unvalued=unvalued,
         short=_short(a, fc, last),
-        notes=list(fc.notes),
+        notes=[*fc.notes, *([now.UNTOLD_NOTE] if twice else [])],
     )

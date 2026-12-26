@@ -1,23 +1,26 @@
 """The cash-flow forecast (F09): where each account starts, what it pays and receives, and where it goes below zero."""
 
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
 
-from iplikci.analysis import CONFIRMED, NO_STATEMENT, PROVISIONAL, Dataset, ReceiptLine
+from iplikci.analysis import CONFIRMED, NO_STATEMENT, PROVISIONAL, Dataset, Quiet, ReceiptLine
 from iplikci.domain.codes import AccountType, EvidenceStatus, Necessity, PaymentKind, TransactionKind
-from iplikci.domain.dates import add_months
-from iplikci.domain.models import Account, Statement, Transaction
+from iplikci.domain.dates import Cut, add_months
+from iplikci.domain.models import Account, Reason, Statement, Transaction
 from iplikci.forecast import (
     ESTIMATE,
+    LATE,
     Forecast,
     Spread,
     Start,
+    card_paid,
+    card_payers,
     counted_from,
     forecast,
     paid_share,
-    paying_account,
     spreads,
     start_of,
 )
@@ -45,6 +48,7 @@ def tx(
     category: str = "Diğer Harcamalar",
     description: str = "",
     balance: Decimal | int | None = None,
+    provisional: bool = False,
 ) -> Transaction:
     return Transaction(
         date=d,
@@ -56,6 +60,8 @@ def tx(
         category=category,
         necessity=Necessity.REQUIRED,
         balance=None if balance is None else Decimal(balance),
+        provisional=provisional,
+        fingerprint=f"{account}-{d}-{merchant}-{amount}",
     )
 
 
@@ -282,7 +288,7 @@ def card_dataset(paid: tuple[int, int, int]) -> Dataset:
 
 def test_a_card_is_paid_from_the_account_that_paid_it_last_at_the_share_the_user_pays():
     ds = card_dataset((10000, 8000, 3000))
-    assert paying_account(ds, "card") == "cash"
+    assert card_payers(ds, card_paid(ds)) == {"card": "cash"}
     share = paid_share(ds, "card")
     assert share is not None and (share.share, share.full, share.of) == (Decimal(1), 2, 3)
     item = Due(
@@ -418,11 +424,177 @@ def test_each_card_takes_its_share_and_a_payment_that_names_no_card_stays_spread
     )
 
 
-def test_a_card_nobody_is_seen_paying_stays_out_of_the_accounts():
-    ds = dataset(statements=[account_list("cash", date(2026, 7, 1), date(2026, 10, 31), 30000)])
+def test_a_card_nobody_is_seen_paying_is_paid_from_the_account_most_is_paid_from():
+    """What a card asks is paid whether the documents show who pays it or not. Left out, it stood under "Bugün" as
+    money left to the user until v1.3.0's review."""
+    spending = [tx(date(2026, m, 12), "Ayşe Örnek", 3000, TransactionKind.P2P_TRANSFER) for m in range(4, 10)]
+    lists = [account_list(a, date(2026, 4, 1), date(2026, 10, 31), 30000) for a in ("cash", "vakif")]
+    ds = dataset(spending, lists, coverage={a: dict.fromkeys(MONTHS, 1.0) for a in ("cash", "vakif")})
     item = Due(date(2026, 11, 25), PaymentKind.CARD_DUE, CARD.label, "card", Decimal(9000), "dönem borcu")
     result = forecast(ds, interpret(ds), date(2026, 11, 15), [item])
-    assert result.elsewhere == [item] and result.accounts[0].items == []
+    cash, vakif = sorted(result.accounts, key=lambda a: a.account)
+    assert result.elsewhere == [] and vakif.items == []
+    assert [(i.day, i.account, i.amount) for i in cash.items] == [(date(2026, 11, 25), "cash", Decimal(9000))]
+    assert cash.items[0].basis.endswith(
+        "hangi hesaptan ödendiği belgelerde yok, en çok ödeme yapılan Örnek Vadesiz TL hesabından sayıldı"
+    )
+    # Its documents pass the due date without it: another account paid it, which is no late payment of this one.
+    lists[0] = account_list("cash", date(2026, 4, 1), date(2026, 11, 26), 30000)
+    ds = dataset(spending, lists, coverage={a: dict.fromkeys(MONTHS, 1.0) for a in ("cash", "vakif")})
+    after = forecast(ds, interpret(ds), date(2026, 11, 27), [item])
+    assert [a.items for a in after.accounts] == [[], []]
+
+
+def test_without_a_tl_account_what_is_owed_is_kept_beside_the_accounts():
+    card = card_statement(date(2026, 11, 8), 9000, due=date(2026, 11, 18))
+    ds = dataset(
+        statements=[card, account_list("usd", date(2026, 7, 1), date(2026, 11, 10), 500)], accounts=(CARD, USD)
+    )
+    item = Due(date(2026, 11, 18), PaymentKind.CARD_DUE, CARD.label, "card", Decimal(9000), "dönem borcu")
+    music = due(date(2026, 11, 20), "Örnek Müzik", "card", 100)  # it comes with the card's next statement
+    rent = due(date(2026, 11, 21), "Örnek Alan Adı", "usd", 400)
+    result = forecast(ds, interpret(ds), date(2026, 11, 15), [item, music, rent])
+    assert result.accounts == [] and result.elsewhere == [item, music, rent]
+    assert [(i.title, i.amount) for i in result.loose] == [
+        (CARD.label, Decimal(9000)),
+        ("Örnek Alan Adı", Decimal(400)),
+    ]
+    assert [result.owed(date(2026, 11, d)) for d in (17, 18, 21)] == [Decimal(0), Decimal(9000), Decimal(9400)]
+
+
+def test_a_card_paid_from_another_bank_is_paid_by_the_account_its_statement_shows_it_from():
+    """A FAST to a card at another bank names no card: the card's own statement shows the payment, and the ledger
+    pairs the two as an own transfer."""
+    out, statements = [], [card_statement(date(2026, 5, 24), 5000)]
+    for m in range(6, 11):
+        sent = tx(date(2026, m, 3), "Örnek Banka", 5000, TransactionKind.OWN_TRANSFER, "vakif", description="FAST")
+        paid = tx(date(2026, m, 3), "Ödeme", -5000, TransactionKind.OWN_TRANSFER, "card")
+        sent.reason, paid.reason = Reason(pair=paid.fingerprint), Reason(pair=sent.fingerprint)
+        out += [sent, paid]
+        cut = card_statement(date(2026, m, 24), 5000, due=add_months(date(2026, m, 3), 1))
+        statements.append(replace(cut, transactions=[paid]))
+    lists = [account_list(a, date(2026, 4, 1), date(2026, 10, 31), 30000) for a in ("cash", "vakif")]
+    ds = dataset(out, [*statements, *lists], coverage={a: dict.fromkeys(MONTHS, 1.0) for a in ("cash", "vakif")})
+    assert card_payers(ds, card_paid(ds)) == {"card": "vakif"}
+    share = paid_share(ds, "card")
+    assert share is not None and (share.share, share.full, share.of) == (Decimal(1), 5, 5)
+    item = Due(date(2026, 11, 3), PaymentKind.CARD_DUE, CARD.label, "card", Decimal(5000), "dönem borcu")
+    cash, vakif = sorted(forecast(ds, interpret(ds), date(2026, 11, 1), [item]).accounts, key=lambda a: a.account)
+    assert cash.items == cash.card_dues == []
+    assert [i.day for i in vakif.items] == [date(2026, 11, 3)]
+    # An empty statement, no row and nothing to pay, says the card is not used now: no payment is expected on it.
+    empty = dataset(out, [*statements, card_statement(date(2026, 11, 24), 0), *lists], coverage=ds.coverage)
+    assert [a.card_dues for a in forecast(empty, interpret(empty), date(2026, 11, 26), []).accounts] == [[], []]
+    # The account's card payments do not tell of it: its next statement comes at what its own statements show paid.
+    assert [(d.day, d.amount) for d in vakif.card_dues] == [(date(2026, 12, 4), Decimal(5000))]
+    assert vakif.card_dues[0].basis == ("ekstresi henüz yok: kartın son 5 ekstresinde görünen ödemelerin medyanı")
+    assert vakif.notes[-1] == (
+        "Bu hesabın hareketlerinde görünmeyen kart ödemeleri, kartların kendi ekstrelerinden: Örnek Kart •1234 "
+        "04.12.2026 5.000,00 TL."
+    )
+
+
+def lagging(*cuts: int) -> Dataset:
+    """An account whose list ends on 31 October, and a card it pays 6.000 TL on the 3rd of every month: its statements
+    of the 24th of each month in cuts, each showing the month's payment."""
+    paid = [
+        tx(
+            date(2026, m, 3),
+            "Kart ödemesi",
+            6000,
+            TransactionKind.CARD_PAYMENT,
+            description="5555 66** **** 1234 NO.LU KARTA ÖDEME",
+        )
+        for m in range(4, 11)
+    ]
+    onto = {m: tx(date(2026, m, 3), "Ödeme", -6000, TransactionKind.CARD_PAYMENT, "card") for m in cuts}
+    cards = [
+        replace(card_statement(date(2026, m, 24), 6000, due=add_months(date(2026, m, 3), 1)), transactions=[onto[m]])
+        for m in cuts
+    ]
+    lists = [account_list("cash", date(2026, 4, 1), date(2026, 10, 31), 30000)]
+    return dataset([*paid, *onto.values()], [*lists, *cards], coverage={"cash": dict.fromkeys(MONTHS, 1.0)})
+
+
+def test_a_payment_the_cards_statement_shows_before_the_accounts_list_has_left_the_account():
+    """The statement comes by e-mail, the list once a month: until v1.3.0's review the payment of the days between
+    was in neither, and the balance stood that much higher."""
+    today = date(2026, 11, 26)
+
+    def paid(ds: Dataset) -> tuple[list[tuple[date, Decimal]], Decimal]:
+        items = [Due(date(2026, 12, 3), PaymentKind.CARD_DUE, CARD.label, "card", Decimal(6000), "dönem borcu")]
+        (cash,) = forecast(ds, interpret(ds), today, items).accounts
+        return [(i.day, i.amount) for i in cash.items], dict(cash.days)[date(2026, 12, 3)]
+
+    ds = lagging(*range(5, 12))
+    assert paid(ds) == ([(date(2026, 11, 3), Decimal(6000)), (date(2026, 12, 3), Decimal(6000))], Decimal(18000))
+    # A receipt of the payment, which is booked on the card, says the same before any statement does.
+    slip = tx(date(2026, 11, 3), "Dekont", 6000, TransactionKind.CARD_PAYMENT, "card", provisional=True)
+    ds = lagging(*range(5, 11))
+    told = dataset([*ds.transactions, slip], ds.statements, coverage=ds.coverage)
+    (cash,) = forecast(told, interpret(told), today, []).accounts
+    assert [(i.day, i.amount) for i in cash.items] == [(date(2026, 11, 3), Decimal(6000))]
+    assert "ödeme dekontunda" in cash.items[0].basis
+    # The list shows it: it is in the balance.
+    own = tx(
+        date(2026, 11, 3),
+        "Kart ödemesi",
+        6000,
+        TransactionKind.CARD_PAYMENT,
+        description="5555 66** **** 1234 NO.LU KARTA ÖDEME",
+    )
+    ds = lagging(*range(5, 12))
+    listed = [account_list("cash", date(2026, 4, 1), date(2026, 11, 25), 24000), *ds.statements[1:]]
+    known = dataset([*ds.transactions, own], listed, coverage=ds.coverage)
+    assert paid(known) == ([(date(2026, 12, 3), Decimal(6000))], Decimal(18000))
+
+
+def test_a_statement_paid_before_it_came_is_not_expected_again():
+    # The November statement has not come; the user looked its amount up in the bank's app and paid it on 1 December.
+    ds = lagging(*range(5, 11))
+    naming = "5555 66** **** 1234 NO.LU KARTA ÖDEME"
+    rows = [
+        *ds.transactions,
+        tx(date(2026, 11, 3), "Kart ödemesi", 6000, TransactionKind.CARD_PAYMENT, description=naming),
+        tx(date(2026, 12, 1), "Kart ödemesi", 6000, TransactionKind.CARD_PAYMENT, description=naming),
+    ]
+    today = date(2026, 12, 2)
+    lists = [account_list("cash", date(2026, 4, 1), today, 10000), *ds.statements[1:]]
+    early = dataset(rows, lists, coverage=ds.coverage)
+    (cash,) = forecast(early, interpret(early), today, []).accounts
+    assert [d.day for d in cash.card_dues] == [date(2027, 1, 3)]
+    unpaid = dataset(rows[:-1], lists, coverage=ds.coverage)
+    (cash,) = forecast(unpaid, interpret(unpaid), today, []).accounts
+    assert [d.day for d in cash.card_dues] == [date(2026, 12, 4), date(2027, 1, 3)]
+
+
+def test_a_statement_that_prints_no_due_date_is_paid_after_the_usual_days():
+    statements = [card_statement(date(2026, m, 8), 6000) for m in range(6, 12)]
+    ds = paid_cards([("1234", 6000)], *statements)
+    (cash,) = forecast(ds, interpret(ds), date(2026, 11, 16), []).accounts
+    assert [(d.day, d.amount) for d in cash.card_dues] == [
+        (date(2026, 11, 18), Decimal(6000)),
+        (date(2026, 12, 18), Decimal(6000)),
+    ]
+    assert cash.card_dues[0].basis.startswith("ekstresi son ödeme gününü yazmıyor: ")
+    assert cash.card_dues[1].basis.startswith("ekstresi henüz yok: ")
+
+
+def test_a_closed_card_and_a_quiet_cards_skipped_statement_ask_for_nothing():
+    card = card_statement(date(2026, 10, 24), 0, due=date(2026, 11, 3))
+    today = date(2026, 12, 2)
+    ds = paid_cards([("1234", 6000)], card)
+    (cash,) = forecast(ds, interpret(ds), today, []).accounts
+    assert [d.day for d in cash.card_dues] == [date(2026, 12, 4), date(2027, 1, 3)]
+    # November's cut has passed without a statement: the ledger does not wait for it, and nothing is paid for it.
+    quiet = {"card": Quiet("card", date(2026, 10, 24), (Cut(date(2026, 11, 24), False),))}
+    ds = replace(paid_cards([("1234", 6000)], card), quiet=quiet)
+    (cash,) = forecast(ds, interpret(ds), today, []).accounts
+    assert [d.day for d in cash.card_dues] == [date(2027, 1, 3)]
+    # A closed card's payments are over, on its days and spread over the days alike.
+    ds = replace(paid_cards([("1234", 6000)], card), closed={"card": date(2026, 11, 10)})
+    (cash,) = forecast(ds, interpret(ds), today, []).accounts
+    assert cash.card_dues == [] and cash.end == cash.days[0][1]
 
 
 # --- the forecast ---------------------------------------------------------------------------------------------
@@ -477,9 +649,9 @@ def test_what_was_expected_on_the_days_the_documents_do_not_reach_yet_is_in_toda
     # The list ends on 31 October and today is 2 November: the salary due on the 1st is expected, not lost.
     ds = dataset(statements=[account_list("cash", date(2026, 7, 1), date(2026, 10, 31), 1000)])
     today = date(2026, 11, 2)
-    assert counted_from(ds, today) == date(2026, 11, 1)
+    assert counted_from(ds, today) == date(2026, 11, 1) - timedelta(days=LATE)
     items = [
-        due(date(2026, 10, 31), "Eski kalem", "cash", 500),  # the list's own day: its balance knows of it
+        due(date(2026, 10, 21), "Eski kalem", "cash", 500),  # the list passed its day long ago without it
         due(date(2026, 11, 1), "Örnek İşveren", "cash", -40000, PaymentKind.INCOME),
         due(date(2026, 11, 1), "Örnek Müzik", "card", "99.99"),  # nobody's balance: not listed before today
         due(date(2026, 11, 3), "Ev kirası", "cash", 15000),
@@ -493,15 +665,39 @@ def test_what_was_expected_on_the_days_the_documents_do_not_reach_yet_is_in_toda
     assert cash.notes[1] == (
         "01.11.2026 günü için belgelerin henüz göstermediği beklenenler de sayıldı: 1 kalem (+40.000,00 TL)."
     )
-    # A balance that knows of today needs nothing before it.
-    assert counted_from(ds, date(2026, 11, 1)) == date(2026, 11, 1)
+
+
+def test_what_the_list_passed_without_showing_is_late_not_gone():
+    """The salary due on the 5th is not on the list of the 6th: it is still expected. Until v1.3.0's review it was
+    gone from the day after, and the next one was a month away."""
+    salary = due(date(2026, 11, 5), "Örnek İşveren", "cash", -40000, PaymentKind.INCOME)
+
+    def expected(cut: date, today: date) -> list[tuple[date, date | None]]:
+        ds = dataset(statements=[account_list("cash", date(2026, 7, 1), cut, 1000)])
+        (cash,) = forecast(ds, interpret(ds), today, [salary]).accounts
+        return [(item.day, item.late) for item in cash.items]
+
+    assert expected(date(2026, 11, 4), date(2026, 11, 5)) == [(date(2026, 11, 5), None)]
+    # The list goes up to the day itself, or a day further: it comes on the first day the list does not show, today.
+    assert expected(date(2026, 11, 5), date(2026, 11, 6)) == [(date(2026, 11, 6), date(2026, 11, 5))]
+    assert expected(date(2026, 11, 6), date(2026, 11, 6)) == [(date(2026, 11, 6), date(2026, 11, 5))]
+    assert expected(date(2026, 11, 15), date(2026, 11, 15)) == [(date(2026, 11, 15), date(2026, 11, 5))]
+    assert expected(date(2026, 11, 16), date(2026, 11, 16)) == []  # eleven days on it has not been late: it is over
+
+
+def test_a_balance_a_notice_prints_knows_of_the_days_before_it():
+    # The notice tells the balance, not the rows before it: a payment no document shows may well be in it.
+    ds = dataset(receipts=[receipt(date(2026, 11, 10), 500, CONFIRMED, "vakif", balance=2000)])
+    today = date(2026, 11, 12)
+    items = [due(date(2026, 11, 9), "Ev kirası", "vakif", 1000), due(date(2026, 11, 11), "Aidat", "vakif", 300)]
+    (vakif,) = forecast(ds, interpret(ds), today, items).accounts
+    assert [item.title for item in vakif.items] == ["Aidat"]
 
 
 def test_a_balance_older_than_the_days_ahead_is_not_carried_over_that_many_days_of_guesses():
     ds = dataset(statements=[account_list("cash", date(2026, 1, 1), date(2026, 1, 31), 1000)])
     today = date(2026, 11, 2)  # 275 days after the list: what came between is anyone's guess
-    assert counted_from(ds, today) == today
-    items = [due(date(2026, 3, 3), "Ev kirası", "cash", 15000), due(date(2026, 11, 3), "Ev kirası", "cash", 15000)]
+    items = [due(date(2026, 10, 30), "Ev kirası", "cash", 15000), due(date(2026, 11, 3), "Ev kirası", "cash", 15000)]
     (cash,) = forecast(ds, interpret(ds), today, items).accounts
     assert cash.days[0] == (today, Decimal(1000)) and [item.day for item in cash.items] == [date(2026, 11, 3)]
     assert cash.notes[1] == "Son bakiye 275 gün önceki: aradaki günler tahmin edilmedi, öngörü o bakiyeden başlıyor."
@@ -519,6 +715,41 @@ def test_the_calendar_brings_the_forecast_the_days_before_today_its_documents_do
     assert [item.day for item in items] == [date(2026, 11, 1), date(2026, 12, 1)]
     (cash,) = forecast(ds, ins, today, items).accounts
     assert cash.days[0] == (today, Decimal(41000))
+
+
+def test_an_income_into_a_currency_account_counts_from_the_day_its_own_list_ends():
+    """A salary in euros that came yesterday, in no document yet, is still money on its way: it was gone from the day
+    after, although the current account's was not."""
+    lists = [
+        account_list("cash", date(2026, 7, 1), date(2026, 11, 16), 1000),
+        account_list("usd", date(2026, 7, 1), date(2026, 10, 31), 500),
+    ]
+    ds = dataset(statements=lists, accounts=(CASH, USD))
+    today = date(2026, 11, 17)
+    assert counted_from(ds, today) == date(2026, 11, 1) - timedelta(days=LATE)
+    salary = due(date(2026, 11, 16), "Örnek İşveren", "usd", -50000, PaymentKind.INCOME)
+    result = forecast(ds, interpret(ds), today, [salary])
+    assert result.outside_income == [salary] and result.elsewhere == []
+    assert result.coming(today) == Decimal(50000)
+
+
+def test_a_payment_from_an_account_without_a_balance_is_paid_all_the_same():
+    ds = dataset(
+        statements=[account_list("cash", date(2026, 7, 1), date(2026, 10, 31), 20000)], accounts=(CASH, GARANTI)
+    )
+    items = [
+        due(date(2026, 11, 5), "Aidat", "garanti", 900),
+        due(date(2026, 11, 6), "Örnek Elektrik A.Ş.", "", 700, PaymentKind.BILL),  # a seller's first bill
+        due(date(2026, 11, 7), "Örnek Kiracı", "garanti", -8000, PaymentKind.INCOME),
+    ]
+    (cash,) = forecast(ds, interpret(ds), date(2026, 11, 1), items).accounts
+    assert [(i.title, i.account) for i in cash.items] == [
+        ("Aidat", "cash"),
+        ("Örnek Elektrik A.Ş.", "cash"),
+        ("Örnek Kiracı", "cash"),
+    ]
+    assert cash.end == Decimal(20000 - 900 - 700 + 8000)
+    assert cash.items[2].basis == "beklenen; geldiği hesabın bakiyesi belgelerde yok, Örnek Vadesiz TL hesabına sayıldı"
 
 
 def test_accounts_without_a_balance_known_today_are_left_out_and_say_why():
@@ -548,7 +779,11 @@ def test_a_loan_installment_leaves_its_banks_only_tl_account():
     two = statements + [account_list("qnb-other", date(2026, 7, 1), date(2026, 10, 31), 100)]
     ds = dataset(statements=two, accounts=(QNB, QNB_OTHER, LOAN))
     result = forecast(ds, interpret(ds), date(2026, 11, 1), [item])
-    assert result.elsewhere == [item] and all(not a.items for a in result.accounts)
+    paying = {a.account: [i.basis for i in a.items] for a in result.accounts}
+    assert result.elsewhere == [] and paying["qnb-other"] == []
+    assert paying["qnb-cash"] == [
+        "beklenen; ödeyen hesap QNB Vadesiz TL sayıldı (bankanın TL hesaplarından en çok ödeme yapılanı)"
+    ]
 
 
 @pytest.mark.parametrize("days", [1, 14, 60])

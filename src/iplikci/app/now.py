@@ -362,9 +362,11 @@ def outside(a: Analysis, fc: Forecast) -> list[Balance]:
 def cover(a: Analysis) -> Decimal:
     """What the foreign currency and the investments the forecast leaves out (outside) are worth in TL today: what
     converting them would bring to the TL accounts when their total falls short. Gold without a price and debts count
-    nothing."""
+    nothing; the money no document tells yet is taken off, as the totals take it (UNTOLD_NOTE): it may have come from
+    them already."""
     found, _ = balances(a)
-    return sum((b.value for b in found if b.type in _OUTSIDE and b.value is not None and b.value > 0), ZERO)
+    held = sum((b.value for b in found if b.type in _OUTSIDE and b.value is not None and b.value > 0), ZERO)
+    return max(held - sum((u.value for u in untold(found)), ZERO), ZERO)
 
 
 def _spent(rows: list[Transaction]) -> Decimal:

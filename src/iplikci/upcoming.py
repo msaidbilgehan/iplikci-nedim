@@ -58,6 +58,10 @@ class Due:
     rows: tuple[str, ...] = ()  # fingerprints of the rows it rests on, newest last
     minimum: Decimal | None = None  # a card due's minimum payment
     card: str = ""  # the card a due is of, whichever account pays it
+    asks: bool = False  # a document asks for it by its day: a card's statement, a bill
+    whole: Decimal | None = None  # what a card's statement asks in all, where less of it is counted (forecast)
+    bill: str = ""  # the bill it is, as the ledger names it (invoices.InvoiceMatch.key)
+    late: date | None = None  # the day it was expected on, when the documents passed that day without it (forecast)
 
 
 @dataclass(frozen=True)
@@ -387,9 +391,8 @@ def card_due_items(ds: Dataset, dues: Iterable[CardDue], start: date, end: date)
         basis += f", kesimden sonra ödenen {_tl(d.paid)} düşüldü" if d.paid > 0 else ""
         basis += f"; kalan asgari ödeme {_tl(d.minimum)}" if d.minimum is not None else ""
         title = account.label if account is not None else d.account
-        found.append(
-            Due(d.due_date, PaymentKind.CARD_DUE, title, d.account, d.total, basis, minimum=d.minimum, card=d.account)
-        )
+        due = Due(d.due_date, PaymentKind.CARD_DUE, title, d.account, d.total, basis, minimum=d.minimum)
+        found.append(replace(due, card=d.account, asks=True))
     return found
 
 
@@ -409,7 +412,8 @@ def _bills(ds: Dataset, start: date, end: date) -> list[tuple[InvoiceMatch, Due]
             number = f"{invoice.number} numaralı " if invoice.number else ""
             basis = f"{number}fatura, {_day(invoice.issued)} tarihli; son ödeme {_day(invoice.due)}"
             account = paid_from.get(fold(invoice.seller), "")
-            found.append((waiting, Due(invoice.due, PaymentKind.BILL, invoice.seller, account, invoice.total, basis)))
+            due = Due(invoice.due, PaymentKind.BILL, invoice.seller, account, invoice.total, basis)
+            found.append((waiting, replace(due, asks=True, bill=waiting.key)))
     return found
 
 

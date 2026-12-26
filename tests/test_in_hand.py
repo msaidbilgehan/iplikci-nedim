@@ -8,14 +8,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from iplikci import demo
-from iplikci.analysis import Dataset
+from iplikci.analysis import Dataset, ReceiptLine
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
 from iplikci.app import in_hand as use_case
 from iplikci.app.analysis import Analysis
 from iplikci.app.in_hand import Counted, InHand, MoveKind, in_hand
+from iplikci.app.now import UNTOLD_NOTE
 from iplikci.app.workspace import Workspace
-from iplikci.domain.codes import AccountType, Necessity, TransactionKind
+from iplikci.domain.codes import AccountType, EvidenceStatus, Necessity, TransactionKind
 from iplikci.domain.models import Account, Statement, Transaction
 from iplikci.forecast import CARD_PAYMENTS
 from iplikci.insights import interpret
@@ -52,8 +53,9 @@ def movements(account: str, total: int | str, cut: date = TODAY, currency: str =
     return Statement(account, cut, currency, "liste.xls", None, Decimal(total), start=date(2026, 5, 1))
 
 
-def analysis_of(rows: list[Transaction], *lists: Statement, **extra) -> Analysis:
-    accounts = (CASH, SAVE, EURO, CARD)
+def analysis_of(
+    rows: list[Transaction], *lists: Statement, accounts: tuple[Account, ...] = (CASH, SAVE, EURO, CARD), **extra
+) -> Analysis:
     ds = Dataset(
         accounts={a.id: a for a in accounts},
         statements=list(lists),
@@ -216,6 +218,143 @@ def test_what_is_expected_today_is_still_to_come_whether_the_documents_reach_tod
         assert (today, "Ev kirası", Decimal(15000)) in titles(found, expected=True)
         assert (on(found, today), on(found, date(2026, 11, 21))) == (Decimal(30000), Decimal(15000))
         assert (found.left, found.left_day) == (Decimal(15000), date(2026, 11, 21))
+
+
+def test_on_the_day_before_an_income_what_today_asks_for_is_taken_off_too():
+    # The salary comes tomorrow: today is the last day the money has to last, and the rent is today's.
+    today = date(2026, 12, 4)
+    paid = [salary(date(2026, m, 5)) for m in range(5, 12)]
+    rent = monthly("Ev kirası", 15000, 4, TransactionKind.PURCHASE, range(5, 12), category="Kira")
+    found = in_hand(analysis_of([*paid, *rent], movements("cash", 30000, cut=date(2026, 12, 3))), today)
+    assert (found.last, on(found, today)) == (today, Decimal(30000))
+    assert (found.left, found.left_day) == (Decimal(15000), today)
+
+
+@pytest.mark.parametrize("told_until", [date(2026, 12, 4), date(2026, 12, 5), date(2026, 12, 6)])
+def test_on_payday_the_salary_no_document_shows_yet_is_the_next_income(told_until: date):
+    """Until v1.3.0's review it was gone on its own day: the money had to last another month, and the page said it did
+    not."""
+    today = max(told_until, date(2026, 12, 5))
+    paid = [salary(date(2026, m, 5)) for m in range(5, 12)]
+    found = in_hand(analysis_of(paid, movements("cash", 500, cut=told_until)), today)
+    assert found.income is not None and (found.income.day, found.last) == (today, today)
+    assert found.income.late == (date(2026, 12, 5) if today > date(2026, 12, 5) else None)
+    assert found.came is not None and found.start == found.came.day == date(2026, 11, 5)
+    assert (found.left, on(found, today)) == (Decimal(500), Decimal(500))
+    assert on(found, date.fromordinal(today.toordinal() + 1)) == Decimal(40500)
+
+
+OTHER_CARD = Account("other", "Örnek Diğer Kart •5678", "QNB", AccountType.CREDIT_CARD, number="5678")
+DUE_CARD = Statement("other", date(2026, 11, 8), "TRY", "k.pdf", None, Decimal(20000), due_date=date(2026, 11, 18))
+
+
+def test_a_card_nobody_is_seen_paying_is_taken_off_what_is_left():
+    everyone = (CASH, SAVE, EURO, CARD, OTHER_CARD)
+    found = in_hand(with_salary(lists=[DUE_CARD], accounts=everyone), TODAY)
+    (card,) = [m for m in found.moves if m.kind is MoveKind.CARD]
+    assert (card.day, card.title, card.amount, card.asked) == (
+        date(2026, 11, 18),
+        OTHER_CARD.label,
+        Decimal(20000),
+        True,
+    )
+    assert (found.left, found.left_day) == (Decimal(-5000), date(2026, 11, 20))  # 30.000 less it and the rent
+
+
+def test_foreign_currency_alone_pays_what_is_owed_and_a_card_alone_says_nothing_of_the_money():
+    rates = {"EUR": [(date(2026, 11, 13), Decimal(50))]}
+    currency = analysis_of(
+        [], movements("euro", 1000, currency="EUR"), DUE_CARD, accounts=(EURO, OTHER_CARD), rates=rates
+    )
+    found = in_hand(currency, TODAY)
+    assert (found.is_known, found.now, found.left) == (True, Decimal(50000), Decimal(30000))
+    assert on(found, date(2026, 11, 17)) == Decimal(50000) and on(found, date(2026, 11, 18)) == Decimal(30000)
+    assert in_hand(currency, TODAY, Counted.TL).is_known is False
+    # Only a card's statement has come: what is in hand is in no document, and what is left cannot be told.
+    card = in_hand(analysis_of([], DUE_CARD, accounts=(OTHER_CARD,)), TODAY)
+    assert card.is_known is False and titles(card, expected=True) == [
+        (date(2026, 11, 18), OTHER_CARD.label, Decimal(20000))
+    ]
+
+
+def test_a_part_of_a_statement_says_what_the_whole_of_it_is():
+    """The user pays 40 % of the card's statements: the picture counts that much, and the question tells the whole."""
+    naming = "5555 66** **** 1234 NO.LU KARTA ÖDEME"
+    pays = monthly("Kart ödemesi", 8000, 18, TransactionKind.CARD_PAYMENT, range(7, 11), description=naming)
+    cards = []
+    for m, total in ((7, 20000), (8, 20000), (9, 20000), (10, 20000), (11, 25000)):
+        onto = tx(date(2026, m - 1, 18), "Ödeme", -8000, TransactionKind.CARD_PAYMENT, "card")
+        cards.append(
+            Statement(
+                "card",
+                date(2026, m, 8),
+                "TRY",
+                "k.pdf",
+                None,
+                Decimal(total),
+                due_date=date(2026, m, 18),
+                minimum_payment=Decimal(9000) if m == 11 else None,
+                transactions=[onto] if m > 7 else [],
+            )
+        )
+    found = in_hand(with_salary(60000, rows=pays, lists=cards), TODAY)
+    (due,) = [m for m in found.moves if m.kind is MoveKind.CARD and m.asked]
+    assert (due.amount, due.minimum, due.whole) == (Decimal(10000), Decimal(9000), Decimal(25000))
+
+
+def test_money_a_document_shows_twice_is_counted_once():
+    """The euros of the list of 31 October were sold on 10 November, which no document tells; the notice of a payment
+    that day tells they were: the current account held only 1.000 TL."""
+    paid = tx(date(2026, 11, 10), "Örnek Alıcı", 40000, TransactionKind.P2P_TRANSFER, provisional=True)
+    a = analysis_of(
+        [paid],
+        movements("cash", 1000, cut=date(2026, 10, 31)),
+        movements("euro", 1000, cut=date(2026, 10, 31), currency="EUR"),
+        rates={"EUR": [(date(2026, 11, 13), Decimal(50))]},
+        receipts=[ReceiptLine(paid, "dekont-1", EvidenceStatus.PROVISIONAL, Decimal(40000))],
+    )
+    found = in_hand(a, TODAY)
+    assert (found.now, found.other) == (Decimal(11000), Decimal(50000))  # as the net worth: 50.000 less the 39.000
+    assert on(found, date(2026, 11, 9)) == Decimal(51000)  # before the payment
+    assert UNTOLD_NOTE in found.notes
+    alone = in_hand(a, TODAY, Counted.TL)  # the current account alone is empty, whatever the euro account shows
+    assert alone.now == Decimal(0) and UNTOLD_NOTE not in alone.notes
+
+
+def test_a_transfer_only_the_receiving_account_shows_is_no_money_that_came_in():
+    """The deposit's list ends before 50.000 TL left it; the current account's names only itself. The deposit's balance
+    has it taken off (analysis.drawn), so it neither joins the picture nor lowers the days before."""
+    moved = tx(
+        date(2026, 11, 10),
+        "",
+        -50000,
+        TransactionKind.OWN_TRANSFER,
+        description="111222333 no.lu hesaba gönderilmiştir",
+    )
+    lists = [movements("save", 60000, cut=date(2026, 10, 31))]
+    found = in_hand(with_salary(80000, rows=[moved], lists=lists), TODAY)
+    assert found.now == Decimal(90000)
+    assert on(found, date(2026, 11, 9)) == on(found, date(2026, 11, 10)) == Decimal(90000)
+    assert [m.title for m in found.moves if m.day == date(2026, 11, 10)] == []
+
+
+def test_a_salary_in_foreign_currency_is_on_its_way_until_its_own_list_shows_it():
+    """The euro account's list comes once a month. On the salary's day the picture had taken the salary off today's
+    money, and the day after it was gone."""
+    euros = [salary(date(2026, m, 16), 50000, "euro") for m in range(5, 11)]
+    lists = [movements("euro", 1000, cut=date(2026, 10, 31), currency="EUR")]
+    rates = {"EUR": [(date(2026, 11, 13), Decimal(50))]}
+
+    def seen(today: date) -> InHand:
+        return in_hand(analysis_of(euros, movements("cash", 5000, cut=today), *lists, rates=rates), today)
+
+    payday = seen(date(2026, 11, 16))
+    assert payday.income is not None and payday.income.day == date(2026, 11, 16)
+    assert (on(payday, date(2026, 11, 16)), payday.left) == (Decimal(55000), Decimal(55000))
+    after = seen(date(2026, 11, 17))
+    assert after.came is not None and (after.came.day, after.came.expected) == (date(2026, 11, 16), True)
+    assert after.guess_from == date(2026, 11, 16) and after.now == Decimal(55000)
+    assert after.opening == Decimal(55000) and on(after, date(2026, 11, 17)) == after.left == Decimal(105000)
 
 
 @pytest.fixture(scope="module")

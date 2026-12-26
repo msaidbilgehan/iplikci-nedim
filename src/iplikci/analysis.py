@@ -1011,11 +1011,21 @@ def _free_card_payments(card_txns: list[Transaction], account_txns: list[Transac
     return free
 
 
-def own_sides(rows: Iterable[Transaction]) -> dict[str, Transaction]:
+def cards_named(t: Transaction, accounts: Mapping[str, Account]) -> set[str]:
+    """The cards whose last digits a row prints ("5555 66** **** 1234 NO.LU KARTA ÖDEME")."""
+    return {a.id for a in accounts.values() if a.type in CARD_TYPES and a.number and a.number[-4:] in t.description}
+
+
+def own_sides(rows: Iterable[Transaction], accounts: Mapping[str, Account]) -> dict[str, Transaction]:
     """Each row of money moved between the user's own accounts and cards, by its fingerprint, with the row of its other
     side, when the documents show both: an own transfer's as the ledger paired them, and a card's payment on the
-    account's list and on the card's statement, of one amount a few days apart, the closest first."""
-    own = {t.fingerprint: t for t in rows if t.kind in (TransactionKind.OWN_TRANSFER, TransactionKind.CARD_PAYMENT)}
+    account's list and on the card's statement, of one amount a few days apart, the closest first. A payment that names
+    its card is that card's alone, and is paired first: two cards may be paid the same amount on one day."""
+    own = {
+        t.fingerprint: t
+        for t in rows
+        if t.fingerprint and t.kind in (TransactionKind.OWN_TRANSFER, TransactionKind.CARD_PAYMENT)
+    }
     found = {
         t.fingerprint: own[t.reason.pair]
         for t in own.values()
@@ -1026,8 +1036,13 @@ def own_sides(rows: Iterable[Transaction]) -> dict[str, Transaction]:
     for t in paid:
         if t.amount < 0:
             to_cards[-t.amount].append(t)
-    for out in sorted((t for t in paid if t.amount > 0), key=lambda t: t.date):
-        fits = [inc for inc in to_cards[out.amount] if inc.account != out.account and _in_transfer_days(out, inc)]
+    outgoing = [(t, cards_named(t, accounts)) for t in paid if t.amount > 0]
+    for out, named in sorted(outgoing, key=lambda pair: (not pair[1], pair[0].date)):
+        fits = [
+            inc
+            for inc in to_cards[out.amount]
+            if inc.account != out.account and _in_transfer_days(out, inc) and (not named or inc.account in named)
+        ]
         if fits:
             best = min(fits, key=lambda inc: abs((inc.date - out.date).days))
             to_cards[out.amount].remove(best)

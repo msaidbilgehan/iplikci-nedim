@@ -465,5 +465,27 @@ def test_a_cards_payment_knows_its_other_side_the_closest_in_time():
         payment(date(2026, 4, 15), 500, "teb-111222333", "out-april"),  # the statement that shows it has not come
         payment(date(2026, 5, 15), -700, "card", "card-may"),  # paid from an account no document tells
     ]
-    sides = {fingerprint: other.fingerprint for fingerprint, other in own_sides(rows).items()}
+    sides = {fingerprint: other.fingerprint for fingerprint, other in own_sides(rows, {}).items()}
     assert sides == {"out-march": "card-march", "card-march": "out-march"}
+
+
+def test_a_payment_that_names_its_card_is_that_cards_alone():
+    """Two cards paid the same amount on one day each showed the other's name until v1.3.0's review."""
+    day = date(2026, 3, 15)
+    cards = {
+        number: Account(number, f"Örnek Kart •{number}", "TEB", AccountType.CREDIT_CARD, number=number)
+        for number in ("1234", "9999")
+    }
+
+    def naming(number: str) -> Transaction:
+        out = payment(day, 500, "teb-111222333", f"out-{number}")
+        out.description = f"5555 **** {number} NO.LU KARTA ODEME"
+        return out
+
+    first, second = payment(day, -500, "9999", "in-9999"), payment(day, -500, "1234", "in-1234")
+    sides = own_sides([naming("1234"), naming("9999"), first, second], cards)
+    assert (sides["out-1234"].account, sides["out-9999"].account) == ("1234", "9999")
+    # Its statement has not come: it takes no other card's payment, and leaves that one to the payment of its own.
+    unnamed = payment(day, 500, "garanti-1234567", "out-other")
+    sides = own_sides([naming("1234"), unnamed, first], cards)
+    assert "out-1234" not in sides and sides["in-9999"].fingerprint == "out-other"
