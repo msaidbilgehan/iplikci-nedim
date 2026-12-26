@@ -18,9 +18,10 @@ const FOREIGN = [
 interface SayProps {
   found: Accounts;
   hasDebt: boolean;
+  isKnown: boolean; // a document tells what is on an account; a card's statement alone tells only a debt
 }
 
-export function Say({ found, hasDebt }: SayProps) {
+export function Say({ found, hasDebt, isKnown }: SayProps) {
   const { t } = useTranslation("balances");
   const currencies = useHoldings().data?.worth.currencies ?? [];
   const [chosen, setChosen] = useState<Unit>("TRY");
@@ -32,6 +33,16 @@ export function Say({ found, hasDebt }: SayProps) {
       inUnit.set(unit, amount);
       options.push([unit, t(`say.${name}`)]);
     }
+  }
+  if (!isKnown) {
+    return (
+      <div className="say">
+        <div>
+          <h1>{hasDebt ? t("say.owed", { amount: whole(abs(found.total)) }) : t("say.unknown")}</h1>
+          <p>{t(hasDebt ? "say.owedText" : "say.unknownText")}</p>
+        </div>
+      </div>
+    );
   }
   const unit = inUnit.has(chosen) ? chosen : "TRY";
   const amount = inUnit.get(unit) ?? found.total;

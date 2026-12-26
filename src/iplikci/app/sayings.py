@@ -25,7 +25,7 @@ from decimal import Decimal
 from enum import StrEnum
 
 from .. import exchange
-from ..domain.codes import MonthStatus
+from ..domain.codes import CARD_TYPES, MonthStatus
 from ..feed.news import NEWS_DAYS, REPRICED_DAYS, repriced
 from ..insights import month_name, month_of, pct, year_suffix
 from .analysis import Analysis
@@ -186,7 +186,7 @@ class Facts:
     documents: bool  # an account has a document
     month: MonthFacts | None
     negative: Negative | None
-    net_worth: Decimal | None  # the assets less the debts; None while an account has no TL value or none a balance
+    net_worth: Decimal | None  # the assets less the debts; None while an account has no TL value, or only cards tell
     pace: Decimal | None  # this month so far against the typical month's same days (0.12: 12 % more), if comparable
     repriced: int  # the regular and periodic payments whose price rose within REPRICED_DAYS
     income_days: int | None  # the days since the newest regular income within NEWS_DAYS; None for none
@@ -366,13 +366,15 @@ def _income_days(a: Analysis, today: date) -> int | None:
 def facts(a: Analysis, board: Dashboard, today: date) -> Facts:
     worth = board.net_worth
     rises = [f for f in repriced(a.insights, today) if Decimal(f.detail["new"]) > Decimal(f.detail["old"])]
+    # A card's statement alone tells a debt, not what there is to pay it with.
+    is_held_told = any(a.dataset.accounts[part.account].type not in CARD_TYPES for part in worth.parts)
     return Facts(
         documents=bool(board.freshness.accounts or worth.parts),
         month=_story(a, board.closing.months, today),
         negative=_negative(board, today),
         # The money no document tells yet came from what the accounts hold: taken off, it can leave them empty, but
         # never more in debt than their debts.
-        net_worth=max(worth.total, -worth.debts) if worth.parts and not worth.left_out else None,
+        net_worth=max(worth.total, -worth.debts) if is_held_told and not worth.left_out else None,
         pace=_comparable(board),
         repriced=len(rises),
         income_days=_income_days(a, today),

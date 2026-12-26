@@ -1040,6 +1040,8 @@ G7 · Çekirdek
 - **Hesaplar:** borçlar çıkınca kullanıcının olan (TL, euro, dolar ya da gram altın olarak), her hesap bir demet. Liste
   üç taraftır: her gün için, kenarda, kart ve krediler. Neredeyse boş ve kapanmış hesaplar katlıdır. Bir hesap türüne
   özel bilgisiyle açılır (F07): kartın borcu ve taksitleri, vadelinin günde ne kazandırdığı, altının değeri.
+  - Hiçbir hesabın bakiyesi belgelerde yoksa sayfa yalnızca kart borcunu söyler. Borç, belgelerde olmayan bir parayla
+    karşılaştırılmaz; İplikçi Nedim de o zaman "borçlarınız paradan fazla" demez.
 - **Düzenli:** ayın ne kadarının baştan belli olduğu; ödemeler türlerine göre günleriyle. Bir ödeme ancak kendi hesabının
   belgeleri o günü geçince "görünmedi" olur. Yanında son bir yılın zamlarının aya ne kattığı. "Bitti" bir basıştır ve geri
   alınır.

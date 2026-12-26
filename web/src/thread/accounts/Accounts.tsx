@@ -103,10 +103,11 @@ function Where({ found, chosen }: { found: Found; chosen: string }) {
   }
   const hasDebt = sides.some((side) => side.sum.owes > 0);
   const hasGold = sides.some((side) => side.side === "aside" && side.sum.has > 0);
+  const isKnown = sides.some(({ side, items, idle }) => side !== "credit" && [...items, ...idle].some((one) => one.balance));
   return (
     <>
       <div className="field accounts">
-        <Say found={found} hasDebt={hasDebt} />
+        <Say found={found} hasDebt={hasDebt} isKnown={isKnown} />
         <Fringe bundles={isWide ? bundlesOf(sides, chosen) : bySide(sides, t)} tall={isWide ? TALL : LOW}>
           {(unit, isWhole) => (
             <>

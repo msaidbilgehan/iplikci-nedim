@@ -70,6 +70,34 @@ describe("Hesaplar: where the money is", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent(/^Borçlarınız paranızdan 4\.300\sTL fazla\.$/);
   });
 
+  it("tells a card's debt alone while no document says what is on an account", async () => {
+    const cards = ACCOUNTS.groups.filter((group) => group.accounts.every((one) => one.group === "cards"));
+    server.use(
+      http.get("/api/accounts", () =>
+        HttpResponse.json({ ...ACCOUNTS, groups: cards, closed: [], assets: tl(0), total: tl(-1500000) }),
+      ),
+    );
+    open();
+    expect(await screen.findByRole("heading", { level: 1, name: /^Kart borcunuz 15\.000\sTL\.$/ })).toBeVisible();
+    expect(screen.getByText(/^Hesaplarınızda ne kadar olduğu belgelerde yok\. Birinin dökümü gelince/)).toBeVisible();
+    expect(screen.queryByText(/paranızdan/)).not.toBeInTheDocument();
+  });
+
+  it("says that nothing tells what there is while the documents name accounts alone", async () => {
+    const groups = ACCOUNTS.groups
+      .filter((group) => group.accounts.every((one) => one.group !== "cards"))
+      .map((group) => ({ ...group, accounts: group.accounts.map((one) => ({ ...one, balance: null, value: null })) }));
+    server.use(
+      http.get("/api/accounts", () =>
+        HttpResponse.json({ ...ACCOUNTS, groups, closed: [], assets: tl(0), debts: tl(0), total: tl(0) }),
+      ),
+    );
+    open();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Hesaplarınızda ne kadar olduğu belgelerde yok." }),
+    ).toBeVisible();
+  });
+
   it("lists the accounts by side, each side with its sum", async () => {
     open();
     const list = await screen.findByRole("region", { name: "Hesaplar" });

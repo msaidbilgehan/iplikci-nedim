@@ -585,6 +585,21 @@ def test_nedim_tells_the_month_that_ended_before_its_cards_statement_comes_for_n
     assert (first["situation"], first["reason"]) == ("good", "Ekim 2026'da gelen paranın şimdilik %60'ı elde kaldı.")
 
 
+def test_nedim_weighs_no_debt_against_money_no_document_tells(ws):
+    """A new user's first document may be a card's statement: it tells what is owed, not what there is to pay it with."""
+    add(ws, "ekstre.pdf", garanti.bonus_statement(garanti.BONUS_PAGES, cut=date(2026, 10, 24)))
+    owed = board(ws)
+    assert owed["net_worth"]["debts"] != tl(0)
+    assert all(s["situation"] != "in_debt" for s in owed["sayings"])
+    # The list of an account with less on it than the card asks for: now it can be said.
+    add(
+        ws,
+        "kasim.xls",
+        garanti.account_xls([Move(date(2026, 11, 2), "MIGROS ORNEK", Decimal(-50))], opening=Decimal(60)),
+    )
+    assert any(s["situation"] == "in_debt" for s in board(ws)["sayings"])
+
+
 def test_a_forecast_below_zero_is_what_nedim_says_first_and_the_extension_hears_the_same(ws):
     add(ws, "teb.xls", teb.account_export(teb.running_rows(list(teb.ACCOUNT_MOVES))))
     today = date(2026, 11, 15)
