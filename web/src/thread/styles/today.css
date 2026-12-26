@@ -70,6 +70,12 @@
 .two .coming .hint {
   max-width: 8rem;
 }
+/* The account of a movement stands beside its name only where the name keeps a line of its own. */
+@media (min-width: 52.5em) and (max-width: 89.99em) {
+  .latest .hint {
+    display: none;
+  }
+}
 .waiting {
   display: inline-flex;
   align-items: center;

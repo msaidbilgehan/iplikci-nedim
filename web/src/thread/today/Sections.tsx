@@ -90,7 +90,7 @@ export function Latest({ today }: { today: string }) {
   const latest = useTransactions(LATEST_QUERY);
   const rows = latest.data?.rows ?? [];
   return (
-    <section aria-labelledby="son">
+    <section className="latest" aria-labelledby="son">
       <h2 id="son">{t("latest.title")}</h2>
       {latest.data ? (
         rows.length > 0 ? (
