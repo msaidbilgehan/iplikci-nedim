@@ -14,13 +14,13 @@ const Today = lazy(() => import("./today/Today"));
 const Moves = lazy(() => import("./moves/Moves"));
 const Months = lazy(() => import("./months/Months"));
 const Accounts = lazy(() => import("./accounts/Accounts"));
+const Regular = lazy(() => import("./regular/Regular"));
 
 const FeedPage = lazy(() => import("../pages/FeedPage"));
 const SystemPage = lazy(() => import("../pages/SystemPage"));
 const DocumentsPage = lazy(() => import("../pages/DocumentsPage"));
 const AddDocumentsPage = lazy(() => import("../pages/AddDocumentsPage"));
 const DocumentPage = lazy(() => import("../pages/DocumentPage"));
-const SubscriptionsPage = lazy(() => import("../pages/SubscriptionsPage"));
 const CalendarPage = lazy(() => import("../pages/CalendarPage"));
 const InsightsPage = lazy(() => import("../pages/InsightsPage"));
 const FxPage = lazy(() => import("../pages/FxPage"));
@@ -53,7 +53,7 @@ export const routes: RouteObject[] = [
       kept("belge-ekle", "papers", <AddDocumentsPage />),
       kept("belgeler", "papers", <DocumentsPage />),
       kept("belgeler/:id", "papers", <DocumentPage />),
-      kept("abonelikler", "regular", <SubscriptionsPage />),
+      { path: "abonelikler", element: <Regular /> },
       kept("takvim", "moves", <CalendarPage />),
       kept("degerlendirme", "months", <InsightsPage />),
       kept("doviz", "accounts", <FxPage />),

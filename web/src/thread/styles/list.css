@@ -417,7 +417,7 @@
   background: var(--ink);
 }
 .past {
-  margin-top: 0.75rem;
+  margin-block: 0.75rem 0.375rem;
   overflow: visible;
   stroke: var(--ink-2);
   stroke-width: 1;

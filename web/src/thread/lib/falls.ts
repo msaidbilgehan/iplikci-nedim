@@ -57,7 +57,7 @@ export type Measure = (fall: Fall) => number; // the width of its words, in pixe
 /** The picture: as many places named as the window has room for, the strands falling to each in turn. */
 export function fall(
   all: readonly Fall[],
-  { start, stay, most }: { start: number; stay: number; most: number },
+  { start, stay, most, least }: { start: number; stay: number; most: number; least?: number | undefined },
   { width, edge, pitch, unit }: FallsCanvas,
   rest: (others: readonly Fall[]) => Fall,
   measure: Measure,
@@ -66,11 +66,12 @@ export function fall(
   const widthOf = (one: Fall): number => Math.max(measure(one), count(one.amount) * pitch);
   const room = width - LEAD - END;
   let named = most;
-  let falls = gathered(all, named, unit / 2, rest);
+  const smallest = least ?? unit / 2;
+  let falls = gathered(all, named, smallest, rest);
   const taken = (): number => falls.reduce((sum, one) => sum + widthOf(one) + NEAREST, 0);
   while (named > 1 && taken() > room) {
     named -= 1;
-    falls = gathered(all, named, unit / 2, rest);
+    falls = gathered(all, named, smallest, rest);
   }
   const wide = falls.map(widthOf);
   const free = room - wide.reduce((sum, one) => sum + one, 0);

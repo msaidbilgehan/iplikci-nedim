@@ -568,6 +568,12 @@ div.sum {
   color: var(--ink);
   font-size: 0.9375rem;
 }
+.form [aria-invalid="true"] {
+  border-color: var(--bad);
+}
+.wrong {
+  color: var(--bad);
+}
 .choice {
   display: flex;
   flex-wrap: wrap;

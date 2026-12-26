@@ -17,6 +17,7 @@ import { Name, Sub } from "../parts/Heading";
 import { useGiveBack } from "../parts/hooks";
 import { Line } from "../parts/Line";
 import { say } from "../parts/message";
+import { Past } from "../parts/Past";
 import { Waiting } from "../parts/Waiting";
 import { Counted } from "./Counted";
 import { Extras } from "./Extras";
@@ -132,35 +133,18 @@ function Earlier({ row, params, today }: { row: Row; params: URLSearchParams; to
   );
 }
 
-const BAR = 22; // the width a bar and the room beside it take
-const TALL = 44;
-const LINES = [2, 5, 8, 11, 14];
-
 function Bars({ rows, now, today }: { rows: readonly Row[]; now: string; today: string }) {
   const { t } = useTranslation("moves");
-  const most = Math.max(1, ...rows.map((row) => row.amount.minor));
-  const width = rows.length * BAR;
   const list = rows.map((row) => `${dayName(row.day, today)} ${whole(row.amount)}`).join(", ");
   return (
-    <svg
-      className="past"
-      viewBox={`0 0 ${width} ${TALL + 4}`}
-      width={width}
-      height={TALL + 4}
-      role="img"
-      aria-label={t("row.earlierBars", { count: rows.length, list })}
-    >
-      {rows.map((row, i) => {
-        const height = Math.max(3, (row.amount.minor / most) * TALL);
-        return (
-          <path
-            key={row.fingerprint}
-            className={row.fingerprint === now || row.split_of === now ? "now" : ""}
-            d={LINES.map((x) => `M${i * BAR + x} ${TALL + 3}V${TALL + 3 - height}`).join("")}
-          />
-        );
-      })}
-    </svg>
+    <Past
+      said={t("row.earlierBars", { count: rows.length, list })}
+      payments={rows.map((row) => ({
+        key: row.fingerprint,
+        amount: row.amount.minor,
+        isNow: row.fingerprint === now || row.split_of === now,
+      }))}
+    />
   );
 }
 

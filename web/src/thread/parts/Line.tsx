@@ -44,8 +44,7 @@ export function Line({
 }: LineProps) {
   const words = (
     <>
-      {name}
-      {extra ? <i className="extra"> {extra}</i> : null}
+      {name} {extra ? <i className="extra">{extra} </i> : null}
       {sub ? <small>{sub}</small> : null}
     </>
   );

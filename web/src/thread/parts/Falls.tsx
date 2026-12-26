@@ -19,6 +19,7 @@ interface FallsProps {
   falls: readonly Fall[];
   rest: (others: readonly Fall[]) => Fall; // those there is no room to name, as one
   most: number; // the most places named
+  least?: number; // the smallest amount named, in kuruş; half a strand unless it is said
   unit: number; // what a strand is worth
   legend: string;
   begin?: ReactNode; // over the left end
@@ -26,7 +27,7 @@ interface FallsProps {
   children: ReactNode; // the headline
 }
 
-export function Falls({ start, stay, falls, rest, most, unit, legend, begin, end, children }: FallsProps) {
+export function Falls({ start, stay, falls, rest, most, least, unit, legend, begin, end, children }: FallsProps) {
   const [ref, width] = useBox<HTMLDivElement>();
   const { isRoomy, pitch } = useRoom();
   const typeface = useTypeface();
@@ -48,10 +49,10 @@ export function Falls({ start, stay, falls, rest, most, unit, legend, begin, end
     () => {
       const wide: Measure = ({ title, amount, note }) =>
         Math.max(wordWidth(title, 13, 400), wordWidth(whole(tl(amount))), note ? wordWidth(note, 13, 400) : 0);
-      return width > 100 ? fall(falls, { start, stay, most }, { width, edge, pitch, unit }, rest, wide) : null;
+      return width > 100 ? fall(falls, { start, stay, most, least }, { width, edge, pitch, unit }, rest, wide) : null;
     },
     // The typeface changes how wide the words are.
-    [falls, start, stay, most, width, edge, pitch, unit, rest, typeface],
+    [falls, start, stay, most, least, width, edge, pitch, unit, rest, typeface],
   );
   return (
     <div ref={ref} className="falls" style={{ height: drawn?.height ?? edge + EMPTY }}>
