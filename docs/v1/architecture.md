@@ -661,7 +661,8 @@ Ayrıntılar [ADR-0010](../adr/0010-notification-channels.md)'un uygulama notund
 | `GET /api/transactions/summary` | süzgeçlerin bıraktığı işlemlerin toplamı (F25): ne geldi, ne gitti, ne kenara kondu; on iki ayın günleri ve ayları, nereye gittiği ve olağan bir ayı. `q`'daki sözleri servis anlar (`iplikci.asked`, `rules/search.yaml`) ve liste ne anladığını `asked`'ta söyler; `once=true` kendi hesaplar arası aktarmayı bir kez listeler |
 | `GET /api/in-hand`, `GET /api/questions` | gün gün eldeki para, bir sonraki gelire kadar (`counted=all` döviz ve yatırımlarla, `tl` yalnızca TL hesapları; F23); kullanıcıdan beklenenler, en acili önce (F24). Yanıtlanan sorunun anahtarı `POST /api/todos/ignored`'a gider |
 | `GET /api/tags` | satırlara verilmiş etiketler ve kaç satırda oldukları, en çok kullanılandan başlayarak (İşlemler'in etiket süzgeci) |
-| `PUT /api/transactions/{fp}/annotation`, `POST /api/transactions/bulk` | not, etiket, kategori ve gereklilik düzeltmesi, bölme; seçili satırlara kategori ya da etiket |
+| `PUT /api/transactions/{fp}/annotation`, `POST /api/transactions/bulk` | not, etiket, kategori ve gereklilik düzeltmesi, bölme; seçili satırlara kategori ya da etiket, yanıtta her satırın önceki hali |
+| `POST /api/transactions/take-back` | her satıra kendi önceki kategorisi ve etiketleri (toplu düzeltmenin geri alınması) |
 | `GET/PUT /api/transactions/views`, `DELETE /api/transactions/views/{ad}` | kayıtlı görünümler |
 | `GET /api/documents`, `GET /api/documents/{id}` | arşiv listesi (tam metin arama, `q` İşlemler'in kuralıyla; tür, geliş yolu, hesap ve banka süzgeci) ve ayrıntısı |
 | `GET /api/documents/{id}/view`, `GET /api/documents/{id}/pages/{n}.png`, `GET /api/documents/{id}/pages/{n}/lines` | görüntüleyici: belgenin türüne göre gösterimi; sayfa resmi; sayfadaki satırların kutuları |
@@ -674,7 +675,7 @@ Ayrıntılar [ADR-0010](../adr/0010-notification-channels.md)'un uygulama notund
 | `GET /api/invoices` | banka dışı faturalar ve makbuzlar: durumu (bekliyor, eşleşmedi, eşleşti), ödeyen banka satırı ya da olası nedenler, durum başına sayılar; hiçbiri toplamlara girmez (F14) |
 | `GET /api/month-end`, `GET /api/month-end/{YYYY-MM}` | ay kapanışı; biten ama kapanmamış ayın kapanacağı gün (`closes_by`, son beklenen kartın kesimi) ve eklenecek kısmının küçük olduğu (`nearly_complete`: ay öbürleri gibi gösterilir), grafiklerin ayları çizmesi için; aynısı `/api/dashboard` ve `/api/spending`'in aylarında da var; kart hesabının sonraki kesimi (`next_cut`) ve onun bir önceki ekstrenin yazdığı gün mü, tahmin mi olduğu (`next_cut_printed`); bankanın o ekstreyi henüz çıkarmadığı (`to_come`) ve hesabın belgesini kullanıcının indirmesi gerektiği (`to_fetch`) |
 | `GET /api/todos`, `POST /api/todos/ignored` | yapılacaklar; birini görmezden gelme |
-| `GET/PUT /api/rules/categories`, `POST /api/rules/categories/preview` | kategori kuralları ve önizleme |
+| `GET/PUT /api/rules/categories`, `POST /api/rules/categories/preview` | kategori kuralları ve önizleme; `take_back` yalnızca bir değişikliği geri alır |
 | `GET/PUT /api/rules/alerts`, `POST /api/rules/alerts/preview` | bildirim kuralları, izlenebilecek olaylar ve izin verdikleri koşullar; bir kuralın son 30 günde kaç kez konuşacağı |
 | `GET /api/notifications`, `POST /api/notifications/read` | gönderilen bildirimler (kanal kanal ya da hepsi; sonraki sayfanın başladığı yerle), uygulama içi kutunun okunmamış sayısı; kutuyu okundu sayma |
 | `GET/PUT /api/notify/settings`, `POST /api/notify/test` | sessiz saat, kanal başına ayrıntı düzeyi, açık kanallar ve her kanalın neye ihtiyacı olduğu; bir kanala deneme bildirimi |

@@ -752,9 +752,22 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     answer is kept with the to-do list's ignored keys. `asked` with `rules/search.yaml`: what the search box
     understands ("kasım market", "2000 üstü"), for the older list, the CSV and the kept views too; MCP and the CLI
     search the words alone. `app/moves` (`/api/transactions/summary`): what the rows found come to.
-  - The forecast takes a card's share of the median month's card payments on the due dates its next statements will have
-    (`forecast.card_payments`, `AccountForecast.card_dues`), no longer a little every day; what no row ties to a card
-    stays spread. A month tells each category beside its usual amount (`month_end.CategoryLine`).
+  - The forecast: what is owed always has a payer, and nothing is paid twice. Bugün says what is left once everything
+    is paid, so a payment no account's line counted made the largest word on the screen wrong.
+    - A card's share of the median month's card payments comes on the due dates its next statements will have
+      (`forecast.card_payments`, `AccountForecast.card_dues`), no longer a little every day; what no row ties to a card
+      stays spread. `card_paid` says which card a row pays: the digits it names, else the card showing the same payment
+      (`analysis.own_sides`), else its bank's only card. A card no account's row tells is counted from its own
+      statements (`statements_to_come`).
+    - A payer the documents do not tell is the TL account most is paid from (`_Payers`), and the basis says so.
+      `Forecast.loose` is what is paid beside the TL lines (from currency, or while no balance is known); `short` and
+      the money in hand take it off.
+    - What an account's list passed without showing is late, not gone, for `LATE` days (`Due.late`). A payment the
+      card's statement shows before the account's list does has left the account (`_told_by_cards`).
+  - Taking back takes back that one thing: `rulefile.take_back` (the rules action `take_back`) takes one change out of
+    the rule file and keeps what was written since; `POST /api/transactions/take-back` gives every row its own earlier
+    category, tags and time. Never write a whole earlier file back. `say(text, undo)` tells an undo that failed.
+  - A month tells each category beside its usual amount (`month_end.CategoryLine`).
   - The service's sentences name no screen: they must be true in both interfaces.
   - A strand is one pixel in a pitch of two or more: it runs through the middle of a pixel (`lib/strands.onPixels`,
     `parts/Strands`' half pixel), or a plain screen shows a flat band. A class name built from a value (`s-${tone}`)

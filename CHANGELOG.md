@@ -28,9 +28,14 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   tarayıcı eklentisindeki bağlantılar iki arayüzde de doğru sayfayı açar.
 - İlk açılışta kurulum sihirbazı gelmez; İplikçi Nedim yalnızca bir belge ister, sonra adınızı sorar. Geri kalanı
   (e-posta, bildirimler, Telegram, Claude) Ayarlar'dadır; sihirbaz da Ayarlar → İlk kurulum'dan açılır.
-- Öngörü, kart ödemelerini kartların beklenen son ödeme günlerinde düşer. Önceden bir ayın kart ödemeleri günlere eşit
-  yayılıyordu; bakiye her gün biraz azalıyor, büyük ödemenin hangi gün geleceği görünmüyordu. Hangi karta gittiği belli
-  olmayan ödemeler yine günlere yayılır. Bu, iki arayüzde de ve Claude'un yanıtlarında da böyledir.
+- **Öngörü artık hiçbir ödemeyi atlamaz, hiçbirini iki kez saymaz.** Bu, iki arayüzde de ve Claude'un yanıtlarında da
+  böyledir; öngörünüz ve "eksiye düşüyor" uyarılarınız bu yüzden değişebilir.
+  - Kart ödemeleri, kartların beklenen son ödeme günlerinde düşer. Önceden bir ayın kart ödemeleri günlere eşit
+    yayılıyordu; bakiye her gün biraz azalıyor, büyük ödemenin hangi gün geleceği görünmüyordu.
+  - Hangi hesaptan ödendiği belgelerde yazmayan bir ödeme (ilk faturanız, başka bankadan ödediğiniz kart) en çok ödeme
+    yaptığınız hesaptan düşülür ve altında bu yazar. Önceden hiçbir hesaptan düşülmüyordu.
+  - Gününde görünmeyen kira ya da maaş, on gün daha "gecikmiş" diye beklenir. Önceden sessizce düşüyordu.
+  - Kartın ekstresinde ödenmiş görünen bir borç, hesabınızın dökümü daha gelmemiş olsa da hesaptan çıkmış sayılır.
 
 ### Eklenenler
 
@@ -39,7 +44,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 - **İpin üstünde gün gün bakmak:** noktayı bir güne çekin, o gün elinizde ne olacağını yazar. Döviz ve yatırımlar
   sayılır; isterseniz yalnız TL hesaplarına bakarsınız.
 - **Sizden beklenenler:** son günü gelen ödeme, bitirdiğiniz hâlde para çeken abonelik, iki kez alınan tutar, beklenen
-  iade, gelmeyen belge. Çoğu tek basışla yanıtlanır; yanıt "Geri al" ile geri alınır.
+  iade, gelmeyen belge. Çoğu tek basışla yanıtlanır; yanıt "Geri al" ile geri alınır. "Geri al" yalnızca o işi geri
+  alır, arada yaptıklarınıza dokunmaz.
 - **Arama yazılanı anlar:** "ekim market", "2000 üstü", "gelenler", "geçen ay". Nasıl anladığını yazar; yanlış
   anladıysa "Yazıldığı gibi ara" vardır. Eski arayüzün listesi ve dışa aktarılan CSV de aynı şekilde anlar.
 - Bir harekette aynı yere önceki ödemeler, bir hesapta bakiyenin seyri, bir düzenli ödemede son zammı ve önceki
@@ -51,6 +57,7 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 - Servisin cümleleri ("Düzenli ödemeler ekranında işaretleyin" gibi) bir ekranı adıyla göstermek yerine ne yapılacağını
   söyler.
 - Kendi içinde dönen bir para akışının (bir hesaptan çıkıp dönen) grafiği boş kalıyordu; şimdi tablosu doğrudan açılır.
+- Ekstresi hiç gelmemiş, yalnızca ödeme dekontundan bilinen bir kartın sayfası açılmıyordu.
 
 ## [1.2.8] — 2026-12-25 — Biten ay bitmiş görünür
 

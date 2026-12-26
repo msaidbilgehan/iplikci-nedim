@@ -57,8 +57,12 @@ adreslerin hepsini gezer.
   olarak. Sade / Ayrıntılı seçimi yoktur.
 - **"Emin misiniz?" sorulmaz.** Yapılan alttaki iletide söylenir ve "Geri al" ile geri alınır. Yalnızca geri
   alınamayacak iş önceden sorar ve neyin kaybolacağını söyler (bir belgeyi kaldırmak, servisi durdurmak).
+- **"Geri al" yalnızca o işi geri alır**, arada yapılanlar durur; yapılamazsa aynı iletide nedeni yazar. Yazılan bir ad
+  ya da not, kaydedilene dek alanında durur.
 - **Boş, tek, çok, geç ve eksik günler** çizilir: ilk gün tek bir iş ister; belgeler haftalarca gelmediyse sayfa
   tahminle konuştuğunu söyler; kırk satırlık liste kısalır.
+- **Bilinmeyen, sıfır diye yazılmaz.** Elde ne olduğu belgelerde yoksa sayfa bunu söyler; bir yerde bulunmayan arama
+  öbür yerlerde kaç tane olduğunu yazar.
 - Bir rakam, kullanıcının yapacağı bir şeyi değiştirmiyorsa yazılmaz.
 - Rakamlar servisindir: arayüz para hesaplamaz, çizer. Hesap gerekiyorsa bir kullanım senaryosu olur
   (`app/in_hand`, `app/moves`, `app/questions`).

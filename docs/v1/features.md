@@ -477,6 +477,9 @@ G10, K7 · Çekirdek
     beklenen gelir TL çizgisinde yoktur, notta yazar. Son 90 günde gelip beklenmeyen gelirler de notta tutarlarıyla
     yazar ([yorum kuralları](../domain/interpretation.md)).
   - Varsayımlar görünür; örneğin hangi ödemenin hangi hesaptan çıkacağı geçmiş ödemelerden çıkarılır.
+  - Ölçüt: beklenen her ödeme bir hesaptan düşülür. Hangisinden ödendiği belgelerde yoksa en çok ödeme yapılan TL
+    hesabından düşülür ve dayanağı bunu söyler; hiçbir ödeme iki kez sayılmaz.
+  - Ölçüt: dökümün geçtiği günde görünmeyen ödeme ya da gelir on gün daha "gecikmiş" diye beklenir, sonra düşer.
   - Hesabın eksiye düştüğü gün ve tutar.
   - Uyarı: ek hesabın (KMH) ve kendi hesaplarından düzenli para aktarılan hesabın eksi günleri uyarı sayılmaz; notları
     nedenini yazar. TL hesapların toplamı eksiye düşerse uyarılır ("TL hesaplarınızın toplamı")
@@ -709,7 +712,10 @@ MVP eşitliği ve arayüz · Çekirdek
   - Canlı önizleme etkilenen işlemleri gösterir.
   - Kaydetmeden önce doğrulanır: kurallar kurulamıyorsa kayıt yapılmaz.
   - Önceki sürüm `history/` altına alınır.
-- **İşlem ekranından:** "bu işyerini her zaman X say" seçeneği kural oluşturur.
+- **İşlem ekranından:** "bu işyerini her zaman X say" seçeneği kural oluşturur. Yeni arayüz bir yeri yeniden
+  öğretirken o yerin önceki kuralını da kaldırır (`MerchantRuleIn.only`); yoksa üstteki eski kural geçerli kalırdı.
+- **Bir değişikliği geri almak** (`action: "take_back"`, `rulefile.take_back`): dosyadan yalnızca o değişikliğin satırları
+  çıkar ya da geri gelir, arada yazılanlar durur. O satırlar sonradan değiştiyse geri alınmaz, nedeni söylenir.
 - **MCP:** `add_rule`, `mark_ended` ve `write_rules` aynı yoldan geçer; fark ve etkilenen işlemler döner.
 - **V1+:** kullanıcının düzeltmelerinden kural önerisi.
 
@@ -963,13 +969,16 @@ G7 · Çekirdek · [K35](requirements.md#kararlar), [arayüzün tasarımı](../t
   - Belgelerin ulaştığı günler düz, sonrası kesiklidir. Tahmin F09'un öngörüsüdür, ikinci kez hesaplanmaz.
   - Kart borçları kartların sonraki son ödeme günlerinde düşer; aylık tutarları değişmez.
   - Ayı taşıyan bir gelir bilinmiyorsa önümüzdeki 30 gün çizilir ve sayfa bunu söyler.
+  - Gelirin beklendiği gün ip o günde durur: "Geliriniz bugün bekleniyor."
+  - Hiçbir hesabın bakiyesi belgelerde yoksa (önce kart ekstresi geldiyse) ip çizilmez, tutar da yazılmaz: sayfa elde ne
+    olduğunun belgelerde olmadığını söyler ve ödenecekleri yine listeler.
   - Ölçüt: kendi hesapları arasındaki aktarma ipi oynatmaz; TL için satılan döviz de.
   - Ölçüt: TL hesapları yetmiyorsa ama döviz yetiyorsa hangi hesaptan ne kadar bozdurulacağı yazar.
 - **İpin üstündeki gün** farenin ya da klavyenin okuyla oynatılır: o gün elde ne vardı, ne olacak.
 - **"Bir şey alsam yeter mi?"** tutarı, günü ve nasıl ödeneceğini (hesaptan, karttan, taksitle) sorar; ip ona göre
   yeniden çizilir. Hiçbir şey saklanmaz.
-- **Altında:** sizden beklenenler (F24), sonraki gelire kadar ödenecekler, son hareketler, bu ayın harcaması önceki
-  ayların aynı günleriyle.
+- **Altında:** sizden beklenenler (F24), sonraki gelire kadar ödenecekler (geciken "12 Kasım’da bekleniyordu", bir
+  payı sayılan kart "tamamı 25.000 TL" diye), son hareketler, bu ayın harcaması önceki ayların aynı günleriyle.
 - **İlk gün:** belge yokken tek bir iş vardır, "Belge ekle"; ne olacağı üç satırda yazar. Sihirbaz (F17) kendiliğinden
   açılmaz, Ayarlar'dadır.
 - **Geniş pencerede ip yatar, telefonda sarkar:** ödemeler sarkan ipin yanında kendi günlerinde durur.
@@ -983,18 +992,21 @@ Program kullanıcıdan bir şey beklediğinde soru olarak sorar; en acili üstte
 | Soru | Ne zaman | Yanıtlar |
 |---|---|---|
 | Adınızı bankalar nasıl yazıyor? | Hareket var, ayarlarda ad yok | adı yazmak |
-| … için son gün … | Üç gün içinde kullanıcının yapacağı ödeme (ekstre, fatura) | ödedim, karta bak |
+| … için son gün … | Üç gün içinde kullanıcının yapacağı ya da son günü geçip belgelerde görünmeyen ödeme (ekstre, fatura) | ödedim, karta bak |
 | Bir şey durdu | E-posta alımı, eklenti, yedek ya da eşitleme çalışmıyor | oraya git, yarın yeniden sor |
 | Bitirdiğiniz … yine para çekti | Bitti denen ödeme son 30 günde yine geldi | iade isteyeceğim, yeniden başlattım |
 | … iki kez çekmiş olabilir | Aynı yer aynı gün aynı tutarı iki kez aldı (100 TL ve üstü; süren aboneliklerin satırları sayılmaz) | ikisi de doğru, iade isteyeceğim |
 | … iadesi geldi mi? | "İade isteyeceğim" dendikten 15 gün sonra ya da iade gelince | geldi, bekliyorum, vazgeçtim |
-| … her ay mı ödüyor? | Ayı taşıyan bir gelir bilinmiyor ve biri son iki ayda da ödedi | evet, hayır |
+| … her ay mı ödüyor? | Ayı taşıyan bir gelir bilinmiyor ve biri son iki ayda da ödedi (hesabın belgeleri iki aydan yeniyse bir kez) | evet, hayır |
 | "…" neydi? | Hiçbir kuralın tanımadığı yer | bir tür seçmek |
 | Öbür yapılacaklar (F19) | eksik belge, görünmeyen dekont, okunamayan belge… türü birlikte | göster, belge ekle, böyle kalsın |
 
-- Ölçüt: yanıt sorunun anahtarıyla serviste saklanır: başka tarayıcıda da yanıtlıdır, "Geri al" onu geri getirir.
-- Ölçüt: tür seçilince kural, o yerin hareketlerini ve yalnızca onları tutan desenle yazılır (F15); alttaki ileti kural
-  dosyasını eski haline getirir.
+- Ölçüt: yanıt sorunun anahtarıyla serviste saklanır: başka tarayıcıda da yanıtlıdır, "Geri al" onu geri getirir. Her
+  sorunun anahtarı kendinindir (aynı kartın sonraki ekstresi, aynı şeyin yeniden durması yeni bir sorudur); yanıtlanan
+  bir soru arkasındakini saklamaz.
+- Ölçüt: tür seçilince kural, o yerin hareketlerini ve yalnızca onları tutan desenle yazılır (F15).
+- Ölçüt: "Geri al" yalnızca o yanıtı geri alır: arada yazılan başka kurallar durur, beklenen iadenin günü değişmez.
+  Geri alınamazsa nedenini söyler.
 - Bütün maddeler listesi `/yapilacaklar`'dadır.
 
 ## F25 — Hareketler ve yazılanı anlayan arama
@@ -1005,7 +1017,8 @@ G2, G7 · Çekirdek
   aşağı. Bir aya basınca liste o aya iner.
 - **Arama kutusu** yazılanı anlar: ay ve günler ("kasım market", "geçen ay", "son 30 gün"), tutar ("2000 üstü", "500 ile
   1000 arası") ve hareketin ne olduğu ("gelenler", "taksit", "kenara"). Virgül parçaları ayırır, tırnak yazıldığı gibi
-  arar (F04). Sözler `rules/search.yaml`'dadır, kodda değil.
+  arar (F04). Sözler `rules/search.yaml`'dadır, kodda değil. "2025 TL" bir yıl değil tutardır; içinde bu sözlerden biri
+  geçen adlar ("gelir idaresi") aynı dosyanın `adlar` bölümündedir ve yazıldığı gibi aranır.
   - Ölçüt: kutu ne anladığını yazar ("Ekim 2026 + “market”") ve aynı sözleri yazıldığı gibi aramayı önerir.
   - Ölçüt: aynı arama eski listede, CSV'de ve saklanan aramalarda da aynı hareketleri verir.
 - **Kendi hesaplar arası aktarma bir kez görünür** ve öteki hesabın adını taşır; kenara konan ya da kenardan kullanılan
@@ -1013,6 +1026,8 @@ G2, G7 · Çekirdek
 - **Bir hareket** listenin yanında (telefonda sayfa olarak) açılır: ne sayıldığı ve neden, belgedeki satırı, öncekiler,
   not. "Değiştir" o yeri bundan böyle ya da yalnız o hareketi değiştirir. Etiket, gereklilik, bölme ve bankanın yazdığı
   "Daha fazlası" altındadır.
+- **Birkaçı birden:** listeden seçilen hareketlere tür ya da etiket verilir; "Geri al" her birine kendi önceki türünü ve
+  etiketlerini geri verir (`POST /api/transactions/take-back`). Seçim o listenindir: arama değişince kalkar.
 - **Gelecek:** önümüzdeki 30 günün ödemeleri aynı listenin üstünde açılır; 60 günün takvimi (F09) oradan gider.
 
 ## F26 — Aylar, Hesaplar, Düzenli, Belgeler ve Ayarlar
