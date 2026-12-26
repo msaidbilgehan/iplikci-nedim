@@ -16,6 +16,7 @@ const PLAN: Plan = {
   plan_id: "p1",
   changes: 1,
   by_action: { "arşive alınacak": 1 },
+  counts: { processed: 1 },
   items: [
     {
       action: "processed",
@@ -323,7 +324,7 @@ describe("DocumentsPage: adding documents", () => {
         HttpResponse.json({ batch: "0123456789abcdef", status: "eklendi", name: "ekstre.pdf", reason: "" }),
       ),
       http.post("/api/inbox/plan", () =>
-        HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, items: [], awaited }),
+        HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, counts: {}, items: [], awaited }),
       ),
     );
     open();
@@ -343,7 +344,7 @@ describe("DocumentsPage: adding documents", () => {
           reason: "desteklenmeyen dosya türü",
         }),
       ),
-      http.post("/api/inbox/plan", () => HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, items: [], awaited: [] })),
+      http.post("/api/inbox/plan", () => HttpResponse.json({ plan_id: "p0", changes: 0, by_action: {}, counts: {}, items: [], awaited: [] })),
     );
     open();
     await userEvent.upload(screen.getByLabelText("Dosya seç", { selector: "input" }), new File(["x"], "notlar.txt"), {

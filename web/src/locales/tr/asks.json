@@ -110,7 +110,7 @@
     "reparsing": "Okunuyor…",
     "processed": "Belge yeniden okundu.",
     "unreadable": "Belge yine okunamadı; aslı duruyor.",
-    "unprocessed": "Belge okundu; içinde yine bir hareket yok.",
+    "unprocessed": "Belge yine tanınmadı; aslı duruyor.",
     "removed": "Bir şirket belgesiymiş; arşivden çıktı.",
     "claude": "Claude’a sor",
     "copied": "Soru panoya kopyalandı; Claude’a yapıştırın.",

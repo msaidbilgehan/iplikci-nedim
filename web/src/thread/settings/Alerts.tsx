@@ -46,10 +46,11 @@ function AlertList({ found }: { found: AlertRules }) {
       const now = (await newest()).rules.filter((one) => one.name !== rule.name);
       return save.mutateAsync([...now.slice(0, at), rule, ...now.slice(at)]);
     };
-    save.mutate(
-      rules.filter((one) => one !== rule),
-      { onSuccess: () => say(t("alerts.dropped", { name: rule.name }), back) },
-    );
+    // A promise, not the mutation's own callback: the line may have closed by the time the service answers.
+    void save
+      .mutateAsync(rules.filter((one) => one !== rule))
+      .then(() => say(t("alerts.dropped", { name: rule.name }), back))
+      .catch(() => undefined); // told under the list
   };
   const editor = (rule: AlertRule | null) => (
     <EditorOf found={found} rule={rule} save={save} onSave={keep} onClose={() => setEdited(null)} />

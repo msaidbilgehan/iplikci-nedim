@@ -69,14 +69,15 @@ function List({ params, onGo, chosen }: ListProps) {
   const { t } = useTranslation("moves");
   const isWide = useWide();
   const query = filtersOf(params, true).toString();
+  const within = filtersOf(params, false).toString(); // the same rows, however they are ordered
   const [first] = useState({ query, at: chosen }); // who comes from another page finds the row itself, wherever it is
   const isNone = choosesNone(params); // a filter with nothing chosen keeps no row: the service is not asked
   const moves = useMoves(query, query === first.query ? first.at : "", !isNone);
-  const summary = useMovesSummary(filtersOf(params, false).toString(), !isNone);
+  const summary = useMovesSummary(within, !isNone);
   const [isFiltering, setFiltering] = useState(false);
-  const [picks, setPicking] = useState<{ query: string; chosen: ReadonlySet<string> } | null>(null);
+  const [picks, setPicking] = useState<{ within: string; chosen: ReadonlySet<string> } | null>(null);
   // What is chosen is chosen from the rows one sees: another search begins with none.
-  const picked = picks && (picks.query === query ? picks.chosen : NONE);
+  const picked = picks && (picks.within === within ? picks.chosen : NONE);
   const isNarrowed = isFiltered(params) || isNone;
   const isByDay = orderingOf(params).sort === "day";
   const found = summary.data;
@@ -88,7 +89,7 @@ function List({ params, onGo, chosen }: ListProps) {
     chosen: picked,
     onPick: (fingerprints, isOn) => {
       const others = [...picked].filter((one) => !fingerprints.includes(one));
-      setPicking({ query, chosen: new Set(isOn ? [...others, ...fingerprints] : others) });
+      setPicking({ within, chosen: new Set(isOn ? [...others, ...fingerprints] : others) });
     },
   };
   useShown(chosen, page !== undefined);
@@ -145,7 +146,7 @@ function List({ params, onGo, chosen }: ListProps) {
                   isByDay={isByDay}
                   onSort={sort}
                   onFilter={() => setFiltering(true)}
-                  onChoose={() => setPicking({ query, chosen: NONE })}
+                  onChoose={() => setPicking({ within, chosen: NONE })}
                 />
               </div>
               {isNarrowed || !isByDay ? null : <Ahead />}

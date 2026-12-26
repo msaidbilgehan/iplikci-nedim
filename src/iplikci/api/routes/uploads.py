@@ -2,6 +2,7 @@
 happen to each file, and only the plan the user confirmed is applied. The inbox folder can be planned the same way;
 on its own the service takes it in without a plan once it has been quiet."""
 
+from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -15,6 +16,8 @@ from ..context import Context, context_of
 from ..problems import Problem
 
 router = APIRouter()
+
+_LISTED = 500  # files of one plan told one by one
 
 
 class UploadOut(BaseModel):
@@ -60,8 +63,9 @@ class PlanItemOut(BaseModel):
 class PlanOut(BaseModel):
     plan_id: str
     changes: int
-    by_action: dict[str, int]
-    items: list[PlanItemOut]
+    by_action: dict[str, int]  # the changes, by their labels
+    counts: dict[str, int]  # every file by its action, one that changes nothing too
+    items: list[PlanItemOut]  # the changes, _LISTED at most: what would be kept comes first
     awaited: list[str]  # for each card whose statement was there already: what it waits for, in a Turkish line
 
 
@@ -123,7 +127,7 @@ def plan(request: Request, body: PlanIn) -> PlanOut:
     except ValueError as exc:
         raise Problem(400, "plan_invalid", str(exc)) from exc
     context.keep(found)
-    changes = found.changes
+    changes = sorted(found.changes, key=lambda c: c.verdict is not intake.Verdict.STORE)
     by_action: dict[str, int] = {}
     for c in changes:
         label = intake.ACTION_LABELS.get(c.action, c.action)
@@ -132,7 +136,8 @@ def plan(request: Request, body: PlanIn) -> PlanOut:
         plan_id=found.id,
         changes=len(changes),
         by_action=by_action,
-        items=[PlanItemOut.model_validate(intake.describe(c, context.ws)) for c in changes[:500]],
+        counts=dict(Counter(c.action for c in found.items)),
+        items=[PlanItemOut.model_validate(intake.describe(c, context.ws)) for c in changes[:_LISTED]],
         awaited=_awaited(context, found),
     )
 

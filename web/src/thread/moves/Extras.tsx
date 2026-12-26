@@ -83,7 +83,9 @@ function Corrections({ found, fingerprint }: ExtrasProps) {
     void correction
       .mutateAsync(change)
       .then(() => {
-        setDraft(null);
+        if (change.tags) {
+          setDraft(null); // written now; while anything else is saved, what is being typed stays
+        }
         say(said, () => correction.mutateAsync(back));
       })
       .catch(fail);

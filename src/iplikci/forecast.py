@@ -509,7 +509,7 @@ def statements_to_come(
 
 def _to_pay(ds: Dataset, card: str, account: str, day: date, amount: Decimal, basis: str) -> Due:
     title = ds.accounts[card].label
-    return Due(day, PaymentKind.CARD_DUE, title, account, round_half_up(amount), basis, card=card)
+    return Due(day, PaymentKind.CARD_DUE, title, account, round_half_up(amount), basis, debt=card)
 
 
 def _cut(s: Statement) -> date:

@@ -410,16 +410,29 @@ export function useMovesSummary(query: string, enabled = true) {
   });
 }
 
+const transactionQuery = (fingerprint: string) => ({
+  queryKey: keys.transaction(fingerprint),
+  queryFn: () =>
+    api.get<TransactionDetail>(
+      `${TRANSACTIONS}/${encodeURIComponent(fingerprint)}`,
+    ),
+});
+
 /** One row with where it is printed and why it is what it is; none asked without a fingerprint. */
 export function useTransaction(fingerprint: string) {
   return useQuery({
-    queryKey: keys.transaction(fingerprint),
-    queryFn: () =>
-      api.get<TransactionDetail>(
-        `${TRANSACTIONS}/${encodeURIComponent(fingerprint)}`,
-      ),
+    ...transactionQuery(fingerprint),
     enabled: fingerprint !== "",
   });
+}
+
+/** Asks for a row as the service tells it now: after a correction, what the rules say of it. */
+export function useAskTransaction(): (
+  fingerprint: string,
+) => Promise<TransactionDetail> {
+  const client = useQueryClient();
+  return (fingerprint) =>
+    client.fetchQuery({ ...transactionQuery(fingerprint), staleTime: 0 });
 }
 
 /** The rows and their details asked again now and as the service's new analysis settles. */

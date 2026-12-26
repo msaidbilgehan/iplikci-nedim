@@ -89,14 +89,19 @@ export function Hanging({ hand, steps, children, aside }: HangingProps) {
   );
 }
 
-/** What is still to be paid until the last day the money has to last, each with its day and what there is after it. */
+/**
+ * What is still to be paid until the last day the money has to last, each with its day and what there is after it. The
+ * income it has to last until joins under them (pour), on payday too.
+ */
 function rowsOf(
   hand: InHand,
   steps: readonly Step[],
   byDay: ReadonlyMap<string, number>,
   said: (step: Step) => string,
 ): HangRow[] {
-  const coming = steps.filter((step) => step.day >= hand.today && step.day <= hand.last && step.isGuess);
+  const coming = steps.filter(
+    (step) => step.day >= hand.today && step.day <= hand.last && step.isGuess && !step.isNext,
+  );
   const wished = (day: string): number =>
     steps.filter((step) => step.isWished && step.day <= day).reduce((sum, step) => sum - step.amount, 0);
   let balance = byDay.get(hand.today) ?? hand.now.minor;

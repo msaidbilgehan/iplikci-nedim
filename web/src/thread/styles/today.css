@@ -57,18 +57,15 @@
   }
 }
 /* Without the thread: what is said, and Nedim's word beside it or under it. */
-.today.plain-head {
+.today.unknown {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 1.25rem 2rem;
 }
-/* A long remark takes a second line of its own: not the name, and not the amount's place. */
+/* A long remark takes a second line of its own, not the amount's place. */
 .two .hint {
   max-width: 10rem;
-}
-.two .coming .hint {
-  max-width: 8rem;
 }
 /* The account of a movement stands beside its name only where the name keeps a line of its own. */
 @media (min-width: 52.5em) and (max-width: 89.99em) {

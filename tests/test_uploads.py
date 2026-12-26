@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
+from iplikci.api.routes import uploads as routes
 from iplikci.app import background, uploads
 from iplikci.domain.codes import SourceKind
 from iplikci.fakes import garanti, vakifbank
@@ -95,6 +96,20 @@ def test_the_same_file_twice_in_a_batch_is_one_file(client):
     first = upload(client, "a.xls", FEBRUARY)
     again = upload(client, "b.xls", FEBRUARY, batch=first["batch"])
     assert (again["status"], again["name"]) == ("zaten-var", "a.xls")
+
+
+def test_a_plan_counts_every_file_and_lists_what_would_be_kept_first(client, ws, monkeypatch):
+    """A folder of years, most of it kept already: what is new must not hide behind the files the list ends with."""
+    monkeypatch.setattr(routes, "_LISTED", 2)
+    old = [garanti.bonus_statement(cut=date(2026, month, 5)) for month in (6, 7, 8)]
+    for i, data in enumerate(old):
+        add(ws, f"a{i}.pdf", data)
+    batch = upload(client, "a0.pdf", old[0])["batch"]
+    for name, data in [("a1.pdf", old[1]), ("a2.pdf", old[2]), ("z.xls", FEBRUARY)]:
+        upload(client, name, data, batch)
+    plan = client.post("/api/inbox/plan", json={"upload": batch}, headers=OWN_PAGE).json()
+    assert plan["counts"] == {"processed": 1, "known": 3} and plan["changes"] == 4
+    assert [(i["name"], i["action"]) for i in plan["items"]] == [("z.xls", "processed"), ("a0.pdf", "known")]
 
 
 def test_a_file_that_is_no_document_is_refused_with_the_reason(client, ws):

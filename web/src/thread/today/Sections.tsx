@@ -45,7 +45,7 @@ export function Ahead({ hand }: { hand: InHand }) {
   const total = whole(sum(before.map((move) => move.amount)));
   const shown: readonly HandMove[] = hand.income ? [...before, hand.income] : before;
   return (
-    <section className="coming" aria-labelledby="sirada">
+    <section aria-labelledby="sirada">
       <h2 id="sirada">
         {before.length === 0 ? t(`ahead.${span}_zero`) : t(`ahead.${span}`, { count: before.length, amount: total })}
       </h2>
@@ -57,6 +57,7 @@ export function Ahead({ hand }: { hand: InHand }) {
               to={move.link ? hrefOf(move.link) : null}
               when={dayShort(move.day)}
               name={move.title}
+              sub={subOf(move, hand.today, t)}
               hint={hintOf(move, hand.today, t)}
               amount={move.amount}
               incoming={move.direction === "in"}
@@ -74,16 +75,18 @@ export function Ahead({ hand }: { hand: InHand }) {
   );
 }
 
-/** Beside an expected payment: the day it was due when that has passed, what its statement asks, or how near it is. */
-function hintOf(move: HandMove, today: string, t: Translate): string {
-  if (move.late) {
-    return t("ahead.late", { day: onDay(move.late, today) });
-  }
-  if (move.whole) {
-    return t("ahead.whole", { amount: whole(move.whole) });
-  }
-  return move.minimum ? t("ahead.least", { amount: whole(move.minimum) }) : nearBeside(move.day, today);
+/** Under an expected payment what its line alone would mislead about: the day it was due on, what is asked in all. */
+function subOf(move: HandMove, today: string, t: Translate): string | undefined {
+  const said = [
+    move.late ? t("ahead.late", { day: onDay(move.late, today) }) : "",
+    move.whole ? t("ahead.whole", { amount: whole(move.whole) }) : "",
+  ].filter(Boolean);
+  return said.length > 0 ? said.join(", ") : undefined;
 }
+
+/** Beside it, where there is room: the least to be paid, or how near it is. */
+const hintOf = (move: HandMove, today: string, t: Translate): string =>
+  move.minimum ? t("ahead.least", { amount: whole(move.minimum) }) : move.late ? "" : nearBeside(move.day, today);
 
 export function Latest({ today }: { today: string }) {
   const { t } = useTranslation("today");

@@ -180,7 +180,8 @@ function OtherTabs({ q, params, shown, onShow }: OtherTabsProps) {
 
 function OtherTab({ q, params, shown, onShow }: OtherTabsProps) {
   const { t } = useTranslation("papers");
-  const first = useDocuments(queryOf(params)).data?.pages[0];
+  const found = useDocuments(queryOf(params));
+  const first = found.isPlaceholderData ? undefined : found.data?.pages[0]; // not the count of the search before
   const count = first?.items.length ?? 0;
   return count > 0 ? (
     <button type="button" className="button" onClick={() => onShow(params)}>

@@ -241,9 +241,17 @@ def _told(ds: Dataset, rows: Iterable[Transaction]) -> list[Move]:
     return sorted(found, key=lambda m: (m.day, m.amount, m.title))
 
 
+def _leads_to(item: Due) -> Link:
+    """Where an expected payment or income is told in full: its series, its bill, or the card or the loan it pays off."""
+    if item.series:
+        return Link(Screen.SUBSCRIPTION, item.series)
+    if item.bill:
+        return Link(Screen.INVOICE, item.bill)
+    return Link(Screen.ACCOUNT, item.debt or item.account)
+
+
 def _expected(item: Due) -> Move:
     kind = {PaymentKind.INCOME: MoveKind.INCOME, PaymentKind.CARD_DUE: MoveKind.CARD}.get(item.kind, MoveKind.PAYMENT)
-    link = Link(Screen.SUBSCRIPTION, item.series) if item.series else Link(Screen.ACCOUNT, item.card or item.account)
     return Move(
         day=item.day,
         kind=kind,
@@ -258,7 +266,7 @@ def _expected(item: Due) -> Move:
         bill=item.bill,
         basis=item.basis,
         series=item.series,
-        link=link,
+        link=_leads_to(item),
     )
 
 

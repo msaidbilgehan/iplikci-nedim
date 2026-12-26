@@ -4121,6 +4121,36 @@ export function inHand(overrides: Partial<InHand> = {}): InHand {
   };
 }
 
+/**
+ * The money in hand so many days before an income of 40.000 TL (0: on its day), as app/in_hand tells it: 30.000 TL, of
+ * which today still asks for the rent of 15.000. What is left is told once that is paid; the day's balance before it.
+ */
+export function payday(before: number): InHand {
+  const today = "2026-11-15";
+  const [tomorrow, after] = ["2026-11-16", "2026-11-17"];
+  const rent = handMove({ day: today });
+  const income = handMove({ ...SALARY, day: before === 0 ? today : tomorrow, series: "fp-maas" });
+  return inHand({
+    today,
+    start: today,
+    end: after,
+    last: today,
+    guess_from: tomorrow,
+    now: tl(3000000),
+    opening: tl(3000000),
+    days: [
+      { day: today, balance: tl(3000000) },
+      { day: tomorrow, balance: tl(5500000) },
+      { day: after, balance: tl(5500000) },
+    ],
+    moves: [rent, income],
+    income,
+    came: null,
+    left: tl(1500000),
+    left_day: today,
+  });
+}
+
 /** A question of a kind with what that kind carries (F24). */
 export function question(overrides: Partial<Question> & Pick<Question, "key" | "kind">): Question {
   return { due: null, alert: null, series: null, rows: [], noted_at: "", income: null, todo: null, ...overrides };

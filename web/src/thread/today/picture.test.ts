@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { handMove, inHand, tl } from "../../test/server";
+import { handMove, inHand, payday, tl } from "../../test/server";
 import { type Canvas, leftWith, picture, stepsOf } from "./picture";
 
 const CANVAS: Canvas = { width: 1280, edge: 200, pitch: 2, most: 80, words: 120 };
@@ -71,6 +71,24 @@ describe("the thread of Bugün", () => {
     expect(drawn.value("2026-11-19")).toBe(4_420_000);
     expect(drawn.value("2026-11-20")).toBe(4_400_000 - 650_000);
     expect(drawn.falls.some((fall) => fall.step.isWished)).toBe(true);
+  });
+
+  it.each([
+    [1, "the day before an income"],
+    [0, "the day of an income"],
+  ])("takes a wish off what is left once today's payments are made (%i: %s)", (days) => {
+    const hand = payday(days); // 30.000 TL, today's rent of 15.000 still to be paid
+    const left = (amount: number): number => leftWith(hand, stepsOf(hand, amount ? [{ day: hand.today, amount }] : [], WISH));
+    expect([left(0), left(1_000_000), left(2_500_000)]).toEqual([1_500_000, 500_000, -1_000_000]);
+  });
+
+  it.each([1, 0])("leaves the headline and Nedim beside the income that joins, %i days before it", (days) => {
+    const { drawn } = draw(payday(days));
+    const join = drawn.joins.find((one) => one.step.isNext)!;
+    expect(drawn.room.after).toBeGreaterThan(join.x);
+    expect(CANVAS.width - drawn.room.right).toBeLessThanOrEqual(join.x - join.count * CANVAS.pitch);
+    const golden = drawn.strands.filter((strand) => strand.tone === "stay" && ending(strand.d));
+    expect(golden).toHaveLength(15);
   });
 
   it("marks what there is no money for, and keeps nothing golden then", () => {

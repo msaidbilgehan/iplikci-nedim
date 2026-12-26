@@ -15,6 +15,7 @@ const PLAN: Plan = {
   plan_id: "p1",
   changes: 2,
   by_action: { "arşive alınacak": 1, "zaten arşivde": 1 },
+  counts: { processed: 1, known: 1 },
   items: [
     {
       action: "processed",

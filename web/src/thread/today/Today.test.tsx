@@ -9,6 +9,7 @@ import {
   handMove,
   inHand,
   OWN_RULES,
+  payday,
   question,
   REFUND_TAG,
   row,
@@ -17,6 +18,7 @@ import {
   settings,
   SETUP,
   tl,
+  todo,
 } from "../../test/server";
 import { Message } from "../parts/message";
 import Today from "./Today";
@@ -155,6 +157,19 @@ describe("Bugün", () => {
     expect(screen.getByRole("button", { name: "Bir şey alsam yeter mi?" })).toHaveFocus();
   });
 
+  it("tells the income once on a phone's thread on payday, and takes today's payment off before it", async () => {
+    stubWindow(390, 760);
+    server.use(http.get("/api/in-hand", () => HttpResponse.json(payday(0))));
+    const { container } = open();
+    expect(await headline()).toHaveTextContent("Her şey ödenince 15.000 TL kalıyor.");
+    const rows = [...container.querySelectorAll(".hang-rows > li")].map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringMatching(/^Bugün elinizde30\.000\sTL$/),
+      expect.stringMatching(/^15 Kas, pazarÖrnek Ev Sahibi15\.000\sTL$/),
+      expect.stringMatching(/^15 Kas, pazarÖrnek İşveren\+40\.000\sTL$/),
+    ]);
+  });
+
   it("says on a phone's thread, too, what is late", async () => {
     stubWindow(390, 760);
     const late = handMove({ day: "2026-11-16", late: "2026-11-12" });
@@ -211,6 +226,25 @@ describe("Bugün", () => {
       ]),
     );
     expect(sent).toEqual([]); // the name itself settles it
+  });
+
+  it("keeps the name in its field when the service could not take it", async () => {
+    server.use(
+      http.get("/api/questions", () =>
+        HttpResponse.json({ items: [question({ key: "name", kind: "name" })], refund_tag: REFUND_TAG }),
+      ),
+      http.put("/api/settings/identity", () =>
+        HttpResponse.json({ code: "busy", title: "Servis meşgul." }, { status: 503 }),
+      ),
+    );
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: /^Adınızı bankalar nasıl yazıyor\?/ }));
+    await user.type(screen.getByLabelText("Adınız ve soyadınız"), "Örnek Kişi");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Kaydet" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    await said("Kaydedilemedi: Servis meşgul.");
+    expect(screen.getByLabelText("Adınız ve soyadınız")).toHaveValue("Örnek Kişi");
   });
 
   it("begins with one thing to do while there is no document", async () => {
@@ -348,6 +382,38 @@ describe("what waits for the user", () => {
         },
       ]),
     );
+  });
+
+  it("undoes nothing by half: a question that cannot be asked again keeps what was done for it", async () => {
+    const done: string[] = [];
+    let isAway = false;
+    server.use(
+      http.get("/api/questions", () =>
+        HttpResponse.json({
+          items: [question({ key: "uncategorized:ORNEK", kind: "todo", todo: todo({ key: "uncategorized:ORNEK" }) })],
+          refund_tag: REFUND_TAG,
+        }),
+      ),
+      http.post("/api/rules/categories/preview", () => HttpResponse.json({ ...RULE_CHANGE, changed: 1, examples: [] })),
+      http.put("/api/rules/categories", async ({ request }) => {
+        done.push(((await request.json()) as { action: string }).action);
+        return HttpResponse.json({ ...RULE_CHANGE, saved: true });
+      }),
+      http.post("/api/todos/ignored", () =>
+        isAway
+          ? HttpResponse.json({ code: "busy", title: "Servis meşgul." }, { status: 503 })
+          : new HttpResponse(null, { status: 204 }),
+      ),
+    );
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: /neydi\?/ }));
+    await user.click(within(await screen.findByRole("group", { name: /neydi\?/ })).getAllByRole("button")[0]!);
+    const message = await said(/artık hep/);
+    isAway = true;
+    await user.click(within(message).getByRole("button", { name: "Geri al" }));
+    await said("Geri alınamadı: Servis meşgul.");
+    expect(done).toEqual(["merchant"]); // the rule stands, as the message says
   });
 
   it("says when what was done cannot be taken back", async () => {

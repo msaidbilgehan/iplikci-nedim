@@ -14,12 +14,21 @@ from iplikci.api.context import Context
 from iplikci.app import in_hand as use_case
 from iplikci.app.analysis import Analysis
 from iplikci.app.in_hand import Counted, InHand, MoveKind, in_hand
+from iplikci.app.links import Screen
 from iplikci.app.now import UNTOLD_NOTE
 from iplikci.app.workspace import Workspace
-from iplikci.domain.codes import AccountType, EvidenceStatus, Necessity, TransactionKind
-from iplikci.domain.models import Account, Statement, Transaction
+from iplikci.domain.codes import (
+    AccountType,
+    EvidenceStatus,
+    InvoiceKind,
+    InvoiceStatus,
+    Necessity,
+    TransactionKind,
+)
+from iplikci.domain.models import Account, Invoice, Statement, Transaction
 from iplikci.forecast import CARD_PAYMENTS
 from iplikci.insights import interpret
+from iplikci.invoices import InvoiceMatch
 
 TODAY = date(2026, 11, 16)
 CASH = Account("cash", "Örnek Vadesiz TL", "TEB", AccountType.CURRENT, number="111222333")
@@ -275,6 +284,29 @@ def test_foreign_currency_alone_pays_what_is_owed_and_a_card_alone_says_nothing_
     assert card.is_known is False and titles(card, expected=True) == [
         (date(2026, 11, 18), OTHER_CARD.label, Decimal(20000))
     ]
+
+
+def test_what_is_to_be_paid_leads_to_the_bill_the_card_or_the_loan_not_to_the_account_that_pays_it():
+    first = Invoice(InvoiceKind.BILL, "ÖRNEK ENERJİ A.Ş.", date(2026, 11, 3), Decimal(700), due=date(2026, 11, 20))
+    window = (date(2026, 11, 3), date(2026, 11, 23))
+    loan = Account("loan", "Örnek Kredi", "TEB", AccountType.LOAN)
+    paid = [tx(date(2026, m, 5), "Örnek Kredi", 900, TransactionKind.LOAN_PRINCIPAL, "loan") for m in range(8, 12)]
+    lines = [ReceiptLine(t, f"kredi-{t.date:%m}", EvidenceStatus.NO_STATEMENT, t.amount) for t in paid]
+    found = in_hand(
+        analysis_of(
+            [salary(date(2026, 11, 1)), *paid],
+            movements("cash", 60000),
+            DUE_CARD,
+            accounts=(CASH, OTHER_CARD, loan),
+            invoices=[InvoiceMatch("s:1", first, "a.xml", InvoiceStatus.PENDING, window)],
+            receipts=lines,
+        ),
+        TODAY,
+    )
+    leads = {m.title: (m.account, m.link.screen, m.link.id) for m in found.moves if m.expected and m.amount > 0}
+    assert leads["ÖRNEK ENERJİ A.Ş."] == ("cash", Screen.INVOICE, "s:1")
+    assert leads[OTHER_CARD.label] == ("cash", Screen.ACCOUNT, OTHER_CARD.id)
+    assert leads["Örnek Kredi"] == ("cash", Screen.ACCOUNT, "loan")
 
 
 def test_a_part_of_a_statement_says_what_the_whole_of_it_is():

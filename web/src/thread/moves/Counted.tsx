@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { useCorrection } from "../../api/queries";
+import { useAskTransaction, useCorrection } from "../../api/queries";
 import type { TransactionDetail } from "../../api/types";
 import { shortName } from "../lib/names";
 import { NoRule, useLearn, useRuleUndo } from "../lib/useRuleEdit";
@@ -78,6 +78,7 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
   const correction = useCorrection(row.fingerprint);
   const learn = useLearn();
   const takeBack = useRuleUndo();
+  const ask = useAskTransaction();
   const fail = (error: unknown): void =>
     say(error instanceof NoRule ? t("row.noRule") : t("row.failed", { error: reasonOf(error) }));
   const setOwn = (chosen: string): Promise<unknown> => correction.mutateAsync({ category: chosen });
@@ -86,25 +87,38 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
       .then(() => say(said, () => setOwn(own)))
       .catch(fail);
   };
-  const always = async (chosen: string): Promise<void> => {
-    try {
+  /** Teach the place, its own word gone; when the rules say so already, there is nothing to teach. */
+  const teach = async (chosen: string): Promise<void> => {
+    if (own && (await ask(row.fingerprint)).row.category === chosen) {
+      say(t("row.doneBack"), () => setOwn(own));
+      return;
+    }
+    const change = await learn.mutateAsync({ merchant: place, category: chosen });
+    say(t("row.doneAlways", { place: shortName(place), category: chosen }), async () => {
+      await takeBack.mutateAsync(change);
       if (own) {
-        await setOwn(""); // the row's own word stands above any rule, and would hide what this one moves
+        await setOwn(own);
       }
-      const change = await learn.mutateAsync({ merchant: place, category: chosen }).catch(async (error: unknown) => {
-        if (own) {
-          await setOwn(own);
-        }
-        throw error;
-      });
-      say(t("row.doneAlways", { place: shortName(place), category: chosen }), async () => {
-        await takeBack.mutateAsync(change);
-        if (own) {
-          await setOwn(own);
-        }
-      });
+    });
+  };
+  const always = async (chosen: string): Promise<void> => {
+    if (!own) {
+      await teach(chosen).catch(fail);
+      return;
+    }
+    try {
+      await setOwn(""); // the row's own word stands above any rule, and would hide what this one moves
     } catch (error) {
       fail(error);
+      return;
+    }
+    try {
+      await teach(chosen);
+    } catch (error) {
+      await setOwn(own).then(
+        () => fail(error),
+        () => say(t("row.failedOwn", { category: own })),
+      );
     }
   };
   const choose = (chosen: string): void => {
@@ -115,16 +129,16 @@ function Change({ found, category }: { found: TransactionDetail; category: strin
     }
   };
   const name = shortName(place || row.title);
-  const ask = t("row.ask", { place: name });
+  const asked = t("row.ask", { place: name });
   return (
-    <Menu label={ask} text={t("row.change")} className="link" wide>
+    <Menu label={asked} text={t("row.change")} className="link" wide>
       {(close) => (
         <>
           <p>
-            <b>{ask}</b>
+            <b>{asked}</b>
           </p>
           <Categories
-            label={ask}
+            label={asked}
             value={category}
             isBusy={correction.isPending || learn.isPending}
             onPick={(chosen) => {

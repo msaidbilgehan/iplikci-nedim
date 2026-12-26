@@ -75,7 +75,12 @@ export function ListMenu({ params, isNarrowed, isByDay, onSort, onFilter, onChoo
                 <Link to={`?${paramsOfView(query).toString()}`} data-done>
                   {name}
                 </Link>
-                <button type="button" aria-label={t("menu.forget", { name })} onClick={() => forget(name, query)}>
+                <button
+                  type="button"
+                  aria-label={t("menu.forget", { name })}
+                  disabled={remove.isPending}
+                  onClick={() => forget(name, query)}
+                >
                   <Icon name="close" size={16} />
                 </button>
               </div>

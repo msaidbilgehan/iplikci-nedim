@@ -22,7 +22,8 @@ export interface Step {
   amount: number; // in kuruş: above zero it comes in
   title: string;
   isAside: boolean; // put aside: still the user's own
-  isMain: boolean; // the income that carries the month
+  isMain: boolean; // an income that carries the month: the last one or the next
+  isNext: boolean; // the income the money has to last until
   isGuess: boolean;
   isWished: boolean;
   late: string | null; // the day it was awaited, once the documents have passed it without it
@@ -75,6 +76,7 @@ export function stepsOf(hand: InHand, wished: readonly WishStep[], wishTitle: st
       title: move.title,
       isAside: move.kind === "saving",
       isMain: isSame(move, hand.came) || isSame(move, hand.income),
+      isNext: isSame(move, hand.income),
       isGuess: move.expected || move.day >= hand.guess_from,
       isWished: false,
       late: move.late,
@@ -89,6 +91,7 @@ export function stepsOf(hand: InHand, wished: readonly WishStep[], wishTitle: st
       title: wishTitle,
       isAside: false,
       isMain: false,
+      isNext: false,
       isGuess: true,
       isWished: true,
       late: null,
@@ -106,10 +109,16 @@ const drawnOn = (step: Step, today: string): string =>
 const wishedBy = (steps: readonly Step[], day: string): number =>
   steps.filter((step) => step.isWished && step.day <= day).reduce((sum, step) => sum - step.amount, 0);
 
-/** The least there is from today to the last day the money has to last, the wish taken off. */
+/**
+ * The least there is from today to the last day the money has to last, the wish taken off. The service's own least counts
+ * too: on the last day before an income it has taken off what that day still asks, which the day's balance has not.
+ */
 export function leftWith(hand: InHand, steps: readonly Step[]): number {
   const lasting = hand.days.filter((one) => one.day >= hand.today && one.day <= hand.last);
-  return Math.min(...lasting.map((one) => one.balance.minor - wishedBy(steps, one.day)), hand.left.minor);
+  return Math.min(
+    ...lasting.map((one) => one.balance.minor - wishedBy(steps, one.day)),
+    hand.left.minor - wishedBy(steps, hand.left_day),
+  );
 }
 
 interface Scale {
@@ -284,7 +293,7 @@ export function picture(hand: InHand, steps: readonly Step[], canvas: Canvas, me
     },
     stops,
   );
-  const next = joins.find((join) => join.step.isMain && join.step.day > hand.today);
+  const next = joins.find((join) => join.step.isNext);
   const byDay = new Map(hand.days.map((one) => [one.day, one.balance.minor]));
   return {
     strands,

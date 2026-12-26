@@ -55,7 +55,7 @@ export function AddSheet() {
     }
   }, [step, t, upload]);
   const plan = step.kind === "planned" || step.kind === "applying" ? step.plan : null;
-  const title = plan === null ? t("title") : newIn(plan).length > 0 ? t("titlePlan") : t("titleNothing");
+  const title = plan === null ? t("title") : newOf(plan) > 0 ? t("titlePlan") : t("titleNothing");
   return (
     <>
       {isOver ? (
@@ -74,8 +74,8 @@ export function AddSheet() {
 
 const KEPT: readonly string[] = ["processed", "copy", "unreadable", "unprocessed"];
 
-/** What the plan would keep; a document that is already there comes again only as a note of how it came. */
-const newIn = (plan: Plan): Plan["items"] => plan.items.filter((item) => KEPT.includes(item.action));
+/** How many documents the plan would keep; one that is already there comes again only as a note of how it came. */
+const newOf = (plan: Plan): number => KEPT.reduce((sum, action) => sum + (plan.counts[action] ?? 0), 0);
 
 /** Files may be dropped anywhere on the window; whether some are over it now. */
 function useDrop(upload: Upload): boolean {
@@ -87,10 +87,12 @@ function useDrop(upload: Upload): boolean {
   useEffect(() => {
     const hasFiles = (event: DragEvent): boolean => [...(event.dataTransfer?.types ?? [])].includes("Files");
     const over = (event: DragEvent): void => {
-      if (hasFiles(event)) {
-        event.preventDefault();
-        setOver(!latest.current.isBusy);
+      if (!hasFiles(event)) {
+        return;
       }
+      const isTaken = event.defaultPrevented; // over a box of the page's own (the wizard's), which takes them itself
+      event.preventDefault();
+      setOver(!isTaken && !latest.current.isBusy);
     };
     const leave = (event: DragEvent): void => {
       if (!event.relatedTarget) {
@@ -101,9 +103,10 @@ function useDrop(upload: Upload): boolean {
       if (!hasFiles(event)) {
         return;
       }
+      const isTaken = event.defaultPrevented;
       event.preventDefault();
       setOver(false);
-      if (event.dataTransfer && !latest.current.isBusy) {
+      if (event.dataTransfer && !isTaken && !latest.current.isBusy) {
         latest.current.drop(event.dataTransfer);
       }
     };
@@ -254,7 +257,7 @@ function Planned({ upload, onClose }: StepsProps) {
         </section>
       ) : null}
       <div className="buttons end">
-        {newIn(plan).length > 0 ? (
+        {newOf(plan) > 0 ? (
           <>
             <button type="button" className="button" disabled={isApplying} onClick={onClose}>
               {t("cancel")}
@@ -282,8 +285,8 @@ function Planned({ upload, onClose }: StepsProps) {
 function Verdicts({ plan, refused }: { plan: Plan; refused: readonly Uploaded[] }) {
   const { t } = useTranslation("add");
   const today = useCalendar().data?.today;
-  const told = newIn(plan);
-  const count = (action: string): number => plan.items.filter((item) => item.action === action).length;
+  const told = plan.items.filter((item) => KEPT.includes(item.action)).slice(0, SHOWN);
+  const count = (action: string): number => plan.counts[action] ?? 0;
   const counted = [
     { key: "known", count: count("known"), text: t("known", { count: count("known") }) },
     { key: "business", count: count("business"), text: t("business", { count: count("business") }) },
@@ -293,7 +296,7 @@ function Verdicts({ plan, refused }: { plan: Plan; refused: readonly Uploaded[] 
     <>
       {told.length > 0 ? (
         <ul className="ways">
-          {told.slice(0, SHOWN).map((item) => (
+          {told.map((item) => (
             <li key={`${item.source}/${item.name}`}>
               <Icon name="file" />
               <PlanLine item={item} today={today} />
@@ -301,7 +304,7 @@ function Verdicts({ plan, refused }: { plan: Plan; refused: readonly Uploaded[] 
           ))}
         </ul>
       ) : null}
-      {told.length > SHOWN ? <p>{t("more", { count: told.length - SHOWN })}</p> : null}
+      {newOf(plan) > told.length ? <p>{t("more", { count: newOf(plan) - told.length })}</p> : null}
       {counted.map((line) => (
         <p key={line.key}>{line.text}</p>
       ))}

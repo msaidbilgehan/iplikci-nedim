@@ -135,9 +135,10 @@ function OneChannel({ channel, state, isOn, level, onSwitch, onLevel }: OneChann
             className="link"
             disabled={test.isPending}
             onClick={() =>
-              test.mutate(channel, {
-                onSuccess: () => say(t("channels.tested", { name: labelOf(labels, "Channel", channel) })),
-              })
+              void test
+                .mutateAsync(channel)
+                .then(() => say(t("channels.tested", { name: labelOf(labels, "Channel", channel) })))
+                .catch(() => undefined) // told under it
             }
           >
             {t("channels.test")}

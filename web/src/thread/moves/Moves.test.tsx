@@ -367,8 +367,37 @@ describe("Hareketler", () => {
     await user.click(screen.getByRole("checkbox", { name: /^Örnek Market, 12 Kas/ }));
     const bar = screen.getByRole("region", { name: "Seçilen hareketler" });
     expect(bar).toHaveTextContent("1 hareket seçildi");
+    // The same rows in another order are still the ones chosen.
+    await user.click(screen.getByRole("button", { name: "Bu liste için daha fazlası" }));
+    await user.click(await screen.findByRole("button", { name: "En büyükten başla" }));
+    await user.click(screen.getByRole("button", { name: "Bu liste için daha fazlası" }));
+    await screen.findByRole("button", { name: "En yeniden başla" });
+    expect(bar).toHaveTextContent("1 hareket seçildi");
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "geçen ay" }));
     await waitFor(() => expect(bar).toHaveTextContent("Değiştireceğiniz hareketleri seçin."));
+  });
+
+  it("removes a kept search once, however often it is pressed, and brings it back", async () => {
+    let views = [{ name: "Büyükler", query: { min: ["2000"] } }];
+    let asked = 0;
+    server.use(
+      http.get("/api/transactions/views", () => HttpResponse.json(views)),
+      http.delete("/api/transactions/views/:name", async () => {
+        asked += 1;
+        await new Promise((resolve) => setTimeout(resolve, 60));
+        views = [];
+        return HttpResponse.json(views);
+      }),
+    );
+    open();
+    const user = userEvent.setup();
+    await line(/Örnek Market/);
+    await user.click(screen.getByRole("button", { name: "Bu liste için daha fazlası" }));
+    await user.dblClick(await screen.findByRole("button", { name: "Büyükler aramasını sil" }));
+    const said = await screen.findByText("“Büyükler” silindi.", { selector: ".message span" });
+    expect(within(said.closest("section")!).getByRole("button", { name: "Geri al" })).toBeVisible();
+    expect(asked).toBe(1);
   });
 });
 
@@ -465,6 +494,86 @@ describe("bir hareket", () => {
     expect(written).toEqual(["own:", "own:Kafe"]);
   });
 
+  describe("with a kind of its own", () => {
+    const RULE = "Market"; // what the place's rule says
+    /** A service that keeps the movement's own kind and answers as its rules do. */
+    function serve() {
+      const found = transactionDetail();
+      const state = { own: "Kafe", isBusy: false, taught: 0 };
+      const busy = () => HttpResponse.json({ code: "busy", title: "Servis meşgul." }, { status: 503 });
+      const annotation = () =>
+        state.own ? { note: "", tags: [], category: state.own, necessity: null, parts: [], updated_at: "" } : null;
+      server.use(
+        http.get("/api/rules/categories", () => HttpResponse.json(OWN_RULES)),
+        http.get(`/api/transactions/${PURCHASE.fingerprint}`, () =>
+          HttpResponse.json({
+            ...found,
+            row: { ...found.row, category: state.own || RULE },
+            annotation: annotation(),
+          }),
+        ),
+        http.put("/api/transactions/:fingerprint/annotation", async ({ request }) => {
+          if (state.isBusy) {
+            return busy();
+          }
+          state.own = ((await request.json()) as { category: string }).category;
+          return HttpResponse.json(annotation());
+        }),
+        http.post("/api/rules/categories/preview", async ({ request }) => {
+          const { category } = (await request.json()) as { category: string };
+          return state.isBusy
+            ? busy()
+            : HttpResponse.json({ ...RULE_CHANGE, changed: category === RULE ? 0 : 3, examples: [] });
+        }),
+        http.put("/api/rules/categories", () => {
+          state.taught += 1;
+          return HttpResponse.json({ ...RULE_CHANGE, saved: true });
+        }),
+      );
+      return state;
+    }
+    const choose = async (user: ReturnType<typeof userEvent.setup>, kind: string): Promise<void> => {
+      await user.click(within(await detail()).getByRole("button", { name: "Değiştir: Örnek Market ne sayılsın?" }));
+      const menu = await screen.findByRole("dialog", { name: "Örnek Market ne sayılsın?" });
+      const kinds = await within(menu).findByRole("group");
+      const button = within(kinds).queryByRole("button", { name: kind });
+      if (button) {
+        await user.click(button);
+      } else {
+        await user.selectOptions(within(kinds).getByRole("combobox"), kind);
+      }
+    };
+
+    it("counts as its place does once that kind is chosen, without a rule written again", async () => {
+      const state = serve();
+      open(`/islemler?satir=${PURCHASE.fingerprint}`);
+      const user = userEvent.setup();
+      await choose(user, RULE);
+      const said = await screen.findByText("Bu hareket yeniden kuralın dediği gibi sayılıyor.", { selector: ".message span" });
+      expect(state).toMatchObject({ own: "", taught: 0 });
+      await user.click(within(said.closest("section")!).getByRole("button", { name: "Geri al" }));
+      await waitFor(() => expect(state.own).toBe("Kafe"));
+    });
+
+    it("says so when that kind is lost half way: the service went busy between two requests", async () => {
+      const state = serve();
+      server.events.on("response:mocked", ({ request }) => {
+        if (request.method === "PUT" && request.url.endsWith("/annotation")) {
+          state.isBusy = true; // from here on a large folder is being read
+        }
+      });
+      open(`/islemler?satir=${PURCHASE.fingerprint}`);
+      await choose(userEvent.setup(), "Kira");
+      expect(
+        await screen.findByText(
+          "Değiştirilemedi ve bu hareketin kendi türü (“Kafe”) de geri konamadı. Birazdan yeniden seçin.",
+          { selector: ".message span" },
+        ),
+      ).toBeVisible();
+      server.events.removeAllListeners();
+    });
+  });
+
   it("changes this movement alone when that is ticked", async () => {
     const sent: unknown[] = [];
     server.use(
@@ -521,6 +630,27 @@ describe("bir hareket", () => {
     await user.click(within(move).getByRole("button", { name: "Kaydet" }));
     expect(await screen.findByText("Değiştirilemedi: Servis meşgul.", { selector: ".message span" })).toBeInTheDocument();
     expect(within(move).getByLabelText("Not")).toHaveValue("uzun uzun yazılmış");
+  });
+
+  it("keeps the tags being written while something else of the movement is saved", async () => {
+    const found = transactionDetail();
+    let annotation = { ...found.annotation!, tags: ["ev"] };
+    server.use(
+      http.get(`/api/transactions/${PURCHASE.fingerprint}`, () => HttpResponse.json({ ...found, annotation })),
+      http.put("/api/transactions/:fingerprint/annotation", async ({ request }) => {
+        annotation = { ...annotation, ...((await request.json()) as object) };
+        return HttpResponse.json(annotation);
+      }),
+    );
+    open(`/islemler?satir=${PURCHASE.fingerprint}`);
+    const user = userEvent.setup();
+    const move = await detail();
+    await user.click(within(move).getByText("Daha fazlası"));
+    const box = within(move).getByLabelText("Etiketler, aralarında virgülle");
+    await user.type(box, ", tatil");
+    await user.selectOptions(within(move).getByLabelText("Ne kadar gerekliydi"), "unnecessary");
+    await screen.findByText("Gerekliliği değişti.", { selector: ".message span" });
+    expect(box).toHaveValue("ev, tatil");
   });
 
   it("shows the tags as they are once a change to them is taken back", async () => {

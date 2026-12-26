@@ -120,13 +120,14 @@
     "reading": "Yeniden okunuyor…",
     "readAgain": "{{name}} yeniden okundu.",
     "unreadableAgain": "{{name}} yine okunamadı.",
-    "unprocessedAgain": "{{name}} okundu; içinde yine bir hareket yok.",
+    "unprocessedAgain": "{{name}} yeniden okundu; içinde tanınan bir hareket yok.",
     "company": "{{name}} bir şirket belgesiymiş; arşivden çıktı.",
     "failed": "Olmadı: {{error}}",
     "dropTitle": "Çöpe taşınsın mı?",
     "dropText": "{{name}} bilgisayarın çöp kutusuna gider, hareketleri toplamlardan çıkar. Geri almak için çöpten çıkarıp yeniden eklemeniz gerekir.",
     "dropDo": "Çöpe taşı",
     "dropCancel": "Vazgeç",
+    "dropping": "Çöpe taşınıyor…",
     "dropped": "{{name}} çöpe taşındı."
   }
 }

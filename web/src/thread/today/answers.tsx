@@ -42,7 +42,7 @@ export function NameAnswer({ onGone }: Answering) {
       return;
     }
     const keep = (names: string[]) => () => identity.mutateAsync({ names, business_names: companies });
-    answer({ said: t("name.done", { name: said }), first: keep([said]), undo: keep([]) });
+    answer({ said: t("name.done", { name: said }), first: keep([said]), undo: keep([]), isTyped: true });
   };
   return (
     <form className="form" onSubmit={submit}>
@@ -59,7 +59,7 @@ export function NameAnswer({ onGone }: Answering) {
         />
       </label>
       <div className="buttons">
-        <button type="submit" className="button main" disabled={!name.trim() || !companies}>
+        <button type="submit" className="button main" disabled={!name.trim() || !companies || identity.isPending}>
           {t("name.save")}
         </button>
       </div>

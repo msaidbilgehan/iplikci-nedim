@@ -57,7 +57,7 @@ class Due:
     series: str = ""  # the series it continues (series_id): a regular, periodic or income item's
     rows: tuple[str, ...] = ()  # fingerprints of the rows it rests on, newest last
     minimum: Decimal | None = None  # a card due's minimum payment
-    card: str = ""  # the card a due is of, whichever account pays it
+    debt: str = ""  # the card or the loan it pays off, whichever account pays it
     asks: bool = False  # a document asks for it by its day: a card's statement, a bill
     whole: Decimal | None = None  # what a card's statement asks in all, where less of it is counted (forecast)
     bill: str = ""  # the bill it is, as the ledger names it (invoices.InvoiceMatch.key)
@@ -364,7 +364,7 @@ def loan_items(ds: Dataset, tl_: Timeline, series: Iterable[Series], start: date
         )
         prints = tuple(t.fingerprint for t in last if t.fingerprint)
         for day in monthly_days(rows, start, until(s, ds.ended, end)):
-            found.append(Due(day, PaymentKind.LOAN, account.label, loan, amount, basis, rows=prints))
+            found.append(Due(day, PaymentKind.LOAN, account.label, loan, amount, basis, rows=prints, debt=loan))
     return found
 
 
@@ -392,7 +392,7 @@ def card_due_items(ds: Dataset, dues: Iterable[CardDue], start: date, end: date)
         basis += f"; kalan asgari ödeme {_tl(d.minimum)}" if d.minimum is not None else ""
         title = account.label if account is not None else d.account
         due = Due(d.due_date, PaymentKind.CARD_DUE, title, d.account, d.total, basis, minimum=d.minimum)
-        found.append(replace(due, card=d.account, asks=True))
+        found.append(replace(due, debt=d.account, asks=True))
     return found
 
 

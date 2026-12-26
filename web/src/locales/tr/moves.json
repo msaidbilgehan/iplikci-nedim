@@ -152,6 +152,7 @@
     "doneAlways": "{{place}} artık hep “{{category}}”.",
     "noRule": "Bankanın yazdığında bu yere özgü bir söz bulunamadı. “Yalnız bu hareket”i seçip değiştirebilirsiniz.",
     "failed": "Değiştirilemedi: {{error}}",
+    "failedOwn": "Değiştirilemedi ve bu hareketin kendi türü (“{{category}}”) de geri konamadı. Birazdan yeniden seçin.",
     "backToRules": "Kurala geri dön",
     "doneBack": "Bu hareket yeniden kuralın dediği gibi sayılıyor.",
     "notCounted": "Hiçbir toplama girmiyor: bunu bir dekont söylüyor, aynı günleri anlatan ekstrede ise yok.",

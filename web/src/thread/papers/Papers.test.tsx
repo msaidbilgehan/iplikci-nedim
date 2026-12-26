@@ -162,12 +162,14 @@ describe("Belgeler: what came", () => {
     );
     const { user, location } = open("/belgeler?q=havale");
     expect(await screen.findByText("Ekstre ve dökümlerin hiçbirinde “havale” geçmiyor.")).toBeVisible();
-    const others = await screen.findByRole("button", {
-      name: `Dekont ve bildirimler: ${FIRST_PAGE.items.length}, “havale”`,
-    });
+    await screen.findByRole("button", { name: `Dekont ve bildirimler: ${FIRST_PAGE.items.length}, “havale”` });
     expect(screen.queryByRole("button", { name: /^Okunmayanlar/ })).not.toBeInTheDocument(); // none of it there
-    await user.click(others);
-    expect(location()).toBe("/belgeler?q=havale&kind=receipt&kind=notice");
+    // Another search does not wear this one's count while its own is on its way.
+    await user.type(screen.getByRole("searchbox"), "ler");
+    await screen.findByText("Ekstre ve dökümlerin hiçbirinde “havaleler” geçmiyor.");
+    expect(screen.queryByRole("button", { name: /“havale”/ })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Dekont ve bildirimler: .*“havaleler”$/ }));
+    expect(location()).toBe("/belgeler?q=havaleler&kind=receipt&kind=notice");
     expect(await screen.findByRole("link", { name: /^TEB Hesap Dökümü Şubat 2026/ })).toBeVisible();
   });
 
@@ -194,7 +196,7 @@ describe("Belge ekle", () => {
     document: { kind: "account_statement", account: "Örnek Vadesiz TL", start, end, rows: 12, check: "", name: "" },
   });
   /** The service's answers to an upload; each file waits until it is let through. */
-  function serve(items: ReturnType<typeof item>[], changes: number) {
+  function serve(items: ReturnType<typeof item>[], counts: Record<string, number>) {
     const sent: string[] = [];
     const waiting: (() => void)[] = [];
     let isHeld = false;
@@ -208,7 +210,7 @@ describe("Belge ekle", () => {
         return HttpResponse.json({ batch: "0123456789abcdef", status: "eklendi", name: "liste.xls", reason: "" });
       }),
       http.post("/api/inbox/plan", () =>
-        HttpResponse.json({ plan_id: "p1", changes, by_action: {}, items, awaited: [] }),
+        HttpResponse.json({ plan_id: "p1", changes: items.length, by_action: {}, counts, items, awaited: [] }),
       ),
       http.post("/api/inbox/apply", () => {
         applied += 1;
@@ -225,7 +227,7 @@ describe("Belge ekle", () => {
   };
 
   it("names an old document with its year, and asks before it is kept", async () => {
-    const served = serve([item("processed")], 1);
+    const served = serve([item("processed")], { processed: 1 });
     const { user } = open();
     await choose(user, files("liste.xls"));
     const sheet = await screen.findByRole("dialog", { name: "Bunlar eklenecek" });
@@ -236,7 +238,7 @@ describe("Belge ekle", () => {
   });
 
   it("does not say it will add a document that is already there", async () => {
-    serve([item("known")], 1); // the service would only note how it came again
+    serve([item("known")], { known: 1 }); // the service would only note how it came again
     const { user } = open();
     await choose(user, files("liste.xls"));
     const sheet = await screen.findByRole("dialog", { name: "Eklenecek yeni belge yok" });
@@ -246,8 +248,19 @@ describe("Belge ekle", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("counts what it does not list: a folder of years, most of it kept already", async () => {
+    const served = serve([item("processed")], { processed: 14, known: 700 });
+    const { user } = open();
+    await choose(user, files("liste.xls"));
+    const sheet = await screen.findByRole("dialog", { name: "Bunlar eklenecek" });
+    expect(within(sheet).getByText("13 belge daha")).toBeVisible();
+    expect(within(sheet).getByText("700 belge zaten vardı, ikinci kez sayılmaz.")).toBeVisible();
+    await user.click(within(sheet).getByRole("button", { name: "Ekle" }));
+    await waitFor(() => expect(served.applied()).toBe(1));
+  });
+
   it("sends no more files once it is closed, and does not open again by itself", async () => {
-    const served = serve([item("processed")], 1);
+    const served = serve([item("processed")], { processed: 1 });
     served.hold();
     const { user } = open();
     await choose(user, files("bir.xls", "iki.xls", "uc.xls"));
@@ -361,6 +374,22 @@ describe("Belgeler: one document", () => {
     expect(
       await screen.findByText("TEB Hesap Dökümü Şubat 2026 çöpe taşındı.", { selector: "section span" }),
     ).toBeVisible();
+  });
+
+  it("stays, and says why, when it could not go to the Trash", async () => {
+    server.use(
+      http.post("/api/documents/:id/remove", () =>
+        HttpResponse.json({ code: "documents_busy", title: "Belgeler şu an okunuyor." }, { status: 409 }),
+      ),
+    );
+    const { user, location } = open(`/belgeler/${ACCOUNT_LIST}`);
+    await user.click(await screen.findByRole("button", { name: "TEB Hesap Dökümü Şubat 2026 için" }));
+    await user.click(screen.getByRole("button", { name: "Çöpe taşı" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Çöpe taşınsın mı?" })).getByRole("button", { name: "Çöpe taşı" }),
+    );
+    expect(await screen.findByText("Olmadı: Belgeler şu an okunuyor.", { selector: "section span" })).toBeVisible();
+    expect(location()).toBe(`/belgeler/${ACCOUNT_LIST}`);
   });
 
   it("says that there is no such document", async () => {

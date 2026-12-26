@@ -224,6 +224,26 @@ describe("when a notification comes", () => {
     expect(sent[1]).toEqual(ALERT_RULES.rules);
   });
 
+  it("offers the way back also when the line was closed before the service answered", async () => {
+    let rules = [...ALERT_RULES.rules];
+    server.use(
+      http.get("/api/rules/alerts", () => HttpResponse.json({ ...ALERT_RULES, rules })),
+      http.put("/api/rules/alerts", async ({ request }) => {
+        const next = (await request.json()) as { rules: typeof rules };
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        rules = next.rules;
+        return HttpResponse.json({ ...ALERT_RULES, rules });
+      }),
+    );
+    const { user } = open("/ayarlar?acik=uyari");
+    await user.click(await screen.findByRole("button", { name: "Büyük harcama: değiştir ya da kaldır" }));
+    await user.click(await screen.findByRole("button", { name: "Kaldır" }));
+    await user.click(await line(/^Görünüm/)); // the next thing, at once
+    const message = await screen.findByRole("region", { name: "Yapılan" });
+    expect(message).toHaveTextContent(/Büyük harcama/);
+    expect(within(message).getByRole("button", { name: "Geri al" })).toBeVisible();
+  });
+
   it("brings one back among the alerts there are now, not among those it knew", async () => {
     const sent = serveAlerts();
     const { user } = open("/ayarlar?acik=uyari");

@@ -1980,6 +1980,7 @@ export interface PlanOut {
   plan_id: string;
   changes: number;
   by_action: Record<string, number>;
+  counts: Record<string, number>;
   items: PlanItemOut[];
   awaited: string[];
 }

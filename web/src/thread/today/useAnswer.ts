@@ -18,6 +18,7 @@ interface Done {
   said: string;
   first?: () => Promise<unknown>; // what is done besides, before it is settled
   undo?: () => Promise<unknown>;
+  isTyped?: boolean; // the answer was written: it stays before the user's eyes until the service has it
 }
 
 export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
@@ -29,8 +30,10 @@ export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
     }
   };
   // Promises, not the mutations' own callbacks: the question has left the page by the time the service answers.
-  const run = async ({ said, first, undo }: Done): Promise<void> => {
-    onGone(true);
+  const run = async ({ said, first, undo, isTyped = false }: Done): Promise<void> => {
+    if (!isTyped) {
+      onGone(true);
+    }
     try {
       await first?.();
       await settled(true);
@@ -39,10 +42,11 @@ export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
       say(t("failed", { error: reasonOf(error) }));
       return;
     }
+    onGone(true);
     say(said, async () => {
       onGone(false); // the service lists it again only once both are taken back
+      await settled(false); // first: were this to fail after the other, what was done would be undone and not asked again
       await undo?.();
-      await settled(false);
     });
   };
   return (done) => void run(done);

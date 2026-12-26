@@ -73,7 +73,7 @@ function TodayWithMoney() {
   if (!hand.is_known) {
     return (
       <>
-        <div className="field today plain-head">
+        <div className="field today plain-head unknown">
           <Unknown isTl={hand.counted === "tl"} onCount={count} />
           {nedim}
         </div>

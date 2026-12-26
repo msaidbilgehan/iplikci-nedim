@@ -85,11 +85,13 @@ function Head({ found }: { found: DocumentDetail }) {
   const leave = useLeave();
   const today = useCalendar().data?.today;
   const reparse = useReparse();
+  const remove = useRemoveDocument();
   const [isDropping, setDropping] = useState(false);
   const { document, rows, more_rows: hasMore } = found;
   const name = paperName(document.name);
   const { period_start: start, period_end: end } = document;
   const way = wayOf(document);
+  const fail = (error: unknown): void => say(t("paper.failed", { error: reasonOf(error) }));
   const readAgain = (): void => {
     void reparse
       .mutateAsync(document.sha256)
@@ -100,7 +102,14 @@ function Head({ found }: { found: DocumentDetail }) {
           say(t(status === "processed" ? "paper.readAgain" : `paper.${unreadOf(status)}Again`, { name }));
         }
       })
-      .catch((error: unknown) => say(t("paper.failed", { error: reasonOf(error) })));
+      .catch(fail);
+  };
+  const drop = (): void => {
+    setDropping(false); // it was asked and answered; the page goes with the document
+    void remove
+      .mutateAsync(document.sha256)
+      .then(() => leave(t("paper.dropped", { name })))
+      .catch(fail);
   };
   const said = [
     start && end
@@ -129,8 +138,12 @@ function Head({ found }: { found: DocumentDetail }) {
       </div>
       <p>{said.filter(Boolean).join(" ")}</p>
       {hasMore ? <p className="small">{t("paper.rowsMore", { count: rows.length })}</p> : null}
-      {reparse.isPending ? <p role="status">{t("paper.reading")}</p> : rows.length > 0 ? <Checks found={found} /> : null}
-      {isDropping ? <DropSheet sha256={document.sha256} name={name} onClose={() => setDropping(false)} /> : null}
+      {reparse.isPending || remove.isPending ? (
+        <p role="status">{t(remove.isPending ? "paper.dropping" : "paper.reading")}</p>
+      ) : rows.length > 0 ? (
+        <Checks found={found} />
+      ) : null}
+      {isDropping ? <DropSheet name={name} onDrop={drop} onClose={() => setDropping(false)} /> : null}
     </header>
   );
 }
@@ -283,35 +296,22 @@ function Came({ found }: { found: DocumentDetail }) {
 }
 
 interface DropSheetProps {
-  sha256: string;
   name: string;
+  onDrop: () => void;
   onClose: () => void;
 }
 
 /** Asked before, as it cannot be taken back from here: the original goes to the system's Trash (ADR-0003). */
-function DropSheet({ sha256, name, onClose }: DropSheetProps) {
+function DropSheet({ name, onDrop, onClose }: DropSheetProps) {
   const { t } = useTranslation("papers");
-  const leave = useLeave();
-  const remove = useRemoveDocument();
-  const drop = (): void => {
-    void remove
-      .mutateAsync(sha256)
-      .then(() => leave(t("paper.dropped", { name })))
-      .catch(() => undefined); // told in the sheet
-  };
   return (
     <Sheet title={t("paper.dropTitle")} onClose={onClose}>
       <p>{t("paper.dropText", { name })}</p>
-      {remove.isError ? (
-        <p role="alert" className="wrong">
-          {remove.error.message}
-        </p>
-      ) : null}
       <div className="buttons end">
         <button type="button" className="button" onClick={onClose}>
           {t("paper.dropCancel")}
         </button>
-        <button type="button" className="button main" disabled={remove.isPending} onClick={drop}>
+        <button type="button" className="button main" onClick={onDrop}>
           {t("paper.dropDo")}
         </button>
       </div>
