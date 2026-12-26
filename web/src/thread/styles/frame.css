@@ -53,11 +53,16 @@
   -webkit-mask: url("../assets/nedim.webp") center / contain no-repeat;
   mask: url("../assets/nedim.webp") center / contain no-repeat;
 }
+/* With larger words than the head has room for, the places scroll in it (the room around keeps their focus ring). */
 .places {
   display: flex;
   flex: 1;
   gap: 0.25rem;
   min-width: 0;
+  margin: -0.25rem;
+  padding: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .places a {
   padding: 0.5rem 0.75rem;

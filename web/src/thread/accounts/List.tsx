@@ -143,7 +143,7 @@ function More({ onTogether, note }: { onTogether: () => void; note: string }) {
   return (
     <section aria-labelledby="baska">
       <h2 id="baska">{t("more.title")}</h2>
-      <ul className="plain">
+      <ul className="plain leads">
         <li>
           <Link to="/doviz">{t("more.fx")}</Link>
         </li>

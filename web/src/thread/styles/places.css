@@ -473,7 +473,7 @@
     height: 44px;
     margin-top: -6px;
   }
-  .ways :is(a, button) {
+  .leads li > * {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
