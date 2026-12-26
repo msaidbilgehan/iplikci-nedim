@@ -63,7 +63,9 @@
     "lead": "Ayrı ayrı:",
     "count": "{{count}} işlem",
     "none": "bulunamadı",
-    "only": "Yalnızca bunu ara: {{part}}"
+    "only": "Yalnızca bunu ara: {{part}}",
+    "asked": "Arama şöyle anlaşıldı: {{said}}.",
+    "literal": "Sözleri yazıldığı gibi ara"
   },
   "totals": {
     "label": "Toplamlar",

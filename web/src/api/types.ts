@@ -17,6 +17,7 @@ import type {
   AnnotationOut,
   AppliedOut,
   ArrivalOut,
+  AskedOut,
   AssetOut,
   AvailableOut,
   AwaitedOut,
@@ -138,6 +139,7 @@ import type {
   NetWorthOut,
   IncomeCandidateOut,
   IncomeIn,
+  MovesSummaryOut,
   NotEndedIn,
   NotIncomeIn,
   NotificationOut,
@@ -199,6 +201,7 @@ import type {
   StatementOut,
   StepOut,
   SubscriptionsOut,
+  SumsOut,
   SyncDeviceOut,
   SyncOut,
   SyncPlaceOut,
@@ -230,6 +233,7 @@ import type {
   UploadOut,
   ViewKind,
   ViewModel,
+  WhereOut,
   WriteRulesIn,
 } from "./schema";
 
@@ -344,6 +348,10 @@ export type TagCount = TagOut; // a tag the user gave rows, with how many carry 
 export type OpenMonth = OpenMonthOut; // a month of the listed days that has not closed, with what it waits for
 export type Awaited = AwaitedOut; // an account whose documents for some of those days are not in yet
 export type SearchPart = SearchPartOut; // a part of a search of many (q="market, kira") with the rows it finds
+export type Asked = AskedOut; // how a search was understood, and the search for the same words as written
+export type MovesSummary = MovesSummaryOut; // what the rows the filters keep come to, by day, month and category
+export type Sums = SumsOut; // what came, what went and what was put aside
+export type Where = WhereOut; // what went on one category
 export type { Period }; // a period the filters name: its days are reckoned from the service's today
 export type BulkResult = BulkOut;
 export type CategoryRules = CategoryRulesOut;

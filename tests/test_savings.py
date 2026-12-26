@@ -10,7 +10,7 @@ import pytest
 
 from iplikci import month_end
 from iplikci.analysis import build
-from iplikci.app import sayings
+from iplikci.app import sayings, transactions
 from iplikci.app.dashboard import Closing
 from iplikci.app.links import Link, Screen
 from iplikci.categorize import FX_CATEGORY, Categorizer
@@ -99,6 +99,37 @@ def test_a_months_parts_are_the_investment_categories_and_the_kinds_of_savings_t
         SavingLine(SavingPart.INVESTMENT, "Yatırım Fonu", Decimal(500)),
     )
     assert [line.label for line in parts] == ["Döviz", "Bireysel Emeklilik (BES)", "Yatırım Fonu"]
+
+
+def test_money_moved_between_own_accounts_stands_once_with_what_it_adds_to_the_savings():
+    def side(name: str, other: str, amount: str, account: Account) -> Transaction:
+        t = replace(row(amount, K.OWN_TRANSFER, account, "HESAPLAR ARASI"), fingerprint=name)
+        t.reason = replace(t.reason, pair=other)
+        return t
+
+    ledger = [
+        side("to-deposit", "in-deposit", "30000", CHECKING),
+        side("in-deposit", "to-deposit", "-30000", DEPOSIT),
+        side("from-deposit", "in-checking", "8000", DEPOSIT),
+        side("in-checking", "from-deposit", "-8000", CHECKING),
+        side("within", "in-stocks", "5000", DEPOSIT),
+        side("in-stocks", "within", "-5000", STOCKS),
+    ]
+    a = SimpleNamespace(
+        dataset=SimpleNamespace(transactions=ledger, receipts=[], accounts=ACCOUNTS, split={}), aliases={}
+    )
+    once = {r.fingerprint: r for r in transactions.select(a, transactions.Filter(once=True))}  # type: ignore[arg-type]
+    assert {name: (r.saving_part, r.saving) for name, r in once.items()} == {
+        "to-deposit": (SavingPart.DEPOSIT, Decimal(30000)),
+        "from-deposit": (SavingPart.DEPOSIT, Decimal(-8000)),
+        "within": (None, Decimal(0)),  # from one of the savings to another
+    }
+    assert once["to-deposit"].other_account == DEPOSIT.id
+    both = transactions.select(a, transactions.Filter())  # type: ignore[arg-type]
+    assert len(both) == 6 and sum(r.saving for r in both) == sum(r.saving for r in once.values())
+    # With the savings' rows alone asked for, the side that holds the savings is the one there is.
+    aside = transactions.select(a, transactions.Filter(once=True, savings=frozenset({SavingPart.DEPOSIT})))  # type: ignore[arg-type]
+    assert {r.fingerprint for r in aside} == {"in-deposit", "from-deposit", "within"}
 
 
 # --- a month ------------------------------------------------------------------------------------------------------------

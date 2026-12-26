@@ -1,0 +1,90 @@
+# Hareketler'deki arama kutusunun anladığı sözler (src/iplikci/asked.py okur).
+#
+# Büyük küçük harf ve Türkçe harfler fark etmez: "Geçen Ay", "gecen ay" birdir. Burada olmayan her söz hareketin
+# yazılarında aranır: yer, kişi, kategori, hesap, açıklama, not, etiket. Tırnak içindeki söz de hep yazı olarak aranır:
+# "kasım". Ay adları ("kasım", "kasımda", "12 kasım 2025"), yıllar, tarihler ve tutarın kendisi kendiliğinden anlaşılır.
+
+# Bugüne göre günler: anlamı: [onu söyleyen sözler]
+günler:
+  bugün: [bugün, bugünkü, bugünküler]
+  dün: [dün, dünkü, dünküler]
+  bu hafta: [bu hafta, bu haftaki, bu haftakiler]
+  geçen hafta: [geçen hafta, geçen haftaki, geçen haftakiler]
+  bu ay: [bu ay, bu ayki, bu aykiler, bu ayın]
+  geçen ay: [geçen ay, geçen ayki, geçen aykiler, geçen ayın]
+  bu yıl: [bu yıl, bu yılki, bu yılın, bu sene, bu seneki, bu senenin]
+  geçen yıl: [geçen yıl, geçen yılki, geçen yılın, geçen sene, geçen seneki, geçen senenin]
+
+# "Son 30 gün", "son 3 ay" gibi: sayıdan sonraki söz
+süreler:
+  gün: [gün, günün, günde, gündeki]
+  hafta: [hafta, haftanın, haftada, haftadaki]
+  ay: [ay, ayın, ayda, aydaki]
+  yıl: [yıl, yılın, yılda, yıldaki, sene, senenin, senede, senedeki]
+
+# Tutarın yanındaki sözler: "2000 üstü", "en az 2.000 TL", "500’den az", "1000 ile 2000 arası"
+tutarlar:
+  en az, tutardan önce: [en az]
+  en az, tutardan sonra: [üstü, üstünde, üstündeki, üstündekiler, üzeri, üzerinde, üzerindeki, üzerindekiler, fazla,
+    fazlası, büyük, çok]
+  en çok, tutardan önce: [en çok, en fazla]
+  en çok, tutardan sonra: [altı, altında, altındaki, altındakiler, az, küçük, kadar]
+  arasında: [arası, arasında, arasındaki, arasındakiler]
+  bin: [bin, binin, binden, bine]
+  milyon: [milyon, milyonun, milyondan, milyona]
+
+# Hareketin ne olduğunu söyleyen sözler. ad: aramanın ne anladığı böyle yazılır. Şunlardan biri:
+#   tür:        hareketin türü (domain/codes.py, TransactionKind)
+#   gereklilik: gerekliliği (domain/codes.py, Necessity)
+#   özellik:    kenara (birikime giren ya da birikimden çıkan), taksitli, geçici (ekstresini bekleyen), notlu,
+#               belirsiz (kategorisi bilinmeyen)
+# yazı: true ise sözün kendisi hareketin yazılarında geçince de bulunur.
+hareketler:
+  - ad: Gelenler
+    tür: [income]
+    sözler: [gelenler, gelen, gelen para, girenler, giren para, gelir, gelirler, gelirim, gelirlerim]
+  - ad: Gidenler
+    tür: [purchase, refund, interest_fee, p2p_transfer, loan_principal]
+    sözler: [gidenler, giden, giden para, çıkanlar, çıkan para]
+  - ad: Harcamalar
+    tür: [purchase, refund, interest_fee]
+    sözler: [harcama, harcamalar, harcamam, harcamalarım, harcadıklarım, harcananlar]
+  - ad: Geri gelenler
+    tür: [refund]
+    yazı: true
+    sözler: [iade, iadeler, geri gelen, geri gelenler]
+  - ad: Kişilere gidenler
+    tür: [p2p_transfer]
+    sözler: [kişilere, kişilere giden, kişilere gidenler, kişilere gönderilen]
+  - ad: Kart borcu ödemeleri
+    tür: [card_payment, card_payment_no_statement]
+    sözler: [kart borcu, kart borçları, kart ödemesi, kart ödemeleri]
+  - ad: Kendi hesaplarınız arası
+    tür: [own_transfer]
+    sözler: [kendi hesaplarım, kendi hesaplarım arası, hesaplarım arası, hesaplarım arasında]
+  - ad: Kenara konanlar
+    özellik: kenara
+    sözler: [kenara, kenara konan, kenara konanlar, kenara koyduklarım, birikim, birikimler, birikimlerim]
+  - ad: Taksitliler
+    özellik: taksitli
+    yazı: true
+    sözler: [taksit, taksitler, taksitli, taksitliler]
+  - ad: Ekstresini bekleyenler
+    özellik: geçici
+    sözler: [ekstre bekleyen, ekstre bekleyenler, ekstresini bekleyenler, kesinleşmeyen, kesinleşmeyenler, geçici,
+      geçiciler]
+  - ad: Notlular
+    özellik: notlu
+    sözler: [notlu, notlular, not yazdıklarım]
+  - ad: Ne olduğu belirsizler
+    özellik: belirsiz
+    sözler: [belirsiz, belirsizler, kategorisiz, kategorisizler]
+  - ad: Gerekliler
+    gereklilik: required
+    sözler: [gerekli, gerekliler, zorunlu, zorunlular]
+  - ad: İsteğe bağlılar
+    gereklilik: optional
+    sözler: [isteğe bağlı, isteğe bağlılar]
+  - ad: Gereksizler
+    gereklilik: unnecessary
+    sözler: [gereksiz, gereksizler]

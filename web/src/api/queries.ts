@@ -56,6 +56,7 @@ import type {
   MerchantRule,
   MonthEndDetail,
   MonthEndList,
+  MovesSummary,
   Notifications,
   NotificationsMarked,
   NotifyPreferences,
@@ -118,6 +119,8 @@ export const keys = {
   dashboard: ["dashboard"] as const,
   allTransactions: ["transactions"] as const, // the lists and the rows' details: a new analysis moves them
   transactions: (query: string) => ["transactions", "list", query] as const,
+  moves: (query: string, at: string) => ["transactions", "moves", query, at] as const,
+  movesSummary: (query: string) => ["transactions", "summary", query] as const,
   transaction: (fingerprint: string) =>
     ["transactions", "row", fingerprint] as const,
   tags: ["transactions", "tags"] as const, // a correction or a new analysis moves them, as it moves the rows
@@ -371,6 +374,36 @@ export function useTransactions(query: string, enabled = true) {
     queryFn: () => api.get<TransactionPage>(`${TRANSACTIONS}?${query}`),
     placeholderData: keepPreviousData,
     enabled,
+  });
+}
+
+export const MOVES_PAGE = 60;
+/** Money moved between the user's own accounts and cards stands once, not as the two rows the documents print. */
+const ONCE = "once=true";
+
+/**
+ * The rows a query keeps, page by page as they are asked for: from the page that holds the row `at` when there is one,
+ * so a link to a movement opens the list where it stands.
+ */
+export function useMoves(query: string, at = "") {
+  return useInfiniteQuery({
+    queryKey: keys.moves(query, at),
+    queryFn: ({ pageParam }) =>
+      api.get<TransactionPage>(`${TRANSACTIONS}?${query}&${ONCE}&limit=${MOVES_PAGE}&${pageParam}`),
+    initialPageParam: at ? `at=${encodeURIComponent(at)}` : "offset=0",
+    getNextPageParam: (last) => (last.next === null ? undefined : `offset=${last.next}`),
+    getPreviousPageParam: (first) =>
+      first.offset > 0 ? `offset=${Math.max(0, first.offset - MOVES_PAGE)}` : undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** What the rows a query keeps come to: in all, by day for the year's picture, by month and category. */
+export function useMovesSummary(query: string) {
+  return useQuery({
+    queryKey: keys.movesSummary(query),
+    queryFn: () => api.get<MovesSummary>(`${TRANSACTIONS}/summary?${query}&${ONCE}`),
+    placeholderData: keepPreviousData,
   });
 }
 

@@ -8,11 +8,16 @@ import { Icon } from "./Icon";
 
 interface MenuProps {
   label: string; // the button's name, and the opened box's
-  children: ReactNode;
+  /** What it holds; as a function, given what closes it, for a choice that is no press (a list's own menu). */
+  children: ReactNode | ((close: () => void) => ReactNode);
   text?: ReactNode; // the button's own words; three dots without them
   className?: string;
   wide?: boolean; // more than a list of actions
 }
+
+/** The button's name begins with its own words, so that one who speaks to the page can say them. */
+const nameOf = (text: ReactNode, label: string): string =>
+  typeof text === "string" && text !== label ? `${text}: ${label}` : label;
 
 export function Menu({ label, children, text, className, wide = false }: MenuProps) {
   const [isOpen, setOpen] = useState(false);
@@ -28,7 +33,7 @@ export function Menu({ label, children, text, className, wide = false }: MenuPro
   };
   return (
     <Popover.Root open={isOpen} onOpenChange={setOpen}>
-      <Popover.Trigger className={className ?? "button square"} aria-label={text ? undefined : label}>
+      <Popover.Trigger className={className ?? "button square"} aria-label={nameOf(text, label)}>
         {text ?? <Icon name="more" />}
       </Popover.Trigger>
       <Popover.Portal>
@@ -46,7 +51,7 @@ export function Menu({ label, children, text, className, wide = false }: MenuPro
             }
           }}
         >
-          {children}
+          {typeof children === "function" ? children(() => setOpen(false)) : children}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

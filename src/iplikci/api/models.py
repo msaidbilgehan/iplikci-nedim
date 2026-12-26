@@ -135,6 +135,9 @@ class RowOut(BaseModel):
     # money into or out of the savings. The rows of a month's saving add up to it.
     saving: MoneyOut | None = None
     saving_part: SavingPart | None = None
+    # The user's own account or card on the other side of a transfer between them or of a card's payment, when the
+    # documents show both sides.
+    other_account: AccountRefOut | None = None
 
 
 def row_out(row: RowView, labels: dict[str, str]) -> RowOut:
@@ -165,6 +168,7 @@ def row_out(row: RowView, labels: dict[str, str]) -> RowOut:
         split_parts=row.split_parts,
         saving=None if row.saving_part is None else money(row.saving),
         saving_part=row.saving_part,
+        other_account=account_ref(row.other_account, labels) if row.other_account else None,
     )
 
 

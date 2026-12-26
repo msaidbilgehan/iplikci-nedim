@@ -3,7 +3,9 @@
 // named period beside the search ("Bu ay", "Geçen ay", … or days of one's own), which way the money goes and the
 // amount's bounds; the Değerlendirme screen, which has its own period presets, keeps the days in the panel. A merchant,
 // a group or a month's saving comes with a link from another screen and shows as a chip; every filter that is set has a
-// chip that takes it off. The search and the period are always in view, the rest behind one button, so the rows come first.
+// chip that takes it off. The search and the period are always in view, the rest behind one button, so the rows come
+// first. The thread's own list has one search box and the same choices in a sheet (thread/moves/Narrow): the period, the
+// chips and the choices are parts of their own for it.
 
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -64,9 +66,13 @@ function isSpending(selected: ReadonlySet<string>): boolean {
 }
 const SWATCH = "inline-block size-3 shrink-0 rounded-sm"; // a category's group colour beside its name
 
-/** The days between from and to in words: a whole month by its name, else the two days ("…" for an open end). */
+/** The days between from and to in words: a whole year or month by its name, else the two days ("…" for an open end). */
 export function daysInWords(from: string, to: string): string {
   const month = from.slice(0, 7);
+  const year = from.slice(0, 4);
+  if (from === `${year}-01-01` && to === `${year}-12-31`) {
+    return year;
+  }
   if (from && to && monthDays(month).from === from && monthDays(month).to === to) {
     return formatMonth(month);
   }
@@ -92,22 +98,19 @@ interface FiltersProps {
   rows?: boolean;
 }
 
-export function Filters({ params, onChange, labels, accounts, rules, rows = false }: FiltersProps) {
-  const { t } = useTranslation("transactions");
-  const [open, setOpen] = useState(false);
-  const [ownDays, setOwnDays] = useState(false); // "Tarih aralığı seç…" chosen before any day is
-  const panel = useId();
-  const summarize = useSelectionSummary();
-  const set = (change: (next: URLSearchParams) => void, replace = false) => onChange(filtered(params, change), replace);
-  const setOne = (name: (typeof ONE)[number], value: string, replace = false) =>
-    set((next) => setOrDelete(next, name, value), replace);
-  // A day of one's own takes the place of a named period.
-  const setDay = (name: "from" | "to", day: string) =>
-    set((next) => {
-      next.delete("period");
-      setOrDelete(next, name, day);
-    });
-  const options: Record<"account" | "kind" | "category" | "necessity" | "certainty", readonly FilterOption[]> = {
+type OptionName = "account" | "kind" | "category" | "necessity" | "certainty";
+type Options = Readonly<Record<OptionName, readonly FilterOption[]>>;
+const POPOVERS: readonly OptionName[] = ["account", "kind", "category", "necessity", "certainty"];
+
+type Change = (next: URLSearchParams, replace?: boolean) => void;
+
+/** What each filter of many values offers. */
+export function filterOptions(
+  labels: Labels,
+  accounts: readonly FilterOption[],
+  rules: CategoryRules | undefined,
+): Options {
+  return {
     account: accounts,
     kind: KINDS.map((kind) => ({ value: kind, label: labelOf(labels, "TransactionKind", kind) })),
     category: (rules?.categories ?? []).map((c) => ({
@@ -120,48 +123,76 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
     // "Yalnızca bilgi" is a non-bank bill's: no row of the ledger has it.
     certainty: certaintyOptions(labels).filter((option) => option.value !== "info"),
   };
-  const popovers = ["account", "kind", "category", "necessity", "certainty"] as const;
-  const choose = (name: (typeof popovers)[number], selected: Selection) =>
-    onChange(filtered(withSelection(params, name, selected), () => undefined));
-  const addTag = (tag: string) =>
-    set((next) => {
-      if (!next.getAll("tag").includes(tag)) {
-        next.append("tag", tag);
-      }
-    });
+}
 
+interface PeriodFilter {
+  period: PeriodName | null; // the named one
+  from: string;
+  to: string;
+  isOwn: boolean; // days of one's own: the two fields stand open
+  choose: (chosen: PeriodName | "" | typeof CUSTOM) => void;
+  close: () => void; // the two fields go, whatever the address holds
+  setDay: (name: "from" | "to", day: string) => void;
+}
+
+/** The period of the address: a named one, or days of one's own. */
+export function usePeriodFilter(params: URLSearchParams, onChange: Change): PeriodFilter {
+  const [ownDays, setOwnDays] = useState(false); // "Tarih aralığı seç…" chosen before any day is
   const period = periodOf(params);
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
-  const days = rows && (ownDays || ((from !== "" || to !== "") && period === null));
-  const choosePeriod = (chosen: PeriodName | "" | typeof CUSTOM) => {
-    setOwnDays(chosen === CUSTOM);
-    if (chosen === CUSTOM) {
-      if (period !== null) {
+  return {
+    period,
+    from,
+    to,
+    isOwn: ownDays || ((from !== "" || to !== "") && period === null),
+    choose: (chosen) => {
+      setOwnDays(chosen === CUSTOM);
+      if (chosen !== CUSTOM) {
+        onChange(withPeriod(params, chosen));
+      } else if (period !== null) {
         onChange(withPeriod(params, ""));
       }
-      return;
-    }
-    onChange(withPeriod(params, chosen));
+    },
+    close: () => setOwnDays(false),
+    // A day of one's own takes the place of a named period.
+    setDay: (name, day) =>
+      onChange(
+        filtered(params, (next) => {
+          next.delete("period");
+          setOrDelete(next, name, day);
+        }),
+      ),
   };
+}
 
+/** Every filter the address sets but the search, each with what takes it off. */
+export function useFilterChips(
+  params: URLSearchParams,
+  onChange: Change,
+  { labels, options, days }: { labels: Labels; options: Options; days: PeriodFilter },
+): FilterChip[] {
+  const { t } = useTranslation("transactions");
+  const summarize = useSelectionSummary();
+  const set = (change: (next: URLSearchParams) => void) => onChange(filtered(params, change));
+  const { period, from, to } = days;
   const chips: FilterChip[] = [];
   if (period !== null) {
     chips.push({
       key: "period",
       name: t("filters.period"),
       value: t(`filters.periods.${period}`),
-      onRemove: () => choosePeriod(""),
+      onRemove: () => days.choose(""),
     });
   } else if (from || to) {
     chips.push({
       key: "period",
       name: t("filters.period"),
       value: daysInWords(from, to),
-      onRemove: () => choosePeriod(""),
+      onRemove: () => days.choose(""),
     });
   }
-  for (const name of popovers) {
+  for (const name of POPOVERS) {
     const selected = selectionOf(params, name);
     if (selected !== null) {
       chips.push({
@@ -173,7 +204,7 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
       });
     }
   }
-  const direction = DIRECTIONS.find((way) => way === params.get("direction"));
+  const direction = directionOf(params);
   if (direction) {
     chips.push({
       key: "direction",
@@ -238,6 +269,89 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
       onRemove: () => set((next) => next.delete("merchant")),
     });
   }
+  return chips;
+}
+
+/** The two day fields of a period of one's own. */
+export function OwnDays({ days }: { days: PeriodFilter }) {
+  const { t } = useTranslation("transactions");
+  return (
+    <div className="flex flex-wrap items-start gap-2">
+      <DateInput
+        label={t("filters.from")}
+        value={days.from}
+        max={days.to}
+        onChange={(day) => days.setDay("from", day)}
+      />
+      <DateInput label={t("filters.to")} value={days.to} min={days.from} onChange={(day) => days.setDay("to", day)} />
+    </div>
+  );
+}
+
+interface FilterChoicesProps {
+  params: URLSearchParams;
+  onChange: Change;
+  options: Options;
+}
+
+/** Which way the money goes and the amount's bounds. */
+export function FlowChoices({ params, onChange }: Omit<FilterChoicesProps, "options">) {
+  const { t } = useTranslation("transactions");
+  const setOne = (name: (typeof ONE)[number], value: string) =>
+    onChange(filtered(params, (next) => setOrDelete(next, name, value)));
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <DirectionSelect value={directionOf(params) ?? ""} onChange={(way) => setOne("direction", way)} />
+      <AmountInput label={t("filters.least")} value={params.get("min") ?? ""} onCommit={(v) => setOne("min", v)} />
+      <AmountInput label={t("filters.most")} value={params.get("max") ?? ""} onCommit={(v) => setOne("max", v)} />
+    </div>
+  );
+}
+
+/** The filters of many values, each behind a button that says what is chosen, and the tags. */
+export function FilterChoices({ params, onChange, options }: FilterChoicesProps) {
+  const { t } = useTranslation("transactions");
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-2">
+        {POPOVERS.filter((name) => options[name].length > 0).map((name) => (
+          <FilterPopover
+            key={name}
+            label={t(`filters.${name}`)}
+            options={options[name]}
+            selected={selectionOf(params, name)}
+            onChange={(selected: Selection) =>
+              onChange(filtered(withSelection(params, name, selected), () => undefined))
+            }
+          />
+        ))}
+      </div>
+      <TagFilter
+        chosen={params.getAll("tag")}
+        onAdd={(tag) =>
+          onChange(
+            filtered(params, (next) => {
+              if (!next.getAll("tag").includes(tag)) {
+                next.append("tag", tag);
+              }
+            }),
+          )
+        }
+      />
+    </>
+  );
+}
+
+const directionOf = (params: URLSearchParams) => DIRECTIONS.find((way) => way === params.get("direction"));
+
+export function Filters({ params, onChange, labels, accounts, rules, rows = false }: FiltersProps) {
+  const { t } = useTranslation("transactions");
+  const [open, setOpen] = useState(false);
+  const panel = useId();
+  const set = (change: (next: URLSearchParams) => void, replace = false) => onChange(filtered(params, change), replace);
+  const options = filterOptions(labels, accounts, rules);
+  const days = usePeriodFilter(params, onChange);
+  const chips = useFilterChips(params, onChange, { labels, options, days });
   const q = params.get("q");
   if (q) {
     // The search's parts as alternatives: "market, kira" is "market veya kira".
@@ -249,7 +363,7 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
     });
   }
   const reset = () => {
-    setOwnDays(false);
+    days.close();
     set((next) => {
       for (const name of [...MANY, ...ONE]) {
         next.delete(name);
@@ -277,12 +391,6 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
   // The search and the period stay in view; the choices and the tags open under "Süzgeçler", whose button counts what
   // is set. The chips below say it in words whether the panel is open or not, each with its button to take it off.
   const set_ = chips.filter((chip) => chip.key !== "q" && !(rows && chip.key === "period")).length;
-  const dates = (
-    <div className="flex flex-wrap items-start gap-2">
-      <DateInput label={t("filters.from")} value={from} max={to} onChange={(day) => setDay("from", day)} />
-      <DateInput label={t("filters.to")} value={to} min={from} onChange={(day) => setDay("to", day)} />
-    </div>
-  );
   return (
     <div role="search" aria-label={t("filters.label")} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start gap-2">
@@ -290,9 +398,9 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
           label={t("filters.q")}
           hint={t("filters.qHint")}
           value={params.get("q") ?? ""}
-          onChange={(q) => setOne("q", q, true)}
+          onChange={(text) => set((next) => setOrDelete(next, "q", text), true)}
         />
-        {rows ? <PeriodSelect value={period ?? (days ? CUSTOM : "")} onChange={choosePeriod} /> : null}
+        {rows ? <PeriodSelect days={days} /> : null}
         <Button
           variant="secondary"
           aria-expanded={open}
@@ -313,7 +421,7 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
           <ChevronDownIcon className={cn("size-4 transition-transform", open && "rotate-180")} />
         </Button>
       </div>
-      {days ? dates : null}
+      {rows && days.isOwn ? <OwnDays days={days} /> : null}
       <div
         id={panel}
         hidden={!open}
@@ -322,29 +430,8 @@ export function Filters({ params, onChange, labels, accounts, rules, rows = fals
           open && "flex",
         )}
       >
-        {rows ? (
-          <div className="flex flex-wrap items-end gap-2">
-            <DirectionSelect value={direction ?? ""} onChange={(way) => setOne("direction", way)} />
-            <AmountInput label={t("filters.least")} value={params.get("min") ?? ""} onCommit={(v) => setOne("min", v)} />
-            <AmountInput label={t("filters.most")} value={params.get("max") ?? ""} onCommit={(v) => setOne("max", v)} />
-          </div>
-        ) : (
-          dates
-        )}
-        <div className="flex flex-wrap items-center gap-2">
-          {popovers
-            .filter((name) => options[name].length > 0)
-            .map((name) => (
-              <FilterPopover
-                key={name}
-                label={t(`filters.${name}`)}
-                options={options[name]}
-                selected={selectionOf(params, name)}
-                onChange={(selected) => choose(name, selected)}
-              />
-            ))}
-        </div>
-        <TagFilter chosen={params.getAll("tag")} onAdd={addTag} />
+        {rows ? <FlowChoices params={params} onChange={onChange} /> : <OwnDays days={days} />}
+        <FilterChoices params={params} onChange={onChange} options={options} />
       </div>
       <FilterChips chips={chips} actions={wholePeriod} {...(chips.length > 1 ? { onReset: reset } : {})} />
     </div>
@@ -367,20 +454,20 @@ function removeValue(params: URLSearchParams, name: string, value: string): void
   }
 }
 
-interface PeriodSelectProps {
-  value: PeriodName | "" | typeof CUSTOM;
-  onChange: (value: PeriodName | "" | typeof CUSTOM) => void;
-}
-
 /** The period by name, every day, or days of one's own, which open the two day fields under it. */
-function PeriodSelect({ value, onChange }: PeriodSelectProps) {
+export function PeriodSelect({ days }: { days: PeriodFilter }) {
   const { t } = useTranslation("transactions");
   const id = useId();
   const parse = (chosen: string) => PERIODS.find((name) => name === chosen) ?? (chosen === CUSTOM ? CUSTOM : "");
   return (
     <div className="flex flex-col gap-1 text-sm">
       <label htmlFor={id}>{t("filters.period")}</label>
-      <select id={id} value={value} onChange={(event) => onChange(parse(event.target.value))} className={INPUT}>
+      <select
+        id={id}
+        value={days.period ?? (days.isOwn ? CUSTOM : "")}
+        onChange={(event) => days.choose(parse(event.target.value))}
+        className={INPUT}
+      >
         <option value="">{t("filters.periodAll")}</option>
         {PERIODS.map((name) => (
           <option key={name} value={name}>

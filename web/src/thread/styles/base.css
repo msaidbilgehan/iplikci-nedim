@@ -12,7 +12,6 @@
     color: var(--ink);
     font-size: 0.9375rem;
     line-height: 1.45;
-    font-variant-numeric: tabular-nums;
   }
   :root[data-look="thread"] :is(h1, h2, h3, b, strong) {
     font-weight: 500;

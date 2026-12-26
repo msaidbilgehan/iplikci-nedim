@@ -3,10 +3,14 @@ keep, as CSV too; one row with why it is what it is; corrections on one row or m
 tags the rows carry. Reading needs a session or the token; changing, the service's own pages. The filters' names are
 the screen's address query: period, from, to, account, kind, category, group, necessity, certainty, tag, saving,
 merchant, direction, min, max, q. A named period stands for its days, from and to, reckoned from the service's today.
-The search q is read by domain.search: a comma between its parts finds the rows of any one ("market, kira"). saving
+With once, money moved between the user's own accounts and cards is listed once where both sides are kept.
+The search q is read by domain.search: a comma between its parts finds the rows of any one ("market, kira"); its words
+are understood here on the service's today ("geçen ay", "2000 üstü", "gelenler": iplikci.asked), and the answer says as
+what. /api/transactions/summary says what the rows the filters keep come to, by day, month and category. saving
 keeps the rows that set money aside or took it out of the savings, by where it went: the rows a month's saving adds up
 to, their net in the totals' saving."""
 
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
@@ -16,9 +20,10 @@ from fastapi import Path as FastPath
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
-from ...app import annotate, transactions
+from ...app import annotate, moves, transactions
 from ...app.analysis import Analysis, account_labels
 from ...app.links import Link, Screen
+from ...app.moves import Side
 from ...app.transactions import (
     Actor,
     CategoryReason,
@@ -52,7 +57,8 @@ router = APIRouter()
 READ = [Depends(only(Principal.BROWSER, Principal.CLIENT))]
 WRITE = [Depends(only(Principal.BROWSER))]
 # A row's fingerprint; a part of a split row has its number after it (F04).
-Fingerprint = Annotated[str, FastPath(pattern=r"^[0-9a-f]{20}(-[1-9][0-9]?)?$")]
+FINGERPRINT = r"^[0-9a-f]{20}(-[1-9][0-9]?)?$"
+Fingerprint = Annotated[str, FastPath(pattern=FINGERPRINT)]
 Many = Query(max_length=200)
 
 
@@ -99,7 +105,16 @@ class SearchPartOut(BaseModel):
     """One part of a search of many (q="market, kira"): a row is listed when one of the parts finds it."""
 
     text: str  # the part as written: "market"
+    said: str  # as it was understood: "Kasım 2026 + “market”"
     count: int  # the rows the other filters keep that it finds; 0 says it finds none
+
+
+class AskedOut(BaseModel):
+    """A search some word of which stood for more than itself: "kasım market" is November's rows with "market"."""
+
+    said: str  # "Kasım 2026 + “market”"
+    literal: str  # the search for the same words as they are written: '"kasım" market'
+    undated: str  # the search without the days it names: "market"; the same text when it names none
 
 
 class TransactionsOut(BaseModel):
@@ -109,6 +124,7 @@ class TransactionsOut(BaseModel):
     next: int | None  # the next page's offset; null on the last
     open: list[OpenMonthOut]  # the filtered days' months that have not closed, the oldest first
     search_parts: list[SearchPartOut]  # a search of more than one part, each part with its count; else none
+    asked: AskedOut | None  # how the search was understood; null for one of words alone
 
 
 def _open_month(found: transactions.OpenMonth, labels: dict[str, str]) -> OpenMonthOut:
@@ -158,6 +174,7 @@ def filters(
     least: Annotated[Decimal | None, Query(alias="min", ge=0, max_digits=14, decimal_places=2)] = None,
     most: Annotated[Decimal | None, Query(alias="max", ge=0, max_digits=14, decimal_places=2)] = None,
     q: Annotated[str, Query(max_length=200)] = "",
+    once: bool = False,
 ) -> Filter:
     if period is not None:  # a named period stands for its days
         start, end = transactions.period_days(period, context_of(request).today())
@@ -177,7 +194,20 @@ def filters(
         direction=direction,
         least=least,
         most=most,
+        once=once,
     )
+
+
+def _asked(f: Filter) -> AskedOut | None:
+    found = f.search
+    if not found.is_understood:
+        return None
+    return AskedOut(said=found.said, literal=found.literal, undated=found.undated)
+
+
+def asked_filters(request: Request, f: Annotated[Filter, Depends(filters)]) -> Filter:
+    """The filters with the search's words understood on the service's today."""
+    return replace(f, today=context_of(request).today())
 
 
 def _order(
@@ -185,16 +215,17 @@ def _order(
     order: Literal["asc", "desc"] = "desc",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=transactions.MAX_PAGE)] = 50,
+    at: Annotated[str, Query(pattern=FINGERPRINT)] = "",
 ) -> Order:
-    return Order(sort, order == "desc", offset, limit)
+    return Order(sort, order == "desc", offset, limit, at)
 
 
 @router.get("/api/transactions", dependencies=READ)
 def transaction_list(
-    request: Request, f: Annotated[Filter, Depends(filters)], o: Annotated[Order, Depends(_order)]
+    request: Request, f: Annotated[Filter, Depends(asked_filters)], o: Annotated[Order, Depends(_order)]
 ) -> TransactionsOut:
-    """The rows the filters keep, a page at a time, what they all add up to and the months of their days that have not
-    closed, with what each waits for."""
+    """The rows the filters keep, a page at a time (the one that holds the row `at`, when it is given), what they all
+    add up to and the months of their days that have not closed, with what each waits for."""
     context = context_of(request)
     a = _analysis(context)
     found = transactions.page(a, f, o)
@@ -215,13 +246,118 @@ def transaction_list(
         offset=found.offset,
         next=found.next,
         open=[_open_month(m, labels) for m in transactions.open_months(a, f, context.today())],
-        search_parts=[SearchPartOut(text=p.text, count=p.count) for p in found.parts],
+        search_parts=[SearchPartOut(text=p.text, said=p.said, count=p.count) for p in found.parts],
+        asked=_asked(f),
+    )
+
+
+# --- what they come to (before the rows' paths: "summary" is no fingerprint) -------------------------------------
+
+
+class SumsOut(BaseModel):
+    """What some movements come to: the month-end's figures (what came is income; what went the spending net of
+    refunds, money sent to people and loan principal)."""
+
+    count: int  # the movements, those between the user's own accounts among them
+    came: MoneyOut
+    came_count: int
+    went: MoneyOut  # below zero when more came back than went
+    went_count: int  # the refunds among them
+    aside: MoneyOut  # put aside; below zero, taken out of the savings
+    aside_count: int
+    moved: MoneyOut  # between the user's own accounts and cards, whichever way
+
+
+class MovesDayOut(BaseModel):
+    day: date
+    sums: SumsOut
+
+
+class MovesMonthOut(BaseModel):
+    month: str  # YYYY-MM
+    sums: SumsOut
+
+
+class WhereOut(BaseModel):
+    """What went on one category of the rows found."""
+
+    category: str
+    slot: int  # its group's colour slot
+    amount: MoneyOut
+    count: int
+
+
+class PlaceOut(BaseModel):
+    """What went to one place or person, or came from one."""
+
+    name: str
+    is_merchant: bool  # the merchant filter finds its rows; else its name is searched
+    amount: MoneyOut
+    count: int
+
+
+class UsualOut(BaseModel):
+    """The mean of the complete months among them: what a usual month of such movements comes to."""
+
+    side: Side
+    amount: MoneyOut
+    months: int
+
+
+class MovesSummaryOut(BaseModel):
+    today: date
+    all: SumsOut
+    main: Side | None  # what they are about; null when all that is told is money given back, or nothing is
+    first: date | None  # the oldest movement's day, whatever the filters keep; null with no movement at all
+    shown_from: str  # YYYY-MM: the picture's twelve months
+    shown_to: str
+    days: list[MovesDayOut]  # the picture's days that have some, oldest first
+    months: list[MovesMonthOut]  # every month that has some, newest first
+    where: list[WhereOut]  # what went by category, the largest first
+    places: list[PlaceOut]  # whom it was paid to, or what came by whom paid it, the largest first; twenty at most
+    usual: UsualOut | None
+
+
+def _sums(found: moves.Sums) -> SumsOut:
+    return SumsOut(
+        count=found.count,
+        came=money(found.came),
+        came_count=found.came_count,
+        went=money(found.went),
+        went_count=found.went_count,
+        aside=money(found.aside),
+        aside_count=found.aside_count,
+        moved=money(found.moved),
+    )
+
+
+@router.get("/api/transactions/summary", dependencies=READ)
+def transaction_summary(request: Request, f: Annotated[Filter, Depends(asked_filters)]) -> MovesSummaryOut:
+    """What the rows the filters keep come to: in all, by day for a picture of twelve months, by month and category."""
+    context = context_of(request)
+    found = moves.summary(_analysis(context), f, context.today())
+    usual = found.usual
+    return MovesSummaryOut(
+        today=found.today,
+        all=_sums(found.all),
+        main=found.all.main,
+        first=found.first,
+        shown_from=found.shown[0],
+        shown_to=found.shown[1],
+        days=[MovesDayOut(day=d.day, sums=_sums(d.sums)) for d in found.days],
+        months=[MovesMonthOut(month=m.month, sums=_sums(m.sums)) for m in found.months],
+        where=[WhereOut(category=w.category, slot=w.slot, amount=money(w.amount), count=w.count) for w in found.where],
+        places=[
+            PlaceOut(name=p.name, is_merchant=p.is_merchant, amount=money(p.amount), count=p.count)
+            for p in found.places
+        ],
+        usual=UsualOut(side=usual.side, amount=money(usual.amount), months=usual.months) if usual else None,
     )
 
 
 @router.get("/api/transactions.csv", dependencies=READ, response_class=Response)
 def transaction_csv(
-    request: Request, f: Annotated[Filter, Depends(filters)], o: Annotated[Order, Depends(_order)]
+    request: Request, f: Annotated[Filter, Depends(asked_filters)], o: Annotated[Order, Depends(_order)]
 ) -> Response:
     """Every row the filters keep as CSV, in the list's order, for Excel."""
     context = context_of(request)

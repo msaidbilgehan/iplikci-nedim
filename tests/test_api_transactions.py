@@ -89,7 +89,10 @@ def test_the_filters_keep_a_category_a_merchant_or_words_and_the_totals_follow(c
 def test_a_comma_in_the_search_lists_the_rows_of_either_part_with_what_each_finds(client):
     either = rows_of(client, q="spotify, turkcell")
     assert either["totals"]["count"] == 20 and {r["title"] for r in either["rows"]} == {"Spotify", "Turkcell"}
-    assert either["search_parts"] == [{"text": "spotify", "count": 10}, {"text": "turkcell", "count": 10}]
+    assert either["search_parts"] == [
+        {"text": "spotify", "said": "“spotify”", "count": 10},
+        {"text": "turkcell", "said": "“turkcell”", "count": 10},
+    ]
     one = rows_of(client, q="spotify")
     assert one["totals"]["count"] == 10 and one["search_parts"] == []  # one part's count is the list's
 
@@ -102,6 +105,146 @@ def test_a_part_that_finds_no_row_says_so_and_each_counts_within_the_other_filte
     # The account's 20 Migros rows and the Garanti card's 4.
     assert [(p["text"], p["count"]) for p in market["search_parts"]] == [("spotify", 0), ("migros", 24)]
     assert market["totals"]["count"] == 24
+
+
+def test_the_search_understands_days_amounts_and_what_a_movement_is(client):
+    october = rows_of(client, q="geçen ay migros")
+    assert {r["day"][:7] for r in october["rows"]} == {"2026-10"} and {r["title"] for r in october["rows"]} == {
+        "Migros"
+    }
+    assert october["asked"] == {
+        "said": "Ekim 2026 + “migros”",
+        "literal": '"geçen ay" migros',
+        "undated": "migros",
+    }
+    assert october["totals"]["count"] == rows_of(client, **OCTOBER, merchant="Migros")["totals"]["count"]
+    income = rows_of(client, q="gelenler")
+    assert {r["kind"] for r in income["rows"]} == {"income"}
+    assert income["totals"]["count"] == rows_of(client, kind="income")["totals"]["count"]
+    large = rows_of(client, q="en az 5 bin", sort="amount", order="asc")
+    assert large["rows"] and large["rows"][0]["amount"]["minor"] >= 500_000
+    assert rows_of(client, q="migros")["asked"] is None  # words alone were understood as nothing else
+    assert rows_of(client, q=october["asked"]["literal"])["totals"]["count"] == 0  # no row prints "geçen ay"
+
+
+def test_the_understood_days_are_the_ones_whose_open_months_are_told(client):
+    assert [m["month"] for m in rows_of(client, q="bu ay")["open"]] == ["2026-11"]
+    assert rows_of(client, q="şubat")["open"] == []
+
+
+def test_a_cards_payment_stands_once_when_both_its_sides_are_listed(client):
+    both = rows_of(client, kind="card_payment")
+    out = [r for r in both["rows"] if r["direction"] == "out"]
+    assert out and all(r["other_account"]["label"].startswith("TEB Bonus") for r in out)
+    once = rows_of(client, kind="card_payment", once="true")
+    # The account's row stands for the card's own; a card paid from an account no document tells keeps its row.
+    assert once["totals"]["count"] == both["totals"]["count"] - len(out)
+    assert {r["fingerprint"] for r in out} <= {r["fingerprint"] for r in once["rows"]}
+    card = next(r for r in both["rows"] if r["other_account"] and r["direction"] == "in")
+    alone = rows_of(client, kind="card_payment", account=card["account"]["id"], once="true")
+    assert card["fingerprint"] in {r["fingerprint"] for r in alone["rows"]}  # the other side is filtered out
+    pair = client.get(f"/api/transactions/{card['fingerprint']}", headers=bearer()).json()["why"]["pair"]
+    assert pair["account"] == card["other_account"] and pair["direction"] == "out"
+
+
+def test_card_payments_alone_are_told_as_money_moved(client):
+    found = summary_of(client, q="kart borcu", once="true")
+    rows = rows_of(client, q="kart borcu", once="true")["rows"]
+    assert found["main"] == "moved" and found["all"]["count"] == len(rows)
+    assert found["all"]["moved"]["minor"] == sum(r["amount"]["minor"] for r in rows)
+    assert (found["all"]["came"]["minor"], found["all"]["went"]["minor"]) == (0, 0)
+
+
+def test_a_row_is_found_on_its_page_wherever_that_is(client):
+    everything = rows_of(client, limit=100)["rows"]
+    wanted = everything[37]["fingerprint"]
+    page = rows_of(client, limit=10, at=wanted)
+    assert page["offset"] == 30 and page["next"] == 40
+    assert page["rows"][7]["fingerprint"] == wanted
+    assert rows_of(client, limit=10, at="0" * 20)["offset"] == 0  # no such row: the list's beginning
+
+
+def summary_of(client: TestClient, **params: object) -> dict:
+    found = client.get("/api/transactions/summary", params=params, headers=bearer())
+    assert found.status_code == 200, found.text
+    return found.json()
+
+
+OCTOBER = {"from": "2026-10-01", "to": "2026-10-31"}
+
+
+def test_a_months_summary_is_the_month_ends_figures(client):
+    found = summary_of(client, **OCTOBER)
+    month = client.get("/api/month-end/2026-10", headers=bearer()).json()["month"]["totals"]
+    assert found["all"]["came"] == month["income"]
+    went = sum(month[part]["minor"] for part in ("expense", "people", "debt"))
+    assert found["all"]["went"]["minor"] == went > 0
+    assert found["all"]["aside"] == month["saving"]
+    assert [m["month"] for m in found["months"]] == ["2026-10"] and found["months"][0]["sums"] == found["all"]
+    assert found["all"]["count"] == rows_of(client, **OCTOBER)["totals"]["count"]
+    assert found["usual"] is None  # one month is not a usual one
+
+
+def test_the_summarys_days_months_and_categories_add_up_to_it(client):
+    found = summary_of(client)
+    for figure in ("came", "went", "aside"):
+        total = found["all"][figure]["minor"]
+        assert sum(m["sums"][figure]["minor"] for m in found["months"]) == total
+        assert sum(d["sums"][figure]["minor"] for d in found["days"]) == total  # the demo fits in the twelve months
+    assert (found["shown_from"], found["shown_to"]) == ("2025-12", "2026-11")
+    assert found["first"] == rows_of(client, order="asc", limit=1)["rows"][0]["day"]
+    assert found["all"]["went_count"] == sum(w["count"] for w in found["where"])
+    assert found["all"]["came_count"] == rows_of(client, kind="income")["totals"]["count"]
+    top = found["where"][0]
+    rows = rows_of(client, category=top["category"], limit=100)
+    assert rows["totals"]["count"] == top["count"]
+    assert summary_of(client, category=top["category"])["all"]["went"] == top["amount"]
+
+
+def test_the_places_behind_a_category_or_an_income_are_told(client):
+    markets = summary_of(client, category="Market & Gıda")
+    assert sum(p["amount"]["minor"] for p in markets["places"]) == markets["all"]["went"]["minor"]
+    top = markets["places"][0]
+    assert (
+        top["name"] == "Migros"
+        and top["is_merchant"]
+        and rows_of(client, merchant=top["name"])["totals"]["count"] == top["count"]
+    )
+    income = summary_of(client, q="gelenler")
+    assert sum(p["amount"]["minor"] for p in income["places"]) == income["all"]["came"]["minor"]
+
+
+def test_the_picture_moves_to_the_year_that_is_asked(client):
+    before = summary_of(client, q="2025")
+    assert (before["shown_from"], before["shown_to"]) == ("2025-01", "2025-12")
+    assert before["days"] == [] and before["first"] is not None
+    spring = summary_of(client, q="mart")
+    assert (spring["shown_from"], spring["shown_to"]) == ("2025-12", "2026-11")  # it lies in the last twelve months
+    winter = summary_of(client, **{"from": "2025-10-01", "to": "2026-02-28"})
+    assert (winter["shown_from"], winter["shown_to"]) == ("2025-03", "2026-02")  # neither of them holds all its days
+
+
+def test_a_usual_month_is_the_mean_of_the_complete_ones(client):
+    found = summary_of(client, q="migros")
+    usual = found["usual"]
+    assert usual["side"] == "went" and usual["months"] >= 2
+    newest_first = [m["sums"]["went"]["minor"] for m in found["months"]]
+    assert min(newest_first) <= usual["amount"]["minor"] <= max(newest_first)
+    assert summary_of(client, q="gelenler")["usual"]["side"] == "came"
+    assert summary_of(client, q="hiç yok böyle bir şey") | {"first": None} == {
+        "today": "2026-11-15",
+        "main": None,
+        "all": {"count": 0, "came_count": 0, "went_count": 0, "aside_count": 0}
+        | {k: {"minor": 0, "currency": "TRY"} for k in ("came", "went", "aside", "moved")},
+        "first": None,
+        "shown_from": "2025-12",
+        "shown_to": "2026-11",
+        "days": [],
+        "months": [],
+        "where": [],
+        "places": [],
+        "usual": None,
+    }
 
 
 def test_the_csv_holds_the_rows_of_every_part_too(client):

@@ -74,6 +74,8 @@ import type {
   TransactionPage,
   McpConnection,
   Memories,
+  MovesSummary,
+  Sums,
   UpdateState,
 } from "../api/types";
 
@@ -2730,6 +2732,50 @@ export const TRANSACTIONS: TransactionPage = {
   next: 50,
   open: [],
   search_parts: [],
+  asked: null,
+};
+
+/** What some movements come to (MovesSummaryOut); nothing but what is given. */
+export const sums = (own: Partial<Sums> = {}): Sums => ({
+  count: 0,
+  came: tl(0),
+  came_count: 0,
+  went: tl(0),
+  went_count: 0,
+  aside: tl(0),
+  aside_count: 0,
+  moved: tl(0),
+  ...own,
+});
+
+const NOVEMBER = sums({ count: 3, came: tl(4000000), came_count: 1, went: tl(209050), went_count: 2 });
+const OCTOBER_SUMS = sums({ count: 4, went: tl(500000), went_count: 4 });
+
+/** The thread's movements: the whole list's, twelve months to November 2026. */
+export const MOVES_SUMMARY: MovesSummary = {
+  today: "2026-11-15",
+  all: sums({ count: 93, came: tl(4000000), came_count: 1, went: tl(1525000), went_count: 90 }),
+  main: "went",
+  first: "2026-01-02",
+  shown_from: "2025-12",
+  shown_to: "2026-11",
+  days: [
+    { day: "2026-11-05", sums: sums({ count: 1, came: tl(4000000), came_count: 1 }) },
+    { day: "2026-11-12", sums: sums({ count: 1, went: tl(84050), went_count: 1 }) },
+  ],
+  months: [
+    { month: "2026-11", sums: NOVEMBER },
+    { month: "2026-10", sums: OCTOBER_SUMS },
+  ],
+  where: [
+    { category: "Market", slot: 1, amount: tl(1125000), count: 60 },
+    { category: "Kafe", slot: 1, amount: tl(400000), count: 30 },
+  ],
+  places: [
+    { name: "Örnek Market", is_merchant: true, amount: tl(1125000), count: 60 },
+    { name: "Örnek Kafe", is_merchant: true, amount: tl(400000), count: 30 },
+  ],
+  usual: { side: "went", amount: tl(480000), months: 6 },
 };
 
 export const NEXT_TRANSACTIONS: TransactionPage = {
@@ -2746,6 +2792,7 @@ export const NEXT_TRANSACTIONS: TransactionPage = {
   next: null,
   open: [],
   search_parts: [],
+  asked: null,
 };
 
 /** October ended; two cards' next statements add its last days (TransactionsOut.open). */
@@ -4397,6 +4444,7 @@ export const handlers = [
     ),
   ),
   http.get("/api/transactions/views", () => HttpResponse.json([])), // before the rows: "views" is no fingerprint
+  http.get("/api/transactions/summary", () => HttpResponse.json(MOVES_SUMMARY)), // nor is "summary"
   http.get("/api/transactions/:fingerprint", ({ params }) =>
     HttpResponse.json(
       String(params["fingerprint"]).startsWith(WHOLE)

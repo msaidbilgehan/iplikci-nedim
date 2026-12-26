@@ -25,6 +25,10 @@ class Part:
 
     text: str  # as written, its terms one space apart and a quoted one in straight quotes: what the screen names
     terms: tuple[str, ...]  # folded
+    words: tuple[str, ...]  # each term as written, without its quotes
+    quoted: tuple[
+        bool, ...
+    ]  # which of them were quoted: looked for as written, whatever the word means (iplikci.asked)
 
     def found_in(self, folded: str) -> bool:
         return all(term in folded for term in self.terms)
@@ -85,7 +89,8 @@ def parse(text: str) -> Search:
         kept = [(" ".join(written.split()), quoted) for written, quoted in piece if fold(written)]
         terms = tuple(fold(written) for written, _ in kept)
         if terms and terms not in parts:
-            parts[terms] = Part(" ".join(f'"{w}"' if quoted else w for w, quoted in kept), terms)
+            named = " ".join(f'"{w}"' if quoted else w for w, quoted in kept)
+            parts[terms] = Part(named, terms, tuple(w for w, _ in kept), tuple(quoted for _, quoted in kept))
     return Search(tuple(parts.values()))
 
 

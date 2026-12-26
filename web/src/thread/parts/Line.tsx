@@ -1,6 +1,7 @@
 // A movement, an account or a payment on its line: when, who, one more word, and the amount with its strands. The whole
 // line opens it.
 
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import type { Money } from "../../api/types";
@@ -10,6 +11,8 @@ interface LineProps {
   to: string | null; // where it opens; words alone without one
   name: string;
   when?: string | undefined;
+  isWhenSaid?: boolean; // the line above has the same day: it stands once for the eye, on every line for the ear
+  before?: ReactNode; // what the line begins with: a box to choose it
   sub?: string | undefined; // a second line under the name
   extra?: string | undefined; // beside the name where there is room
   cols?: readonly [string, string] | undefined; // on a wide window, columns instead of the second line
@@ -26,6 +29,8 @@ export function Line({
   to,
   name,
   when,
+  isWhenSaid = false,
+  before,
   sub,
   extra,
   cols,
@@ -46,7 +51,10 @@ export function Line({
   );
   return (
     <li className={isNew ? "row new" : "row"}>
-      {when === undefined ? null : <span className="when">{when}</span>}
+      {before}
+      {when === undefined ? null : (
+        <span className="when">{isWhenSaid ? <span className="sr">{when}</span> : when}</span>
+      )}
       {to ? (
         <Link to={to} preventScrollReset aria-current={isCurrent ? "true" : undefined}>
           {words}

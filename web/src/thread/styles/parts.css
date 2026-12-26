@@ -249,6 +249,15 @@
   color: var(--ink-2);
   text-align: end;
 }
+/* Figures that stand under each other are of one width; in a sentence they are not (and its brackets stand close). */
+.money,
+.when,
+.row,
+.pair dd,
+.facts dd,
+.paper-rows {
+  font-variant-numeric: tabular-nums;
+}
 .money {
   position: relative;
   flex: none;

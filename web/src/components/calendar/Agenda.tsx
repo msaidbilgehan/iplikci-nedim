@@ -27,7 +27,7 @@ function total(items: CalendarItem[], direction: CalendarItem["direction"]): Mon
 }
 
 /** Where an item leads: its series, the non-bank bills, or its account. */
-function destination(item: CalendarItem): Destination {
+export function destination(item: CalendarItem): Destination {
   if (item.series) {
     return { screen: "subscription", id: item.series, query: {} };
   }

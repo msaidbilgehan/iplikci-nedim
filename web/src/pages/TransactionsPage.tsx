@@ -33,7 +33,7 @@ import {
 } from "../components/transactions/query";
 import { RowPanel } from "../components/transactions/RowPanel";
 import { isCorrectable, Pager, RowsTable } from "../components/transactions/RowsTable";
-import { SearchParts } from "../components/transactions/SearchParts";
+import { SearchAsked, SearchParts } from "../components/transactions/SearchParts";
 import { Totals } from "../components/transactions/Totals";
 import { Views } from "../components/transactions/Views";
 import { Button } from "../components/ui/Button";
@@ -157,6 +157,7 @@ export default function TransactionsPage() {
       {!none && list.isError ? <Failure error={list.error} onRetry={() => void list.refetch()} /> : null}
       {!none && list.data ? (
         <>
+          <SearchAsked asked={list.data.asked} params={params} />
           <SearchParts parts={list.data.search_parts} params={params} />
           <OpenMonths months={list.data.open} />
           <Totals totals={list.data.totals} saving={params.has("saving")} />

@@ -995,6 +995,30 @@ def _free_card_payments(card_txns: list[Transaction], account_txns: list[Transac
     return free
 
 
+def own_sides(rows: Iterable[Transaction]) -> dict[str, Transaction]:
+    """Each row of money moved between the user's own accounts and cards, by its fingerprint, with the row of its other
+    side, when the documents show both: an own transfer's as the ledger paired them, and a card's payment on the
+    account's list and on the card's statement, of one amount a few days apart, the closest first."""
+    own = {t.fingerprint: t for t in rows if t.kind in (TransactionKind.OWN_TRANSFER, TransactionKind.CARD_PAYMENT)}
+    found = {
+        t.fingerprint: own[t.reason.pair]
+        for t in own.values()
+        if t.kind is TransactionKind.OWN_TRANSFER and t.reason.pair in own
+    }
+    paid = [t for t in own.values() if t.kind is TransactionKind.CARD_PAYMENT and t.fingerprint not in found]
+    to_cards: defaultdict[Decimal, list[Transaction]] = defaultdict(list)
+    for t in paid:
+        if t.amount < 0:
+            to_cards[-t.amount].append(t)
+    for out in sorted((t for t in paid if t.amount > 0), key=lambda t: t.date):
+        fits = [inc for inc in to_cards[out.amount] if inc.account != out.account and _in_transfer_days(out, inc)]
+        if fits:
+            best = min(fits, key=lambda inc: abs((inc.date - out.date).days))
+            to_cards[out.amount].remove(best)
+            found[out.fingerprint], found[best.fingerprint] = best, out
+    return found
+
+
 def _in_transfer_days(out: Transaction, inc: Transaction) -> bool:
     return TRANSFER_DAYS[0] <= (inc.date - out.date).days <= TRANSFER_DAYS[1]
 

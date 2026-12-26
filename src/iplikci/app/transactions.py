@@ -17,7 +17,8 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Any, cast
 
-from ..analysis import ReceiptLine
+from .. import asked
+from ..analysis import ReceiptLine, own_sides
 from ..categorize import DEFAULT_RULES, Categorizer, RuleSet
 from ..domain.codes import (
     DEFAULT_EXPENSE_KINDS,
@@ -38,7 +39,6 @@ from ..domain.codes import (
 )
 from ..domain.labels import CERTAINTY, KIND, NECESSITY, currency_label
 from ..domain.models import Reason, Transaction
-from ..domain.search import parse
 from ..domain.text import fold, spreadsheet_text
 from ..insights import SavingLine, month_of, saving_of, shift
 from ..month_end import first_day, last_day
@@ -47,7 +47,7 @@ from ..storage.annotations import Annotation
 from . import annotate, background, closing
 from .analysis import Analysis, account_labels
 from .links import Link, Screen
-from .rows import Direction, Found, Rows, RowView, view
+from .rows import Direction, Found, Rows, RowView, certainty_of, view
 from .workspace import Workspace
 
 __all__ = [
@@ -154,6 +154,12 @@ class Filter:
     savings: frozenset[SavingPart] = frozenset()
     merchant: str = ""  # one merchant or person, as the rules name it
     text: str = ""  # the search (domain.search): in the row's names, its description, category, note, tags or account
+    # The day the search's words are understood on (asked): "geçen ay", "2000 üstü". None looks for the words alone, as
+    # the command line and MCP do, which take days and amounts as filters of their own.
+    today: date | None = None
+    # Money moved between the user's own accounts and cards stands once where both its sides are kept: the side it left
+    # from. Off, both stand, as the documents print them.
+    once: bool = False
     direction: Direction | None = None  # money in or money out only
     least: Decimal | None = None  # the row's amount at least, whichever way it goes (in TL, as the list shows it)
     most: Decimal | None = None  # and at most
@@ -174,8 +180,19 @@ class Filter:
             and (self.direction is None or row.direction is self.direction)
             and (self.least is None or row.amount >= self.least)
             and (self.most is None or row.amount <= self.most)
-            and (not self.text or parse(self.text).found_in(_searched(row, label)))
+            and (not self.text or self.search.finds(row, _searched(row, label)))
         )
+
+    @property
+    def search(self) -> asked.Asked:
+        """The search as it was understood."""
+        return asked.read(self.text, self.today)
+
+    @property
+    def days(self) -> tuple[date, date]:
+        """The days the filters leave, the search's own among them; open ends are the calendar's."""
+        start, end = self.search.days
+        return max(self.start or date.min, start or date.min), min(self.end or date.max, end or date.max)
 
     def query(self) -> tuple[tuple[str, str], ...]:
         """The filters as the Transactions screen's address holds them, in the API's names, each of many values a pair
@@ -271,6 +288,7 @@ class PartFound:
     that finds none, a name misspelt say, is told rather than lost among the other parts' rows."""
 
     text: str  # the part as written
+    said: str  # as it was understood: "Kasım 2026 + “market”"
     count: int
 
 
@@ -292,10 +310,14 @@ def every_row(a: Analysis) -> list[RowView]:
     """The counted rows and the excluded ones, oldest first."""
     rows = Rows(a.dataset)
     accounts = a.dataset.accounts
-    found = [
-        view(t, Certainty.PROVISIONAL if t.provisional else Certainty.CONFIRMED, saving=saving_of(t, accounts))
-        for t in a.dataset.transactions
-    ]
+    sides = own_sides(a.dataset.transactions)
+
+    def counted(t: Transaction) -> RowView:
+        row = view(t, certainty_of(t), saving=saving_of(t, accounts))
+        other = sides.get(t.fingerprint)
+        return row if other is None else replace(row, other=other.fingerprint, other_account=other.account)
+
+    found = [counted(t) for t in a.dataset.transactions]
     for line in rows.excluded():
         found.append(view(line.txn, Certainty.EXCLUDED, rows.currency(line.txn.account), counted=False))
     return sorted(found, key=lambda r: (r.day, r.account, r.fingerprint))
@@ -303,7 +325,19 @@ def every_row(a: Analysis) -> list[RowView]:
 
 def select(a: Analysis, f: Filter) -> list[RowView]:
     names = labels(a)
-    return [r for r in every_row(a) if f.keeps(r, names.get(r.account, r.account))]
+    kept = [r for r in every_row(a) if f.keeps(r, names.get(r.account, r.account))]
+    if not f.once:
+        return kept
+    left = {r.fingerprint for r in kept if r.direction is Direction.OUT}
+    came = {r.other: r for r in kept if r.direction is Direction.IN and r.other in left}
+    return [_whole(r, came[r.fingerprint]) if r.fingerprint in came else r for r in kept if r.other not in came]
+
+
+def _whole(out: RowView, came: RowView) -> RowView:
+    """Both sides of money moved between the user's own accounts as the one it left from: with what the other side adds
+    to the savings, which cancels out when both hold savings."""
+    saving = out.saving + came.saving
+    return replace(out, saving=saving, saving_part=(came.saving_part or out.saving_part) if saving else None)
 
 
 def tag_counts(a: Analysis) -> list[tuple[str, int]]:
@@ -367,21 +401,30 @@ class Order:
     descending: bool = True
     offset: int = 0
     limit: int = 50
+    at: str = (
+        ""  # a row's fingerprint: the page that holds it, wherever it is; offset when the filters keep no such row
+    )
 
 
 def page(a: Analysis, f: Filter, order: Order) -> Page:
     found = select(a, f)
     rows = ordered(found, order.sort, order.descending, labels(a))
     limit = max(1, min(order.limit, MAX_PAGE))
-    shown = rows[order.offset : order.offset + limit]
-    more = order.offset + limit < len(rows)
-    return Page(shown, totals(found), order.offset, order.offset + limit if more else None, parts_found(a, f))
+    offset = order.offset
+    if order.at:
+        offset = next(
+            (n // limit * limit for n, r in enumerate(rows) if order.at in (r.fingerprint, r.split_of)), offset
+        )
+    more = offset + limit < len(rows)
+    return Page(
+        rows[offset : offset + limit], totals(found), offset, offset + limit if more else None, parts_found(a, f)
+    )
 
 
 def parts_found(a: Analysis, f: Filter) -> list[PartFound]:
     """The parts of f's search, when it has more than one, each with how many of the rows f's other filters keep it
     finds; a row two parts find counts in both. None for a search of one part, whose count is the list's."""
-    parts = parse(f.text).parts
+    parts = f.search.parts
     if len(parts) < 2:
         return []
     names = labels(a)
@@ -391,8 +434,8 @@ def parts_found(a: Analysis, f: Filter) -> list[PartFound]:
         label = names.get(row.account, row.account)
         if others.keeps(row, label):
             searched = _searched(row, label)
-            counts = [n + part.found_in(searched) for n, part in zip(counts, parts, strict=True)]
-    return [PartFound(part.text, n) for part, n in zip(parts, counts, strict=True)]
+            counts = [n + part.finds(row, searched) for n, part in zip(counts, parts, strict=True)]
+    return [PartFound(part.text, part.said, n) for part, n in zip(parts, counts, strict=True)]
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,9 +467,10 @@ def open_months(a: Analysis, f: Filter, today: date) -> list[OpenMonth]:
     not in yet. A month whose open days lie outside the filter's, or whose open accounts the filter leaves out, waits
     for nothing the list could show."""
     found: list[OpenMonth] = []
+    first, last = f.days
     for me in reversed(closing.months(a, today)):
-        start = max(first_day(me.month), f.start or date.min)
-        end = min(last_day(me.month), f.end or date.max)
+        start = max(first_day(me.month), first)
+        end = min(last_day(me.month), last)
         if me.status is MonthStatus.CLOSED or start > end:
             continue
         if me.status is MonthStatus.RUNNING:
@@ -550,7 +594,7 @@ class Why:
     necessity: NecessityReason | None  # None: the row is no spending
     necessity_layer: RuleLayer | None
     transfer: TransferStep | None
-    pair: RowView | None  # the opposite row in another own account, or the named payment it is like
+    pair: RowView | None  # the opposite row in another own account or on a card, or the named payment it is like
     rate: Decimal | None  # a foreign account's row: the TL rate it was valued at (docs/domain/ledger.md)
     rate_day: date | None  # the day that rate is of: the row that printed it, or the providers' bulletin
     rate_source: RateSource | None  # the documents (the row's own rate, else the nearest), or a provider
@@ -650,7 +694,7 @@ def detail(ws: Workspace, a: Analysis, fingerprint: str) -> Detail:
         row=found.view,
         account=labels(a).get(t.account, t.account),
         printed=_printed(t, docs),
-        why=_why(t.reason, level, level_file, Rows(a.dataset)),
+        why=_why(t.reason, level, level_file, _pair(a, t, rows)),
         told=_told(about, docs),
         bill=_bill(a, t.invoice),
         annotation=note,
@@ -664,8 +708,16 @@ def detail(ws: Workspace, a: Analysis, fingerprint: str) -> Detail:
     )
 
 
-def _why(reason: Reason, level: NecessityReason | None, level_file: str, rows: Rows) -> Why:
-    pair = rows.find(reason.pair) if reason.pair else None
+def _pair(a: Analysis, t: Transaction, rows: Rows) -> RowView | None:
+    """The row on the other side: as the ledger paired them, or a card's payment on the card's statement."""
+    if t.reason.pair:
+        found = rows.find(t.reason.pair)
+        return found.view if found is not None else None
+    other = own_sides(a.dataset.transactions).get(t.fingerprint)
+    return view(other, certainty_of(other)) if other is not None else None
+
+
+def _why(reason: Reason, level: NecessityReason | None, level_file: str, pair: RowView | None) -> Why:
     return Why(
         category=reason.category,
         rule=reason.rule,
@@ -673,7 +725,7 @@ def _why(reason: Reason, level: NecessityReason | None, level_file: str, rows: R
         necessity=level,
         necessity_layer=_layer(level_file),
         transfer=reason.transfer,
-        pair=pair.view if pair is not None else None,
+        pair=pair,
         rate=reason.rate,
         rate_day=reason.rate_day,
         rate_source=reason.rate_source,

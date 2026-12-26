@@ -85,6 +85,7 @@ describe("the Transactions screen's address", () => {
     expect(daysInWords("2026-02-01", "2026-02-28")).toBe("Şubat 2026");
     expect(daysInWords("2026-02-01", "2026-02-27")).toBe("01.02.2026 – 27.02.2026");
     expect(daysInWords("2026-02-01", "")).toBe("01.02.2026 – …");
+    expect(daysInWords("2025-01-01", "2025-12-31")).toBe("2025");
   });
 
   it("opens and closes a row's detail, keeping the filters", () => {

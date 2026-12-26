@@ -83,6 +83,9 @@ class RowView:
     # below zero taken out of the savings; none for a row that moves no money into or out of them.
     saving_part: SavingPart | None = None
     saving: Decimal = Decimal(0)
+    # The other side of an own transfer or a card's payment, when the documents show both: its row and its account.
+    other: str = ""
+    other_account: str = ""
 
 
 def view(

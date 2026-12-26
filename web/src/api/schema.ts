@@ -192,6 +192,13 @@ export interface ArrivalOut {
   gmail: string;
 }
 
+/** A search some word of which stood for more than itself: "kasım market" is November's rows with "market". */
+export interface AskedOut {
+  said: string;
+  literal: string;
+  undated: string;
+}
+
 /** An asset or a debt. */
 export interface AssetOut {
   account: AccountRefOut;
@@ -1587,6 +1594,30 @@ export type Mood = "good" | "warning" | "critical" | "neutral";
 
 export type MoveKind = "income" | "card" | "payment" | "spending" | "people" | "saving" | "currency" | "own";
 
+export interface MovesDayOut {
+  day: string;
+  sums: SumsOut;
+}
+
+export interface MovesMonthOut {
+  month: string;
+  sums: SumsOut;
+}
+
+export interface MovesSummaryOut {
+  today: string;
+  all: SumsOut;
+  main: Side | null;
+  first: string | null;
+  shown_from: string;
+  shown_to: string;
+  days: MovesDayOut[];
+  months: MovesMonthOut[];
+  where: WhereOut[];
+  places: PlaceOut[];
+  usual: UsualOut | null;
+}
+
 export interface NameIn {
   name: string;
 }
@@ -1875,6 +1906,14 @@ export interface PeriodOut {
   last: string;
 }
 
+/** What went to one place or person, or came from one. */
+export interface PlaceOut {
+  name: string;
+  is_merchant: boolean;
+  amount: MoneyOut;
+  count: number;
+}
+
 /** The document a plan item would add: a statement, an account statement or a receipt, and its check. */
 export interface PlanDocumentOut {
   kind: string;
@@ -2097,6 +2136,7 @@ export interface RowOut {
   split_parts: number;
   saving?: MoneyOut | null;
   saving_part?: SavingPart | null;
+  other_account?: AccountRefOut | null;
 }
 
 export interface RuleChangeOut {
@@ -2180,6 +2220,7 @@ export type Screen = "document" | "documents" | "transaction" | "transactions" |
 /** One part of a search of many (q="market, kira"): a row is listed when one of the parts finds it. */
 export interface SearchPartOut {
   text: string;
+  said: string;
   count: number;
 }
 
@@ -2270,6 +2311,9 @@ export interface SetupStepOut {
   optional: boolean;
   note: string;
 }
+
+/** What money did. */
+export type Side = "went" | "came" | "aside" | "moved";
 
 /** What a line is said about; listed most pressing first. */
 export type Situation = "going_negative" | "overspent" | "in_debt" | "spending_more" | "thin" | "best_month" | "foreign_income" | "spending_less" | "saving" | "income_arrived" | "good" | "price_rise" | "fees" | "quiet" | "no_data";
@@ -2407,6 +2451,21 @@ export interface SubscriptionsOut {
   income: SeriesOut[];
   installments: InstallmentOut[];
   income_candidates: IncomeCandidateOut[];
+}
+
+/**
+ * What some movements come to: the month-end's figures (what came is income; what went the spending net of refunds,
+ * money sent to people and loan principal).
+ */
+export interface SumsOut {
+  count: number;
+  came: MoneyOut;
+  came_count: number;
+  went: MoneyOut;
+  went_count: number;
+  aside: MoneyOut;
+  aside_count: number;
+  moved: MoneyOut;
 }
 
 export interface SyncDeviceOut {
@@ -2628,6 +2687,7 @@ export interface TransactionsOut {
   next: number | null;
   open: OpenMonthOut[];
   search_parts: SearchPartOut[];
+  asked: AskedOut | null;
 }
 
 /**
@@ -2714,6 +2774,13 @@ export interface UploadOut {
   reason: string;
 }
 
+/** The mean of the complete months among them: what a usual month of such movements comes to. */
+export interface UsualOut {
+  side: Side;
+  amount: MoneyOut;
+  months: number;
+}
+
 export interface ValidationError {
   loc: (string | number)[];
   msg: string;
@@ -2734,6 +2801,14 @@ export interface WaitingOut {
   account: AccountRefOut;
   waiting_for: string;
   to_fetch: boolean;
+}
+
+/** What went on one category of the rows found. */
+export interface WhereOut {
+  category: string;
+  slot: number;
+  amount: MoneyOut;
+  count: number;
 }
 
 export interface WhyOut {

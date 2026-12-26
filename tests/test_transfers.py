@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from iplikci.analysis import Own, _rates, _resolve_transfers, _to_tl, build
+from iplikci.analysis import Own, _rates, _resolve_transfers, _to_tl, build, own_sides
 from iplikci.categorize import Categorizer
 from iplikci.domain.codes import AccountType, CategoryReason, TransactionKind, TransferStep
 from iplikci.domain.models import Account, ParseResult, Statement, Transaction
@@ -444,3 +444,26 @@ def test_a_receipt_resolves_like_a_list_row_unless_a_list_covers_its_day(cat):
     assert [(t.account, t.kind, t.category, t.amount) for t in ds.transactions] == [
         ("garanti-1234567", TransactionKind.PURCHASE, "Kira", Decimal(8400))
     ]
+
+
+def payment(d, amount, account, fingerprint):
+    return Transaction(
+        date=d,
+        description="KART BORCU",
+        amount=Decimal(amount),
+        kind=TransactionKind.CARD_PAYMENT,
+        account=account,
+        fingerprint=fingerprint,
+    )
+
+
+def test_a_cards_payment_knows_its_other_side_the_closest_in_time():
+    rows = [
+        payment(date(2026, 3, 15), 500, "teb-111222333", "out-march"),
+        payment(date(2026, 3, 16), -500, "card", "card-march"),
+        payment(date(2026, 3, 18), -500, "card", "card-later"),
+        payment(date(2026, 4, 15), 500, "teb-111222333", "out-april"),  # the statement that shows it has not come
+        payment(date(2026, 5, 15), -700, "card", "card-may"),  # paid from an account no document tells
+    ]
+    sides = {fingerprint: other.fingerprint for fingerprint, other in own_sides(rows).items()}
+    assert sides == {"out-march": "card-march", "card-march": "out-march"}
