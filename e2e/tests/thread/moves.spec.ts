@@ -69,17 +69,17 @@ test("bir yer öğretilir; geri alınınca kuralı gider, hareketin kendi türü
   await count(page, place, "Eczane", true);
   await expect(lines.first()).toContainText("Eczane", SETTLES);
   const before = await lines.allInnerTexts();
-  expect(await rules(page)).not.toContain(place.toLocaleUpperCase("tr"));
+  expect(await rules(page)).not.toContain(`${place}: [`);
 
-  await count(page, place, "Ev & Yaşam");
-  await expect(said).toContainText(`${place} artık hep “Ev & Yaşam”.`, SETTLES);
+  await count(page, place, "Kafe & Kahve");
+  await expect(said).toContainText(`${place} artık hep “Kafe & Kahve”.`, SETTLES);
   for (const line of await lines.all()) {
-    await expect(line).toContainText("Ev & Yaşam", SETTLES);
+    await expect(line).toContainText("Kafe & Kahve", SETTLES);
   }
-  expect(await rules(page)).toContain(place.toLocaleUpperCase("tr"));
+  expect(await rules(page)).toContain(`${place}: [`);
   await said.getByRole("button", { name: "Geri al" }).click();
   await expect.poll(() => lines.allInnerTexts(), SETTLES).toEqual(before);
-  expect(await rules(page)).not.toContain(place.toLocaleUpperCase("tr"));
+  expect(await rules(page)).not.toContain(`${place}: [`);
 
   await page.getByRole("button", { name: `Değiştir: ${place} ne sayılsın?` }).click();
   await page.getByRole("button", { name: "Kurala geri dön" }).click();
@@ -107,9 +107,9 @@ test("birkaç hareket birden değişir, geri alınınca her biri kendi türüne 
   await expect(bar).toContainText("2 hareket seçildi");
   expect(await violations(page)).toEqual([]);
   await bar.getByRole("button", { name: "Ne sayılsın?" }).click();
-  await page.getByRole("dialog", { name: "Ne sayılsın?" }).getByRole("button", { name: "Ev & Yaşam", exact: true }).click();
-  await expect(said).toContainText("2 hareket “Ev & Yaşam” oldu.", SETTLES);
-  await expect(lines.nth(1)).toContainText("Ev & Yaşam", SETTLES);
+  await page.getByRole("dialog", { name: "Ne sayılsın?" }).getByRole("button", { name: "Kafe & Kahve", exact: true }).click();
+  await expect(said).toContainText("2 hareket “Kafe & Kahve” oldu.", SETTLES);
+  await expect(lines.nth(1)).toContainText("Kafe & Kahve", SETTLES);
   await said.getByRole("button", { name: "Geri al" }).click();
   await expect.poll(() => lines.allInnerTexts(), SETTLES).toEqual(before);
 
