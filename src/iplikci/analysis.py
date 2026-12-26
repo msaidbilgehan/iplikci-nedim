@@ -24,8 +24,9 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 from decimal import Decimal
+from functools import cached_property
 from itertools import combinations
-from typing import Any
+from typing import Any, NamedTuple
 
 from .categorize import Categorizer, clean_description
 from .domain.codes import (
@@ -66,6 +67,8 @@ ACTIVE_DAYS = 180
 # A card statement this long past its cut date is late: a bank that mails statements sends each within a few days of
 # its cut, and a quiet card's that has not come is no longer waited for (quiet_cards).
 LATE_DAYS = 5
+CARD_PAYMENTS = (TransactionKind.CARD_PAYMENT, TransactionKind.CARD_PAYMENT_NO_STATEMENT)
+DUE_AFTER = 10  # the days from a card statement's cut to its due date when it prints none
 
 
 @dataclass
@@ -143,6 +146,20 @@ class Dataset:
     quiet: dict[str, Quiet] = field(default_factory=dict)
     # The cards whose statements the bank does not e-mail (unmailed_cards): the user downloads them from the bank.
     unmailed: set[str] = field(default_factory=set)
+
+    # Worked out once, on the first question: after the user's corrections are in the rows (app.annotate.apply).
+
+    @cached_property
+    def sides(self) -> dict[str, Transaction]:
+        """Each row of money moved between the user's own accounts and cards, with the row of its other side
+        (own_sides)."""
+        return own_sides(self.transactions, self.accounts)
+
+    @cached_property
+    def paid_cards(self) -> dict[str, "PaidCard"]:
+        """The credit card each payment of a bank account went to, by the payment's fingerprint (paid_cards): every
+        screen, the forecast and the flows ask here."""
+        return paid_cards(self.transactions, self.statements, self.accounts)
 
 
 def whole(ds: Dataset, t: Transaction) -> Transaction:
@@ -401,24 +418,18 @@ def installment_of(label: str) -> tuple[int, int]:
 
 
 def card_payments_after(
-    transactions: Iterable[Transaction], accounts: Mapping[str, Account], card: str, cut: date
+    transactions: Iterable[Transaction], paid: Mapping[str, "PaidCard"], card: str, cut: date
 ) -> list[Transaction]:
-    """The payments to a card after a statement's cut date: from bank accounts' lists, and from payment receipts
-    (booked on the card itself) the next statement will show."""
-    acc = accounts[card]
-    digits = acc.number[-4:]
-    found: list[Transaction] = []
-    for t in transactions:
-        if t.kind != TransactionKind.CARD_PAYMENT or t.date <= cut or t.amount <= 0:
-            continue
+    """The payments to a card after a statement's cut date: the bank accounts' rows that paid it (paid: paid_cards),
+    and the payment receipts booked on the card itself that the next statement will show."""
+
+    def is_after(t: Transaction) -> bool:
         if t.account == card:
-            if t.provisional:
-                found.append(t)
-            continue
-        src = accounts.get(t.account)
-        if src and src.type not in CARD_TYPES and (digits in t.description or src.bank == acc.bank):
-            found.append(t)
-    return found
+            return t.kind == TransactionKind.CARD_PAYMENT and t.provisional and t.date > cut
+        found = paid.get(t.fingerprint)
+        return found is not None and found.card == card and found.day > cut
+
+    return [t for t in transactions if t.amount > 0 and is_after(t)]
 
 
 def _owes_nothing(s: Statement) -> bool:
@@ -458,6 +469,7 @@ def quiet_cards(
         elif s.cut_date == found[0].cut_date:
             found.append(s)
     out: dict[str, Quiet] = {}
+    paid = paid_cards(transactions, statements, accounts)
     for account, last in newest.items():
         if accounts[account].type != AccountType.CREDIT_CARD or account in closed:
             continue
@@ -466,7 +478,7 @@ def quiet_cards(
             continue
         if any(t.account == account and t.date > cut for t in transactions):
             continue  # a purchase, a refund or a payment a receipt or a notice tells: the next statement shows it
-        if card_payments_after(transactions, accounts, account, cut):
+        if card_payments_after(transactions, paid, account, cut):
             continue
         due = next((s for s in last if s.currency == TRY), last[0])
         skipped: list[Cut] = []
@@ -583,11 +595,12 @@ class _Rows:
         match = near(self.by_account.get(t.account, []), -t.amount if card_payment else t.amount)
         if match is None and card_payment:
             card = self.accounts[t.account]
-            match = near(
-                self.payments,
-                t.amount,
-                lambda r: card.number[-4:] in r.description or self.accounts[r.account].bank == card.bank,
-            )
+
+            def may_pay(r: Transaction) -> bool:
+                named = cards_named(r, self.accounts)
+                return card.id in named or (not named and self.accounts[r.account].bank == card.bank)
+
+            match = near(self.payments, t.amount, may_pay)
         if match is not None:
             self.used.add(id(match))
         return match
@@ -869,14 +882,14 @@ def _at_bank(printed: str, account: Account) -> bool:
     return bool(key and own) and (key in own or own in key)
 
 
-def _bank_fits(out: Transaction, inc: Transaction, accounts: dict[str, Account]) -> bool:
-    """Whether the incoming side can be where the outgoing side says the money went: a row that names the receiver's
-    bank pairs only with an account at that bank. TEB prints only the bank, so of two transfers of one amount on one
-    day to two banks, the one to the first is not the one that reached an account at the second."""
+def _bank_fits(out: Transaction, to: str, accounts: Mapping[str, Account]) -> bool:
+    """Whether an account or a card (to) can be where the outgoing side says the money went: a row that names the
+    receiver's bank pairs only with an account at that bank. TEB prints only the bank, so of two transfers of one
+    amount on one day to two banks, the one to the first is not the one that reached an account at the second."""
     printed = _printed_receiver_bank(out)
     if not printed:
         return True
-    account = accounts.get(inc.account)
+    account = accounts.get(to)
     return account is not None and _at_bank(printed, account)
 
 
@@ -884,7 +897,7 @@ def _bank_fits(out: Transaction, inc: Transaction, accounts: dict[str, Account])
 _TO_ACCOUNT = re.compile(r"(\d{6,})\s+no\.?\s*lu\s+hesaba", re.IGNORECASE)
 
 
-def _named_receiver(out: Transaction, accounts: dict[str, Account]) -> str | None:
+def _named_receiver(out: Transaction, accounts: Mapping[str, Account]) -> str | None:
     """The documented account an outgoing row names as the one the money went to (TEB's "12345678 no.lu hesaba"), as
     the numbers compare when the bank prints them with leading zeros or a branch before them; None when it names no
     other account the documents know."""
@@ -899,14 +912,14 @@ def _named_receiver(out: Transaction, accounts: dict[str, Account]) -> str | Non
     return None
 
 
-def _goes_to(out: Transaction, inc: Transaction, accounts: dict[str, Account]) -> bool:
-    """Whether the incoming side can be where the outgoing side says the money went: the account it names, else an
-    account at the bank it names (_bank_fits). TEB names both sides of a transfer between two TEB accounts by the
-    receiving account; another own account's side of the same amount that day is another transfer's."""
+def _goes_to(out: Transaction, to: str, accounts: Mapping[str, Account]) -> bool:
+    """Whether an account or a card (to) can be where the outgoing side says the money went: the account it names,
+    else an account at the bank it names (_bank_fits). TEB names both sides of a transfer between two TEB accounts by
+    the receiving account; another own account's side of the same amount that day is another transfer's."""
     named = _named_receiver(out, accounts)
-    if named is not None and inc.account != named:
+    if named is not None and to != named:
         return False
-    return _bank_fits(out, inc, accounts)
+    return _bank_fits(out, to, accounts)
 
 
 def sent_after(ds: Dataset, account: str, day: date) -> list[tuple[Transaction, bool]]:
@@ -921,7 +934,7 @@ def sent_after(ds: Dataset, account: str, day: date) -> list[tuple[Transaction, 
         if t.account == account or t.date <= day or t.amount <= 0:
             continue
         source = ds.accounts.get(t.account)
-        if t.kind is not TransactionKind.OWN_TRANSFER or t.reason.pair or source is None:
+        if t.kind is not TransactionKind.OWN_TRANSFER or t.reason.pair or t.reason.card or source is None:
             continue
         if source.currency != target.currency:
             continue
@@ -1000,15 +1013,14 @@ def drawn(ds: Dataset) -> dict[str, list[Transaction]]:
     return found
 
 
-def _free_card_payments(card_txns: list[Transaction], account_txns: list[Transaction]) -> list[Transaction]:
-    """Card payments seen on a card statement but not as a card-payment row of any account:
-    paid by a transfer from another bank, so they can pair with that transfer."""
-    from_accounts = [t for t in account_txns if t.kind == TransactionKind.CARD_PAYMENT]
-    free = []
-    for p in (t for t in card_txns if t.kind == TransactionKind.CARD_PAYMENT):
-        if not any(abs(a.amount + p.amount) <= CENT and _in_transfer_days(a, p) for a in from_accounts):
-            free.append(p)
-    return free
+def _free_card_payments(
+    card_txns: list[Transaction], account_txns: list[Transaction], accounts: Mapping[str, Account]
+) -> list[Transaction]:
+    """Card payments seen on a card statement but not as a card-payment row of any account: paid by a transfer from
+    another bank, so they can pair with that transfer. A payment an account's row made is one card's alone: another
+    card paid as much on the same day by a transfer is still free."""
+    sides = own_sides([*card_txns, *account_txns], accounts)
+    return [t for t in card_txns if t.kind == TransactionKind.CARD_PAYMENT and t.fingerprint not in sides]
 
 
 def cards_named(t: Transaction, accounts: Mapping[str, Account]) -> set[str]:
@@ -1016,11 +1028,23 @@ def cards_named(t: Transaction, accounts: Mapping[str, Account]) -> set[str]:
     return {a.id for a in accounts.values() if a.type in CARD_TYPES and a.number and a.number[-4:] in t.description}
 
 
+# A card's number as a payment's row prints it: "545616******1234", "5555 66** **** 1234", "4543****1234".
+_CARD_NUMBER = re.compile(r"\*[* ]*\d{4}(?!\d)")
+
+
+def names_a_card(t: Transaction, accounts: Mapping[str, Account]) -> tuple[bool, set[str]]:
+    """(whether a payment's row says which card it paid, the documented cards it says): (True, none) for the number
+    of a card no document tells of."""
+    named = cards_named(t, accounts)
+    return bool(named) or _CARD_NUMBER.search(t.description) is not None, named
+
+
 def own_sides(rows: Iterable[Transaction], accounts: Mapping[str, Account]) -> dict[str, Transaction]:
     """Each row of money moved between the user's own accounts and cards, by its fingerprint, with the row of its other
     side, when the documents show both: an own transfer's as the ledger paired them, and a card's payment on the
-    account's list and on the card's statement, of one amount a few days apart, the closest first. A payment that names
-    its card is that card's alone, and is paired first: two cards may be paid the same amount on one day."""
+    account's list and on the card's statement, of one amount a few days apart: a card of the paying account's bank
+    first, then the closest. A payment that names its card is that card's alone, and is paired first: two cards may be
+    paid the same amount on one day."""
     own = {
         t.fingerprint: t
         for t in rows
@@ -1036,18 +1060,158 @@ def own_sides(rows: Iterable[Transaction], accounts: Mapping[str, Account]) -> d
     for t in paid:
         if t.amount < 0:
             to_cards[-t.amount].append(t)
-    outgoing = [(t, cards_named(t, accounts)) for t in paid if t.amount > 0]
-    for out, named in sorted(outgoing, key=lambda pair: (not pair[1], pair[0].date)):
+    outgoing = [(t, *names_a_card(t, accounts)) for t in paid if t.amount > 0]
+    for out, says, named in sorted(outgoing, key=lambda found: (not found[1], found[0].date)):
         fits = [
             inc
             for inc in to_cards[out.amount]
-            if inc.account != out.account and _in_transfer_days(out, inc) and (not named or inc.account in named)
+            if inc.account != out.account and _in_transfer_days(out, inc) and (not says or inc.account in named)
         ]
         if fits:
-            best = min(fits, key=lambda inc: abs((inc.date - out.date).days))
+            bank = _bank_of(out, accounts)
+            best = min(fits, key=lambda inc: (_bank_of(inc, accounts) != bank, abs((inc.date - out.date).days)))
             to_cards[out.amount].remove(best)
             found[out.fingerprint], found[best.fingerprint] = best, out
     return found
+
+
+def _bank_of(t: Transaction, accounts: Mapping[str, Account]) -> str:
+    account = accounts.get(t.account)
+    return account.bank if account is not None else ""
+
+
+class PaidCard(NamedTuple):
+    """The card a payment went to, and the day it counts from there: the one the card's own statement books it on,
+    else the paying row's."""
+
+    card: str
+    day: date
+
+
+@dataclass
+class _Ask:
+    """What a card's statement asks, and still does once the payments told so far are taken off it."""
+
+    card: str
+    cut: date
+    due: date
+    total: Decimal
+    minimum: Decimal | None
+
+    def is_exactly(self, amount: Decimal) -> bool:
+        return amount in (self.total, self.minimum)
+
+    def take(self, amount: Decimal) -> None:
+        self.total -= amount
+        if self.minimum is not None:
+            self.minimum = max(self.minimum - amount, Decimal(0))
+
+
+class _CardBook:
+    """What the credit cards' statements ask and which payment went to which card (paid), worked out together: a row
+    that names no card is told by what the cards still ask."""
+
+    def __init__(
+        self, rows: Iterable[Transaction], statements: Iterable[Statement], accounts: Mapping[str, Account]
+    ) -> None:
+        self.accounts = accounts
+        self.cards = [a.id for a in accounts.values() if a.type == AccountType.CREDIT_CARD]
+        self.asks: dict[str, list[_Ask]] = {card: [] for card in self.cards}
+        for s in sorted(statements, key=lambda s: s.cut_date):
+            if s.account in self.asks and s.currency == TRY and s.total is not None:
+                due = s.due_date or s.cut_date + timedelta(days=DUE_AFTER)
+                self.asks[s.account].append(_Ask(s.account, s.cut_date, due, s.total, s.minimum_payment))
+        self.paid: dict[str, PaidCard] = {}
+        rows = list(rows)
+        sides = own_sides(rows, accounts)
+        unsaid: list[tuple[Transaction, list[str], bool]] = []
+        for t in rows:
+            source = accounts.get(t.account)
+            if t.amount <= 0 or not t.fingerprint or source is None:
+                continue
+            if source.type in CARD_TYPES:
+                if t.kind in CARD_PAYMENTS:  # a receipt is booked on the card it paid
+                    self._take(t.account, t)
+                continue
+            other = sides.get(t.fingerprint)
+            if other is not None and other.account in self.asks:
+                self._pay(t, other.account, other.date)
+            elif t.reason.card in self.asks:
+                self._pay(t, t.reason.card, t.date)
+            elif t.kind in CARD_PAYMENTS:
+                may, is_one = self._may_pay(t, source)
+                if is_one and len(may) == 1:
+                    self._pay(t, may[0], t.date)
+                else:
+                    unsaid.append((t, may, is_one))
+        for t, may, is_one in sorted(unsaid, key=lambda found: found[0].date):
+            asking = [ask for card in may if (ask := self._asked_on(card, t.date)) is not None]
+            fits = [ask for ask in asking if ask.is_exactly(t.amount)]
+            if not fits and is_one:
+                fits = [ask for ask in asking if ask.total >= t.amount]
+            if fits:
+                self._pay(t, min(fits, key=lambda ask: ask.due).card, t.date)
+
+    def _may_pay(self, t: Transaction, source: Account) -> tuple[list[str], bool]:
+        """(the cards a card payment's row may have paid, whether it paid one of them), by what it prints: those it
+        names; else those at the bank it names as the receiver's, or at the paying account's own; and with no card
+        there any card, which it need not have paid."""
+        says, named = names_a_card(t, self.accounts)
+        if says:
+            return [card for card in self.cards if card in named], True
+        if printed := _printed_receiver_bank(t):
+            return [card for card in self.cards if _at_bank(printed, self.accounts[card])], True
+        at_bank = [card for card in self.cards if self.accounts[card].bank == source.bank]
+        return (at_bank, True) if at_bank else (self.cards, False)
+
+    def _asked_on(self, card: str, day: date) -> _Ask | None:
+        """The statement a payment of that day pays: the newest cut before it."""
+        return next((ask for ask in reversed(self.asks[card]) if ask.cut < day), None)
+
+    def _take(self, card: str, t: Transaction) -> None:
+        if card in self.asks and (ask := self._asked_on(card, t.date)) is not None:
+            ask.take(t.amount)
+
+    def _pay(self, t: Transaction, card: str, day: date) -> None:
+        self.paid[t.fingerprint] = PaidCard(card, day)
+        self._take(card, t)
+
+    def find_asked(self, t: Transaction) -> str:
+        """The card a transfer without another side paid: one it can have reached (_goes_to) whose newest statement
+        still asks exactly as much, its balance or its minimum payment, up to LATE_DAYS after its due date. "" for
+        none. Only the newest: an older statement's payment is on the card's next one, which pairs with it."""
+        fits = [
+            asks[-1]
+            for card, asks in self.asks.items()
+            if asks
+            and asks[-1].is_exactly(t.amount)
+            and asks[-1].cut < t.date <= asks[-1].due + timedelta(days=LATE_DAYS)
+            and _goes_to(t, card, self.accounts)
+        ]
+        if not fits:
+            return ""
+        found = min(fits, key=lambda ask: ask.due)
+        found.take(t.amount)
+        return found.card
+
+
+def paid_cards(
+    rows: Iterable[Transaction], statements: Iterable[Statement], accounts: Mapping[str, Account]
+) -> dict[str, PaidCard]:
+    """The credit card each payment of a bank account went to, by the payment's fingerprint (docs/domain/ledger.md,
+    "Hangi kart ödendi"), the surest sign first:
+
+    * the card whose own statement shows the payment (own_sides: a transfer from another bank too), or whose newest
+      statement asks exactly as much as a transfer without another side brought (Reason.card);
+    * the card whose last digits the row prints; a row that prints the number of a card no document tells of paid none
+      of these;
+    * the only card at the bank: the one the row names as the receiver's, else the paying account's own;
+    * of several cards there, the one whose statement of that day still asks exactly as much, its balance or its
+      minimum payment; else, of those that ask at least as much, the one due first;
+    * for a bank without a card, any card whose statement asks exactly as much.
+
+    A payment none of these tells is not in it."""
+    return _CardBook(rows, statements, accounts).paid
 
 
 def _in_transfer_days(out: Transaction, inc: Transaction) -> bool:
@@ -1069,7 +1233,8 @@ def _pair_open(
                 continue
             out, inc = (t, other) if t.amount > 0 else (other, t)
             gap = abs((inc.date - out.date).days)
-            if _in_transfer_days(out, inc) and _goes_to(out, inc, accounts) and (best is None or gap < best_gap):
+            fits = _in_transfer_days(out, inc) and _goes_to(out, inc.account, accounts)
+            if fits and (best is None or gap < best_gap):
                 best, best_gap = other, gap
         if best:
             t.kind = best.kind = TransactionKind.OWN_TRANSFER
@@ -1078,24 +1243,52 @@ def _pair_open(
             best.reason = replace(best.reason, transfer=best.reason.transfer or TransferStep.PAIRED, pair=t.fingerprint)
 
 
-def _pair_own_sides(found: list[Transaction], paired: set[int], accounts: dict[str, Account]) -> None:
-    """Pair the sides of transfers between own accounts that both name the user or an own account: they were found
-    by name, so each knows it is an own transfer but not where the money went. An outgoing side takes the incoming
-    one of the same amount in another account, the closest in time within TRANSFER_DAYS, in the account or at the bank
-    it names, if it names one (_goes_to)."""
-    incoming = sorted((t for t in found if t.amount < 0), key=lambda x: x.date)
-    for out in sorted((t for t in found if t.amount > 0), key=lambda x: x.date):
+def _pair_own_sides(
+    found: list[Transaction], pool: list[Transaction], paired: set[int], accounts: dict[str, Account]
+) -> None:
+    """Pair the outgoing sides of transfers between own accounts that name the user or an own account with the side
+    the money came in on, from pool: the sides found by name the same way, or the cards' own payment rows. They were
+    found by name, so each is known for an own transfer but not where the money went. An outgoing side takes the
+    incoming one of the same amount in another account, the closest in time within TRANSFER_DAYS, in the account or at
+    the bank it names, if it names one (_goes_to)."""
+    incoming = sorted((t for t in pool if t.amount < 0), key=lambda x: x.date)
+    for out in sorted((t for t in found if t.amount > 0 and id(t) not in paired), key=lambda x: x.date):
         best, best_gap = None, 0
         for inc in incoming:
             if id(inc) in paired or inc.account == out.account or abs(inc.amount + out.amount) > CENT:
                 continue
             gap = abs((inc.date - out.date).days)
-            if _in_transfer_days(out, inc) and _goes_to(out, inc, accounts) and (best is None or gap < best_gap):
+            fits = _in_transfer_days(out, inc) and _goes_to(out, inc.account, accounts)
+            if fits and (best is None or gap < best_gap):
                 best, best_gap = inc, gap
         if best:
             paired.update((id(out), id(best)))
+            best.kind = TransactionKind.OWN_TRANSFER
             out.reason = replace(out.reason, pair=best.fingerprint)
-            best.reason = replace(best.reason, pair=out.fingerprint)
+            best.reason = replace(
+                best.reason, transfer=best.reason.transfer or TransferStep.PAIRED, pair=out.fingerprint
+            )
+
+
+def _pay_what_cards_ask(
+    found_by_name: list[Transaction],
+    still_open: list[Transaction],
+    txns: list[Transaction],
+    statements: list[Statement],
+    accounts: dict[str, Account],
+) -> None:
+    """The transfers without another side that paid a card whose next statement is not in yet: as much, to the cent,
+    as a card's newest statement asks, in its days (_CardBook.find_asked). The row names the user, or only the bank
+    the card is at; once the card's next statement shows the payment, the two sides pair as any other own transfer's,
+    so the row keeps its kind. Without it the card would be asked for again, on the day it was paid."""
+    book = _CardBook(txns, statements, accounts)
+    named = [t for t in found_by_name if t.reason.transfer is TransferStep.OWN_NAME and not t.reason.pair]
+    open_ = [t for t in still_open if t.kind == TransactionKind.TRANSFER_CANDIDATE and _printed_receiver_bank(t)]
+    for t in sorted([*named, *open_], key=lambda t: t.date):
+        if t.amount <= 0 or not (card := book.find_asked(t)):
+            continue
+        t.kind = TransactionKind.OWN_TRANSFER
+        t.reason = replace(t.reason, transfer=t.reason.transfer or TransferStep.CARD_ASKED, card=card)
 
 
 def _resolve_transfers(
@@ -1128,10 +1321,12 @@ def _resolve_transfers(
 
     # The surer signs first. Two sides that both name the user pair with each other, and an open row with an opposite
     # one that names the user (in another own account, within days): a payment that only looks like a named one must
-    # take neither, nor may a stranger's payment of the same amount.
+    # take neither, nor may a stranger's payment of the same amount. A transfer in the user's name may have paid a card
+    # at another bank, whose statement shows it.
     paired: set[int] = set()
-    _pair_own_sides(found_by_name, paired, accounts)
+    _pair_own_sides(found_by_name, found_by_name, paired, accounts)
     _pair_open(open_, found_by_name, paired, accounts)
+    _pair_own_sides(found_by_name, card_payments, paired, accounts)
 
     # Same receiver bank and amount as a named payment: "YAPI VE KREDI BANKASI A.Ş. -21.000"
     # on one account is the rent that another account pays to the landlord by name.
@@ -1160,6 +1355,8 @@ def _resolve_transfers(
 
     # The rest: an open row matched by an opposite open row, or by a card's payment, in another own account.
     _pair_open(still_open, still_open + card_payments, paired, accounts)
+    # A card's payment before the card's next statement shows it.
+    _pay_what_cards_ask(found_by_name, still_open, txns, statements, accounts)
 
     # A bank-only payment to a bank where the user has an account, on a date none of
     # that bank's statements cover, most likely went to that own account.
@@ -1480,9 +1677,8 @@ def build(
     own = Own([names] if isinstance(names, str) else list(names), accounts)
     warnings: list[str] = []
     # A receipt's transfer (a FAST to the landlord, a payment between own accounts) resolves like a list row.
-    _resolve_transfers(
-        account_txns + receipt_txns, own, categorizer, counted, accounts, _free_card_payments(card_txns, account_txns)
-    )
+    free = _free_card_payments(card_txns, account_txns, accounts)
+    _resolve_transfers(account_txns + receipt_txns, own, categorizer, counted, accounts, free)
     rates = _rates(account_txns)
     account_txns = _to_tl(account_txns, accounts, rates, warnings, book)
     receipt_txns = _to_tl(receipt_txns, accounts, rates, warnings, book)
@@ -1541,7 +1737,8 @@ class Start:
     # Money that came in which no document tells yet (analysis.untold_in): the rows after the balance took an account
     # that cannot go below zero this far below it, so the balance is zero and this much came in first.
     untold: Decimal = Decimal(0)
-    # Money that left for another own account after the balance, which only that account's documents show (drawn).
+    # Money that left for another own account after the balance, which only that account's documents show (gone_after);
+    # below zero when more came in that way (currency bought).
     drawn: Decimal = Decimal(0)
 
     @property
@@ -1569,11 +1766,11 @@ def start_of(ds: Dataset, account: str) -> Start | None:
     and notice rows dated after it. Rows of that same day are taken to be in a notice's balance already. A list's
     closing balance holds only the rows the list shows: a provisional row of its last days is one it does not show
     (settle_receipts: the bank may book it after the list ends), so it moves the balance too, as in the ledger. Money
-    that only another own account's documents show leaving it after that (drawn) is taken off, Start.drawn. Rows that
+    that only another own account's documents show leaving it after that (gone_after) is taken off, Start.drawn. Rows that
     take an account which cannot go below zero below it tell money out only: the money that came in first is in no
     document yet (analysis.untold_in), so the balance is zero and Start.untold says how much came in."""
     start = _documented_start(ds, account)
-    gone = sum((-t.amount for t in drawn(ds).get(account, [])), Decimal(0))
+    gone = gone_after(ds, account)
     if start is None or not gone:
         return start
     told = start.told - gone
@@ -1581,8 +1778,77 @@ def start_of(ds: Dataset, account: str) -> Start | None:
     return replace(start, balance=told + untold, untold=untold, drawn=gone)
 
 
+def gone_after(ds: Dataset, account: str) -> Decimal:
+    """What left the account after the balance its own documents tell, which only another own account's documents show,
+    in its currency (drawn, traded); below zero when more came in."""
+    moved = sum((-t.amount for t in drawn(ds).get(account, [])), Decimal(0))
+    return moved + sum((took for _, took in traded(ds, account)), Decimal(0))
+
+
+# A trade's two accounts as Garanti prints them: "Mobil DÖVİZ SATIŞ 9000001 - 1234567 EUR:54.44500".
+_TRADE_SIDES = re.compile(r"(\d{6,})\s*-\s*(\d{6,})")
+
+
+def _took(t: Transaction, target: Account, accounts: Mapping[str, Account]) -> Decimal | None:
+    """What a trade told by its TL side took from a currency account, in its currency: above zero for currency sold,
+    below zero for currency bought. None for any other row, one that prints no rate, and a trade of another account:
+    the row names the account, else it is the bank's only one in that currency."""
+    source = accounts.get(t.account)
+    if t.kind != TransactionKind.OWN_TRANSFER or source is None or source.currency != TRY or source.bank != target.bank:
+        return None
+    printed = printed_rate(t)
+    if printed is None or printed.currency != target.currency:
+        return None
+    sides = _TRADE_SIDES.search(t.description)
+    if sides:
+        if target.number.lstrip("0") not in {number.lstrip("0") for number in sides.groups()}:
+            return None
+    elif (
+        sum(1 for a in accounts.values() if (a.type, a.bank, a.currency) == (target.type, target.bank, target.currency))
+        > 1
+    ):
+        return None
+    amount = printed.amount if printed.amount is not None else round_half_up(abs(t.amount) / printed.rate)
+    return amount if t.amount < 0 else -amount
+
+
+def traded(ds: Dataset, account: str) -> list[tuple[Transaction, Decimal]]:
+    """The currency sold (or bought) for TL that only the TL account's documents show, oldest first: the TL row, and
+    what it took from this account in its currency. The readers leave a trade's currency side out, as its TL side
+    carries it, so the account's own list tells it in its balances alone. A trade after the list's last day is not in
+    its balance; one of that day may be: a list is taken at a moment of its last day, and what its own rows leave of
+    the way from its opening balance to its closing one is the trades it holds. Until v1.3.0 currency sold after the
+    account's newest list was counted twice, as the currency and as the TL it brought."""
+    target, start = ds.accounts[account], _documented_start(ds, account)
+    if target.type != AccountType.FX or start is None:
+        return []
+    trades = [(t, took) for t in ds.transactions if (took := _took(t, target, ds.accounts)) is not None]
+    after = [trade for trade in trades if trade[0].date > start.on]
+    lists = [s for s in ds.statements if s.account == account and s.is_account and s.cut_date == start.on]
+    if not start.notice and len(lists) == 1:
+        after = [*_not_in_list(lists[0], trades), *after]
+    return after
+
+
+def _not_in_list(s: Statement, trades: Sequence[tuple[Transaction, Decimal]]) -> list[tuple[Transaction, Decimal]]:
+    """The trades of a list's last day made after the list was taken: those that must be left out for its rows and
+    the other trades to lead from its opening balance to its closing one. None when that cannot be told."""
+    last = [trade for trade in trades if trade[0].date == s.cut_date]
+    if not last or len(last) > 6 or s.previous is None or s.total is None or s.start is None:
+        return []
+    before = [took for t, took in trades if s.start <= t.date < s.cut_date]
+    held = s.previous - s.total - sum((_native(t) for t in s.transactions), Decimal(0)) - sum(before, Decimal(0))
+    for count in range(len(last) + 1):
+        for left_out in combinations(last, count):
+            kept = sum((took for t, took in last if all(t is not other for other, _ in left_out)), Decimal(0))
+            if abs(held - kept) <= CENT * (len(before) + len(last) + 1):  # each trade's TL amount is rounded
+                return list(left_out)
+    return []
+
+
 def _documented_start(ds: Dataset, account: str) -> Start | None:
-    """start_of as the account's own documents tell it, before what only another account's documents show (drawn)."""
+    """start_of as the account's own documents tell it, before what only another account's documents show
+    (gone_after)."""
     currency = ds.accounts[account].currency
     lists = [s for s in ds.statements if s.account == account and s.is_account and s.currency == currency]
     closing = max((s for s in lists if s.total is not None), key=lambda s: s.cut_date, default=None)

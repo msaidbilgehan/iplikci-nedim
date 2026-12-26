@@ -35,9 +35,11 @@ from .analysis import (
     Start,
     card_payments_after,
     drawn,
+    gone_after,
     payments,
     sent_after,
     start_of,
+    traded,
     untold_in,
     whole,
 )
@@ -1142,7 +1144,7 @@ def _rate_note(r: DatedRate, debt: bool) -> str:
 
 def payments_after(ds: Dataset, card: str, cut: date) -> list[Transaction]:
     """The card payments after the statement's cut date (analysis.card_payments_after)."""
-    return card_payments_after(ds.transactions, ds.accounts, card, cut)
+    return card_payments_after(ds.transactions, ds.paid_cards, card, cut)
 
 
 def paid_after(ds: Dataset, card: str, cut: date) -> Decimal:
@@ -1239,25 +1241,36 @@ def sent_after_note(ds: Dataset, account: str, day: date) -> str:
 
 def drawn_note(ds: Dataset, account: str) -> str:
     """The money that left this account for another own account after its balance, which only that account's documents
-    show (analysis.drawn), as a note says it; "" for none."""
+    show (analysis.drawn), and the currency sold or bought for TL the same way (analysis.traded), as a note says it;
+    "" for none."""
     a = ds.accounts[account]
     unit = "TL" if a.currency == TRY else a.currency
+    until = "(geçici: bu hesabın belgesi gelince kesinleşir)"
+    notes: list[str] = []
     parts = [
         f"{_day(t.date)} tarihinde {format_amount(-t.amount)} {unit} {ds.accounts[t.account].label} hesabına geçti"
         for t in drawn(ds).get(account, [])
     ]
-    if not parts:
-        return ""
-    return (
-        "; ".join(parts)
-        + " (o hesabın belgesi gösteriyor; aynı bankada bu parayı gönderebilecek başka hesabınız yok), "
-        "bakiyeden düşüldü (geçici: bu hesabın belgesi gelince kesinleşir)"
-    )
+    if parts:
+        notes.append(
+            "; ".join(parts)
+            + " (o hesabın belgesi gösteriyor; aynı bankada bu parayı gönderebilecek başka hesabınız yok), "
+            f"bakiyeden düşüldü {until}"
+        )
+    trades = traded(ds, account)
+    if trades:
+        said = "; ".join(
+            f"{_day(t.date)} tarihinde {format_amount(abs(took))} {unit} {'bozduruldu' if took > 0 else 'alındı'}"
+            for t, took in trades
+        )
+        net = "bakiyeden düşüldü" if sum((took for _, took in trades), ZERO) > 0 else "bakiyeye eklendi"
+        notes.append(f"{said} ({ds.accounts[trades[-1][0].account].label} belgesi gösteriyor), {net} {until}")
+    return "; ".join(notes)
 
 
 def _with_drawn(ds: Dataset, account: str, h: Holding, rate: Decimal | None) -> None:
-    """Take off a balance the money that left it for another own account after it (analysis.drawn)."""
-    gone = sum((-t.amount for t in drawn(ds).get(account, [])), ZERO)
+    """Take off a balance the money that left it for another own account after it (analysis.gone_after)."""
+    gone = gone_after(ds, account)
     if not gone:
         return
     h.amount = round_half_up(h.amount - gone)

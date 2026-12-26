@@ -36,7 +36,14 @@ MAX_PARTS = 20
 # The ways the ledger resolves a transfer from what it could find rather than from the user's own name, an own
 # account or the transfer's other side: a category the user gives such a row brings the category's kind.
 _WORKED_OUT = frozenset(
-    {TransferStep.RULE, TransferStep.LIKE_NAMED, TransferStep.UNCOVERED_BANK, TransferStep.PERSON, TransferStep.INCOME}
+    {
+        TransferStep.RULE,
+        TransferStep.LIKE_NAMED,
+        TransferStep.CARD_ASKED,
+        TransferStep.UNCOVERED_BANK,
+        TransferStep.PERSON,
+        TransferStep.INCOME,
+    }
 )
 
 

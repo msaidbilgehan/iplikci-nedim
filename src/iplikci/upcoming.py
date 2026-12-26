@@ -62,6 +62,7 @@ class Due:
     whole: Decimal | None = None  # what a card's statement asks in all, where less of it is counted (forecast)
     bill: str = ""  # the bill it is, as the ledger names it (invoices.InvoiceMatch.key)
     late: date | None = None  # the day it was expected on, when the documents passed that day without it (forecast)
+    paid: Decimal = Decimal(0)  # a card due's: paid of the statement since its cut, already taken off amount
 
 
 @dataclass(frozen=True)
@@ -318,12 +319,23 @@ def installment_items(ds: Dataset, start: date, end: date) -> list[Due]:
     return found
 
 
-def _loan_receipts(ds: Dataset) -> dict[str, list[list[Transaction]]]:
-    """Each loan's receipts that count (an installment each: principal, interest and taxes), oldest first."""
+def loan_receipts(ds: Dataset, series: Iterable[Series]) -> dict[str, list[list[Transaction]]]:
+    """Each loan's receipts that count (an installment each: principal, interest and taxes), oldest first. A loan of a
+    bank whose account list books the installments as a running series is that series, not told a second time."""
+    listed = {
+        account.bank
+        for s in series
+        if s.running
+        and s.last.kind == TransactionKind.LOAN_PRINCIPAL
+        and (account := ds.accounts.get(s.last.account)) is not None
+        and account.type != AccountType.LOAN
+    }
     by_loan: dict[str, dict[str, list[Transaction]]] = defaultdict(dict)
     for line in ds.receipts:
         account = ds.accounts.get(line.txn.account)
-        if account is not None and account.type == AccountType.LOAN and line.status in (PROVISIONAL, NO_STATEMENT):
+        if account is None or account.type != AccountType.LOAN or account.bank in listed:
+            continue
+        if line.status in (PROVISIONAL, NO_STATEMENT):
             by_loan[account.id].setdefault(line.key, []).append(line.txn)
     return {
         loan: sorted(receipts.values(), key=lambda rows: min(t.date for t in rows))
@@ -334,21 +346,10 @@ def _loan_receipts(ds: Dataset) -> dict[str, list[list[Transaction]]]:
 def loan_items(ds: Dataset, tl_: Timeline, series: Iterable[Series], start: date, end: date) -> list[Due]:
     """A loan's next installments from its receipts, monthly on its usual day at the last installment's whole amount,
     while the receipts keep coming (the status rules of a series; `_biten` ends it too). How many are left the
-    receipts do not say. A loan of a bank whose account list books the installments as a running series is that
-    series, not a second item."""
-    listed = {
-        account.bank
-        for s in series
-        if s.running
-        and s.last.kind == TransactionKind.LOAN_PRINCIPAL
-        and (account := ds.accounts.get(s.last.account)) is not None
-        and account.type != AccountType.LOAN
-    }
+    receipts do not say."""
     found: list[Due] = []
-    for loan, receipts in _loan_receipts(ds).items():
+    for loan, receipts in loan_receipts(ds, series).items():
         account = ds.accounts[loan]
-        if account.bank in listed:
-            continue
         # Each installment stands as its principal's row in a series, for the status rules and the usual day.
         rows = [next((t for t in r if t.kind == TransactionKind.LOAN_PRINCIPAL), r[0]) for r in receipts]
         s = Series(rows[-1].merchant or account.label, rows)
@@ -392,7 +393,7 @@ def card_due_items(ds: Dataset, dues: Iterable[CardDue], start: date, end: date)
         basis += f"; kalan asgari ödeme {_tl(d.minimum)}" if d.minimum is not None else ""
         title = account.label if account is not None else d.account
         due = Due(d.due_date, PaymentKind.CARD_DUE, title, d.account, d.total, basis, minimum=d.minimum)
-        found.append(replace(due, debt=d.account, asks=True))
+        found.append(replace(due, debt=d.account, asks=True, paid=d.paid))
     return found
 
 

@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from ..analysis import Dataset
-from ..domain.codes import CARD_TYPES, AccountType, FlowKind, TransactionKind
+from ..domain.codes import CARD_TYPES, FlowKind, TransactionKind
 from ..domain.models import Transaction
 from ..insights import complete_months, month_of
 from .analysis import Analysis
@@ -26,7 +26,6 @@ __all__ = ["Edge", "FlowKind", "Flows", "Node", "TransactionKind", "flows"]
 PAYERS = 5  # the income payers named apiece; the others are one "other income" node
 OTHER_INCOME = "Diğer gelir"
 OTHER_GROUP = "Diğer"
-_PAYMENT_DAYS = (-1, 4)  # a card's side of a payment is booked this many days after the paying account's side
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
 
@@ -75,45 +74,6 @@ def default_window(ds: Dataset, today: date) -> tuple[date, date]:
     first = date(int(month[:4]), int(month[5:]), 1)
     nxt = date(first.year + first.month // 12, first.month % 12 + 1, 1)
     return first, nxt - timedelta(days=1)
-
-
-def _card_side(ds: Dataset, t: Transaction) -> str | None:
-    """The card a paying account's card payment reached: the card whose statement shows a payment of the same amount
-    a few days later, else the one whose last digits it names, else the only credit card of its bank."""
-    low, high = _PAYMENT_DAYS
-    for other in ds.transactions:
-        card = ds.accounts.get(other.account)
-        if (
-            card is not None
-            and card.type in CARD_TYPES
-            and other.kind is TransactionKind.CARD_PAYMENT
-            and abs(other.amount + t.amount) <= CENT
-            and low <= (other.date - t.date).days <= high
-        ):
-            return card.id
-    source = ds.accounts.get(t.account)
-    cards = [a for a in ds.accounts.values() if a.type == AccountType.CREDIT_CARD]
-    named = [a for a in cards if a.number and a.number[-4:] in t.description]
-    if len(named) == 1:
-        return named[0].id
-    same = [a for a in cards if source is not None and a.bank == source.bank]
-    return same[0].id if len(same) == 1 else None
-
-
-def _paid_from_an_account(ds: Dataset, t: Transaction) -> bool:
-    """Whether a card's side of a payment has its paying account's side among the counted rows."""
-    low, high = _PAYMENT_DAYS
-    for other in ds.transactions:
-        source = ds.accounts.get(other.account)
-        if (
-            source is not None
-            and source.type not in CARD_TYPES
-            and other.kind is TransactionKind.CARD_PAYMENT
-            and abs(other.amount + t.amount) <= CENT
-            and low <= (t.date - other.date).days <= high
-        ):
-            return True
-    return False
 
 
 def _outside(t: Transaction, payer: dict[str, str]) -> tuple[FlowKind, str] | None:
@@ -196,16 +156,16 @@ def flows(a: Analysis, start: date, end: date) -> Flows:
             pair = t.reason.pair
             if t.amount < 0 and pair in counted:
                 continue  # the side the money left adds it
-            other = where.get(pair) if pair else None
+            other = where.get(pair) if pair else t.reason.card
             there = account_node(other) if other and other != t.account else other_node(FlowKind.ELSEWHERE, "")
             add(here, there, t.amount, t)
         elif t.kind is TransactionKind.CARD_PAYMENT:
             if t.account in ds.accounts and ds.accounts[t.account].type in CARD_TYPES:
-                if not _paid_from_an_account(ds, t):
+                if t.fingerprint not in ds.sides:  # else the paying account's row adds it
                     add(other_node(FlowKind.ELSEWHERE, ""), here, -t.amount, t)
                 continue
-            card = _card_side(ds, t)
-            add(here, account_node(card) if card else other_node(FlowKind.ELSEWHERE, ""), t.amount, t)
+            paid = ds.paid_cards.get(t.fingerprint)
+            add(here, account_node(paid.card) if paid else other_node(FlowKind.ELSEWHERE, ""), t.amount, t)
         elif t.kind is TransactionKind.CARD_PAYMENT_NO_STATEMENT:
             # A payment to a card no statement shows: told by the card's receipt, or by the paying account's list.
             if t.account in ds.accounts and ds.accounts[t.account].type in CARD_TYPES:

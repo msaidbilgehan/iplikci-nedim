@@ -2748,7 +2748,7 @@ export interface TransactionsOut {
  * How the ledger resolved a row that moves money to or from someone its reader could not name (docs/domain/ledger.md,
  * transfers), in the order the ledger tries them.
  */
-export type TransferStep = "own_name" | "own_account" | "rule" | "like_named" | "paired" | "uncovered_bank" | "person" | "income";
+export type TransferStep = "own_name" | "own_account" | "rule" | "like_named" | "paired" | "card_asked" | "uncovered_bank" | "person" | "income";
 
 export interface TrendOut {
   before: string[];

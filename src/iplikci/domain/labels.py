@@ -312,6 +312,7 @@ TRANSFER_STEP: dict[TransferStep, str] = {
     TransferStep.RULE: "Bir kural karşı tarafı ya da amacı adlandırıyor",
     TransferStep.LIKE_NAMED: "Kuralın adlandırdığı bir ödemeyle aynı banka ve tutar",
     TransferStep.PAIRED: "Başka bir hesabınızda karşılığı var",
+    TransferStep.CARD_ASKED: "Kartınızın bankasına, ekstresinin istediği tutarda",
     TransferStep.UNCOVERED_BANK: "Hesabınız olan bir bankaya, dökümünün kapsamadığı bir günde",
     TransferStep.PERSON: "Kişiye gönderilen para",
     TransferStep.INCOME: "Gelen para",

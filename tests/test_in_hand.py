@@ -239,6 +239,18 @@ def test_on_the_day_before_an_income_what_today_asks_for_is_taken_off_too():
     assert (found.left, found.left_day) == (Decimal(15000), today)
 
 
+def test_the_least_there_is_may_be_tonight_before_a_small_income_of_tomorrow():
+    # The rent is today's, 3.000 TL comes tomorrow and the salary on the 5th: tonight there is the least.
+    today = date(2026, 11, 20)
+    rows = [salary(date(2026, m, 5)) for m in range(5, 12)]
+    rows += monthly("Ev kirası", 15000, 20, TransactionKind.PURCHASE, range(5, 11), category="Kira")
+    rows += monthly("Garaj kiracısı", -3000, 21, TransactionKind.INCOME, range(5, 11), category="Kira geliri")
+    found = in_hand(analysis_of(rows, movements("cash", 30000, cut=date(2026, 11, 19))), today)
+    assert found.income is not None and found.income.day == date(2026, 12, 5)
+    assert (on(found, today), on(found, date(2026, 11, 21))) == (Decimal(30000), Decimal(18000))
+    assert (found.left, found.left_day) == (Decimal(15000), today)
+
+
 @pytest.mark.parametrize("told_until", [date(2026, 12, 4), date(2026, 12, 5), date(2026, 12, 6)])
 def test_on_payday_the_salary_no_document_shows_yet_is_the_next_income(told_until: date):
     """Until v1.3.0's review it was gone on its own day: the money had to last another month, and the page said it did

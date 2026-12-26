@@ -47,6 +47,7 @@ def tx(
     kind: TransactionKind = TransactionKind.PURCHASE,
     account: str = "card",
     description: str = "",
+    fingerprint: str = "",
 ) -> Transaction:
     return Transaction(
         date=d,
@@ -58,6 +59,7 @@ def tx(
         category=category,
         group="",
         necessity=necessity,
+        fingerprint=fingerprint,
     )
 
 
@@ -582,6 +584,7 @@ def test_holdings_value_foreign_currency_and_subtract_card_payments_after_the_cu
             kind=TransactionKind.CARD_PAYMENT,
             account="cash",
             description="123456******1234 no.lu Kredi Kartına Ödenen Tutar",
+            fingerprint="ilk",
         ),
         tx(
             date(2026, 10, 17),
@@ -590,6 +593,7 @@ def test_holdings_value_foreign_currency_and_subtract_card_payments_after_the_cu
             kind=TransactionKind.CARD_PAYMENT,
             account="cash",
             description="123456******1234 no.lu Kredi Kartına Ödenen Tutar",
+            fingerprint="ikinci",
         ),
     ]
     ds = dataset(paid, statements)
@@ -715,6 +719,55 @@ def test_money_into_an_own_teb_account_left_the_only_account_there_that_could_ha
     ds.closed = {"teb-444": date(2026, 11, 23)}
     assert drawn(ds) == {"teb-222": [big]}
     assert holdings(ds) and all(h.label != "Test TEB Vadeli 2" for h in holdings(ds))  # and holds nothing
+
+
+def test_currency_sold_after_the_accounts_newest_list_is_not_in_it_any_more():
+    """The TL account's list shows the sale with its rate; the euro account's, which ends before it, still held the
+    euros sold, and the sum counted them twice. The readers leave a trade's currency side out: only the balances of
+    the euro account's own list tell it."""
+    current = Account("garanti-1", "Test Garanti TL", "Garanti BBVA", AccountType.CURRENT, number="1234567")
+    euro = Account("garanti-2", "Test Garanti EUR", "Garanti BBVA", AccountType.FX, currency="EUR", number="9000001")
+    other = Account("garanti-3", "Test Garanti EUR 2", "Garanti BBVA", AccountType.FX, currency="EUR", number="9000002")
+
+    def trade(day: date, amount: str, text: str) -> Transaction:
+        return tx(
+            day, "Döviz", Decimal(amount), kind=TransactionKind.OWN_TRANSFER, account="garanti-1", description=text
+        )
+
+    sale = "Mobil DÖVİZ SATIŞ {} - 1234567 EUR:50.00000"
+    sold = trade(date(2026, 11, 12), "-20000", sale.format("9000001"))
+    bought = trade(date(2026, 11, 14), "5000", "Mobil DÖVİZ ALIŞ 1234567 - 9000001 EUR:50.00000")
+    elsewhere = trade(date(2026, 11, 13), "-1000", sale.format("9000002"))
+    listed = Statement(
+        "garanti-2", date(2026, 11, 10), "EUR", "eur.xls", Decimal(1000), Decimal(900), start=date(2026, 11, 1)
+    )
+
+    def held(*trades: Transaction, statement: Statement = listed) -> tuple[Decimal, Decimal]:
+        ds = dataset([*trades], [statement])
+        ds.accounts = {a.id: a for a in (current, euro, other)}
+        ds.rates = {"EUR": [(date(2026, 11, 1), Decimal(50))]}
+        start = start_of(ds, "garanti-2")
+        assert start is not None and next(h for h in holdings(ds) if h.label == euro.label).amount == start.balance
+        return start.balance, start.drawn
+
+    assert held(elsewhere) == (Decimal(900), Decimal(0))  # another account's euros
+    assert held(sold, elsewhere) == (Decimal(500), Decimal(400))
+    assert held(sold, bought) == (Decimal(600), Decimal(300))
+    # On the list's last day: the list went from 1.000 to 900 euros with a sale of 100, so it was taken after that one
+    # and before the other of the same day.
+    first = trade(date(2026, 11, 10), "-5000", sale.format("9000001"))
+    second = trade(date(2026, 11, 10), "-10000", sale.format("9000001"))
+    assert held(first) == (Decimal(900), Decimal(0))
+    assert held(first, second) == (Decimal(700), Decimal(200))
+    # Its own balances say nothing the trades explain: it stays as printed.
+    assert held(second) == (Decimal(900), Decimal(0))
+    ds = dataset([sold], [listed])
+    ds.accounts = {a.id: a for a in (current, euro)}
+    ds.rates = {"EUR": [(date(2026, 11, 1), Decimal(50))]}
+    assert next(h for h in holdings(ds) if h.label == euro.label).note.endswith(
+        "12.11.2026 tarihinde 400,00 EUR bozduruldu (Test Garanti TL belgesi gösteriyor), bakiyeden düşüldü (geçici: bu "
+        "hesabın belgesi gelince kesinleşir)"
+    )
 
 
 def test_a_balance_tells_the_own_transfers_sent_to_its_account_or_bank_after_its_day():

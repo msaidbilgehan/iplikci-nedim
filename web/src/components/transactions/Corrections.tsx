@@ -22,7 +22,14 @@ import { SplitEditor } from "./SplitEditor";
 const NECESSITIES: readonly Necessity[] = ["required", "optional", "unnecessary", "unknown"];
 // The ways the ledger resolves a transfer from what it could find (app/annotate): the category the user gives such a
 // row decides where it counts as well. A card's purchase and an own transfer the ledger knows keep their kind.
-const WORKED_OUT: ReadonlySet<TransferStep> = new Set(["rule", "like_named", "uncovered_bank", "person", "income"]);
+const WORKED_OUT: ReadonlySet<TransferStep> = new Set([
+  "rule",
+  "like_named",
+  "card_asked",
+  "uncovered_bank",
+  "person",
+  "income",
+]);
 const MAX_TAGS = 20;
 const FIELD = [
   "min-h-11 rounded-md border px-3 text-sm",

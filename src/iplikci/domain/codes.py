@@ -330,6 +330,7 @@ class TransferStep(StrEnum):
     RULE = "rule"  # a rule names the party or the purpose
     LIKE_NAMED = "like_named"  # the same receiving bank and amount as a payment a rule names
     PAIRED = "paired"  # an opposite row of the same amount in another own account, a few days apart
+    CARD_ASKED = "card_asked"  # to the bank of a card whose newest statement asks exactly as much, in its days
     UNCOVERED_BANK = "uncovered_bank"  # to a bank where the user has an account, on a day its statements leave out
     PERSON = "person"  # none of these, money out: sent to a person
     INCOME = "income"  # none of these, money in

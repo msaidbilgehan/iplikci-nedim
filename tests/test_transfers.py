@@ -5,7 +5,17 @@ from decimal import Decimal
 
 import pytest
 
-from iplikci.analysis import Own, _rates, _resolve_transfers, _to_tl, build, own_sides
+from iplikci.analysis import (
+    Own,
+    PaidCard,
+    _rates,
+    _resolve_transfers,
+    _to_tl,
+    build,
+    card_payments_after,
+    own_sides,
+    paid_cards,
+)
 from iplikci.categorize import Categorizer
 from iplikci.domain.codes import AccountType, CategoryReason, TransactionKind, TransferStep
 from iplikci.domain.models import Account, ParseResult, Statement, Transaction
@@ -489,3 +499,154 @@ def test_a_payment_that_names_its_card_is_that_cards_alone():
     unnamed = payment(day, 500, "garanti-1234567", "out-other")
     sides = own_sides([naming("1234"), unnamed, first], cards)
     assert "out-1234" not in sides and sides["in-9999"].fingerprint == "out-other"
+
+
+# --- which card a payment went to ---------------------------------------------------------------------------------
+
+
+def card(number: str, bank: str = "TEB") -> Account:
+    return Account(number, f"{bank} •{number}", bank, AccountType.CREDIT_CARD, number=number)
+
+
+def asking(number: str, cut: date, total: int, minimum: int | None = None, *rows: Transaction) -> Statement:
+    """A card's statement, due ten days after its cut."""
+    return Statement(
+        number,
+        cut,
+        "TRY",
+        f"{number}-{cut}",
+        None,
+        Decimal(total),
+        list(rows),
+        due_date=date.fromordinal(cut.toordinal() + 10),
+        minimum_payment=None if minimum is None else Decimal(minimum),
+    )
+
+
+def paying(day: date, amount: int, text: str, account: str = "teb-111222333") -> Transaction:
+    found = payment(day, amount, account, f"{account}-{day}-{amount}-{text}")
+    found.description = text
+    return found
+
+
+def went_to(rows: list[Transaction], statements: list[Statement], *cards: Account) -> dict[int, str]:
+    """The card each payment went to, by its amount."""
+    accounts = ACCOUNTS | {a.id: a for a in cards}
+    paid = paid_cards(rows, statements, accounts)
+    return {int(t.amount): paid[t.fingerprint].card for t in rows if t.fingerprint in paid}
+
+
+def test_a_payment_went_to_the_card_its_row_names_and_to_no_other_at_the_bank():
+    """A payment to one of two cards at a bank lowered what both ask until the last review of 1.3.0."""
+    cards = card("1234"), card("9999")
+    day = date(2026, 11, 16)
+    named = paying(day, 8000, "545616******9999 no.lu Kredi Kartına Ödenen Tutar")
+    unknown = paying(day, 700, "545616******7777 no.lu Kredi Kartına Ödenen Tutar")  # of a card no document tells
+    asks = [asking("1234", date(2026, 11, 8), 20000), asking("9999", date(2026, 11, 8), 8000)]
+    assert went_to([named, unknown], asks, *cards) == {8000: "9999"}
+    accounts = ACCOUNTS | {a.id: a for a in cards}
+    paid = paid_cards([named, unknown], asks, accounts)
+    assert card_payments_after([named, unknown], paid, "9999", date(2026, 11, 8)) == [named]
+    assert card_payments_after([named, unknown], paid, "1234", date(2026, 11, 8)) == []
+
+
+def test_a_payment_that_names_no_card_went_to_the_one_that_asks_as_much():
+    first, second, other = card("1234"), card("9999"), card("5555", "QNB")
+    asks = [
+        asking("1234", date(2026, 11, 8), 20000, 4000),
+        asking("9999", date(2026, 11, 8), 8000),
+        asking("5555", date(2026, 11, 8), 6500),
+    ]
+    text = "KREDİ KARTI ÖDEME"
+
+    def paid(*amounts: int, on: tuple[Account, ...] = (first, second)) -> dict[int, str]:
+        rows = [paying(date(2026, 11, 15 + n), amount, text) for n, amount in enumerate(amounts)]
+        return went_to(rows, [s for s in asks if s.account in {a.id for a in on}], *on)
+
+    assert paid(8000) == {8000: "9999"}  # its balance
+    assert paid(4000) == {4000: "1234"}  # its minimum payment
+    assert paid(3000) == {3000: "1234"}  # no card asks it: one of the bank's that asks more took it, the first due
+    # What a card still asks goes down as it is paid: the second payment is not the first card's again.
+    assert paid(8000, 5000, 15000) == {8000: "9999", 5000: "1234", 15000: "1234"}
+    assert paid(30000) == {}  # more than any of them asks
+    assert paid(5000, on=(first,)) == {5000: "1234"}  # the bank's only card
+    # No card at the paying account's bank: only what another bank's card asks to the cent.
+    assert paid(6500, 700, on=(other,)) == {6500: "5555"}
+
+
+def test_a_payment_the_cards_statement_shows_counts_from_its_day_there():
+    # Paid late on the cut day: the account booked it the day after, the card's own statement on the day itself.
+    onto = payment(date(2026, 11, 8), -8000, "1234", "onto")
+    out = paying(date(2026, 11, 9), 8000, "5456 16** **** 1234 NO.LU KARTA ÖDEME")
+    accounts = ACCOUNTS | {"1234": card("1234")}
+    paid = paid_cards([onto, out], [asking("1234", date(2026, 11, 8), 500, None, onto)], accounts)
+    assert paid == {out.fingerprint: PaidCard("1234", date(2026, 11, 8))}
+    assert card_payments_after([onto, out], paid, "1234", date(2026, 11, 8)) == []
+
+
+def test_two_cards_paid_as_much_on_one_day_keep_their_own_banks_payment():
+    day = date(2026, 3, 15)
+    cards = {number: card(number, bank) for number, bank in (("1234", "QNB"), ("9999", "TEB"))}
+    out = payment(day, 500, "teb-111222333", "out")
+    onto = [payment(day, -500, "1234", "qnb"), payment(date(2026, 3, 17), -500, "9999", "teb")]
+    assert own_sides([out, *onto], ACCOUNTS | cards)["out"].fingerprint == "teb"
+
+
+def ledger(cat, *results: ParseResult):
+    docs = [(Document(f"{i}.pdf", "test", b"", f"sha{i}"), r, None) for i, r in enumerate(results)]
+    return build(docs, cat, {"ad_soyad": "ÖRNEK İSİM SOYADOĞLU"})
+
+
+def moves(end: date, *rows: Transaction) -> ParseResult:
+    account = ACCOUNTS["teb-111222333"]
+    made = Statement(account.id, end, "TRY", "teb.xls", None, Decimal(10000), list(rows), start=date(2026, 9, 1))
+    return ParseResult("liste", accounts=[account], statements=[made])
+
+
+def of_card(account: Account, *statements: Statement) -> ParseResult:
+    return ParseResult("ekstre", accounts=[account], statements=list(statements))
+
+
+def test_a_transfer_in_the_users_name_is_the_payment_the_cards_statement_shows(cat):
+    """Told by a FAST to the user's own name and by the card's statement, it was counted twice."""
+    sent = cand(date(2026, 11, 3), "FAST", Decimal(8000), counterparty="ÖRNEK İSİM SOYADOĞLU")
+    onto = Transaction(date(2026, 11, 3), "Ödeme", Decimal(-8000), TransactionKind.CARD_PAYMENT, "5555")
+    qnb = card("5555", "QNB")
+    ds = ledger(cat, moves(date(2026, 11, 10), sent), of_card(qnb, asking("5555", date(2026, 11, 8), 2000, None, onto)))
+    out, inc = sorted(ds.transactions, key=lambda t: -t.amount)
+    assert (out.kind, out.reason.transfer) == (TransactionKind.OWN_TRANSFER, TransferStep.OWN_NAME)
+    assert (inc.kind, inc.reason.transfer) == (TransactionKind.OWN_TRANSFER, TransferStep.PAIRED)
+    assert (out.reason.pair, inc.reason.pair) == (inc.fingerprint, out.fingerprint)
+    assert ds.paid_cards == {out.fingerprint: PaidCard("5555", date(2026, 11, 3))}
+
+
+def test_a_payment_to_a_cards_bank_of_what_its_newest_statement_asks_paid_the_card(cat):
+    """TEB prints a payment to another bank's card with that bank's name alone. Until the card's next statement shows
+    it the row read as money sent to a person, and the card was asked for again."""
+    qnb = card("5555", "QNB")
+
+    def told(day: date, amount: int, *later: Statement, text: str = "QNB BANK A.Ş.", who: str = "") -> Transaction:
+        statements = [asking("5555", date(2026, 11, 8), 8000, 3200), *later]
+        row = cand(day, text, Decimal(amount), counterparty=who)
+        ds = ledger(cat, moves(date(2026, 11, 30), row), of_card(qnb, *statements))
+        [found] = [t for t in ds.transactions if t.amount == amount and t.account == "teb-111222333"]
+        assert (found.fingerprint in ds.paid_cards) == bool(found.reason.card)
+        return found
+
+    for amount in (8000, 3200):  # the balance, the minimum payment
+        found = told(date(2026, 11, 18), amount)
+        assert (found.kind, found.reason.transfer, found.reason.card) == (
+            TransactionKind.OWN_TRANSFER,
+            TransferStep.CARD_ASKED,
+            "5555",
+        )
+    # Another amount, another bank, or a day long after the due date tells of no card.
+    assert told(date(2026, 11, 18), 5000).kind == TransactionKind.P2P_TRANSFER
+    assert told(date(2026, 11, 18), 8000, text="AKBANK T.A.Ş.").kind == TransactionKind.P2P_TRANSFER
+    assert told(date(2026, 11, 24), 8000).kind == TransactionKind.P2P_TRANSFER
+    # A transfer in the user's name keeps its own sign, and says the card too.
+    named = told(date(2026, 11, 18), 8000, text="FAST", who="ÖRNEK İSİM SOYADOĞLU")
+    assert (named.reason.transfer, named.reason.card) == (TransferStep.OWN_NAME, "5555")
+    # The card's next statement is in and does not show it: it went elsewhere.
+    after = asking("5555", date(2026, 12, 8), 16000)
+    assert told(date(2026, 11, 18), 8000, after).kind == TransactionKind.P2P_TRANSFER

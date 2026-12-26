@@ -18,7 +18,7 @@ from enum import StrEnum
 from typing import Any, cast
 
 from .. import asked
-from ..analysis import ReceiptLine, own_sides
+from ..analysis import ReceiptLine
 from ..categorize import DEFAULT_RULES, Categorizer, RuleSet
 from ..domain.codes import (
     DEFAULT_EXPENSE_KINDS,
@@ -310,7 +310,7 @@ def every_row(a: Analysis) -> list[RowView]:
     """The counted rows and the excluded ones, oldest first."""
     rows = Rows(a.dataset)
     accounts = a.dataset.accounts
-    sides = own_sides(a.dataset.transactions, accounts)
+    sides = a.dataset.sides
 
     def counted(t: Transaction) -> RowView:
         row = view(t, certainty_of(t), saving=saving_of(t, accounts))
@@ -713,7 +713,7 @@ def _pair(a: Analysis, t: Transaction, rows: Rows) -> RowView | None:
     if t.reason.pair:
         found = rows.find(t.reason.pair)
         return found.view if found is not None else None
-    other = own_sides(a.dataset.transactions, a.dataset.accounts).get(t.fingerprint)
+    other = a.dataset.sides.get(t.fingerprint)
     return view(other, certainty_of(other)) if other is not None else None
 
 

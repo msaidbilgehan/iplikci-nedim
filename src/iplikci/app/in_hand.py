@@ -32,7 +32,7 @@ from ..categorize import FX_CATEGORY
 from ..domain.codes import AccountType, PaymentKind, TransactionKind
 from ..domain.models import Transaction
 from ..domain.text import fold
-from ..forecast import BANK_TYPES, CARD_PAYMENTS, Forecast, card_paid, is_outside
+from ..forecast import BANK_TYPES, Forecast, is_outside
 from ..insights import SAVINGS_ACCOUNTS
 from ..upcoming import Due
 from . import now, outlook, reach
@@ -212,20 +212,20 @@ def _within(rows: Iterable[Transaction], held: set[str], by_print: dict[str, Tra
 
 
 def _told(ds: Dataset, rows: Iterable[Transaction]) -> list[Move]:
-    """The rows as moves. The own transfers whose other side the ledger could not tell are one move a day, what they
-    come to: two halves of one transfer (a fee between them) are nothing, a deposit emptied without a row of its own
-    is money that came in."""
-    card_of = card_paid(ds)
+    """The rows as moves; what paid a card is told by the card, a transfer from another bank too. The own transfers
+    whose other side the ledger could not tell are one move a day, what they come to: two halves of one transfer (a
+    fee between them) are nothing, a deposit emptied without a row of its own is money that came in."""
     found: list[Move] = []
     own: dict[date, list[Transaction]] = {}
     for t in rows:
-        if t.kind == TransactionKind.OWN_TRANSFER and not _is_trade(t):
+        paid = ds.paid_cards.get(t.fingerprint)
+        if t.kind == TransactionKind.OWN_TRANSFER and paid is None and not _is_trade(t):
             own.setdefault(t.date, []).append(t)
             continue
         kind = MoveKind.CURRENCY if _is_trade(t) else _KINDS.get(t.kind, MoveKind.SPENDING)
         title = t.merchant or t.counterparty or t.description
-        if t.kind in CARD_PAYMENTS and (card := card_of(t)):
-            title = ds.accounts[card].label
+        if paid is not None:
+            kind, title = MoveKind.CARD, ds.accounts[paid.card].label
         link = Link(Screen.TRANSACTION, t.fingerprint) if t.fingerprint else None
         found.append(Move(t.date, kind, title, t.amount, t.account, False, row=t.fingerprint, link=link))
     for day, transfers in own.items():
@@ -406,10 +406,10 @@ def in_hand(a: Analysis, today: date, counted: Counted = Counted.ALL) -> InHand:
         # What today brings and asks for is still to come: today stands before it, as where the documents reach it.
         days[-1] = (today, days[-1][1] + sum((m.amount for m in ahead if m.day == today), ZERO))
     days += [(day, value) for day, value in line if today < day <= end]
-    lasting = [(day, value) for day, value in days if today <= day <= last]
-    if last == today:  # the income comes today or tomorrow: what today asks for is paid from what there is
-        asked_today = sum((m.amount for m in ahead if m.day == today and m.amount > 0), ZERO)
-        lasting.append((today, lasting[-1][1] - asked_today))
+    # Tonight is a day's end too, once what is expected today is paid: it may be the least there is before a small
+    # income of tomorrow. The income that carries the month is not there to pay what the days before it ask.
+    tonight = line[0][1] + (income.amount if income is not None and income.day == today else ZERO)
+    lasting = [*((day, value) for day, value in days if today <= day <= last), (today, tonight)]
     left_day, left = min(lasting, key=lambda point: point[1])
     return InHand(
         today=today,

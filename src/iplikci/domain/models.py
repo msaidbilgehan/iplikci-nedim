@@ -61,6 +61,7 @@ class Reason:
     layer: str = ""  # the name of the rule file it is in (categorize.RuleSet.name)
     transfer: TransferStep | None = None  # how a row moving money to or from someone unnamed was resolved
     pair: str = ""  # PAIRED: the opposite row's fingerprint; LIKE_NAMED: the fingerprint of the payment it is like
+    card: str = ""  # an own transfer without another side: the card whose newest statement asks exactly as much
     # A foreign account's row: the TL rate it was valued at (docs/domain/ledger.md, "Kur çevirisi"), the day that rate
     # is of (the row that printed it, or the providers' bulletin), where it comes from, and the row's amount in the
     # account's currency, which the rate turned into TL.
