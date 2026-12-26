@@ -11,14 +11,19 @@ const FIRST = 11;
 // The kinds the program keeps for itself or that no purchase has.
 const NOT_CHOSEN = new Set(["Banka & Finans", "Birikim & Yatırım"]);
 
-/** The categories, the most spent in the last month first; the rest in the rule file's order. */
+/**
+ * The categories, the most spent in the last month first; the rest in the rule file's order. None until that month is
+ * known: buttons that change places while one is being pressed are pressed wrong.
+ */
 function useOrdered(): { first: Category[]; rest: Category[] } | null {
   const rules = useCategoryRules().data;
-  const months = useMonthEnds().data;
-  const last = months?.months.find((month) => month.status !== "running")?.month ?? "";
-  const lines = useMonthEnd(last, last !== "").data?.lines;
+  const months = useMonthEnds();
+  const last = months.data?.months.find((month) => month.status !== "running")?.month ?? "";
+  const end = useMonthEnd(last, last !== "");
+  const lines = end.data?.lines;
+  const isSettled = !months.isPending && (last === "" || !end.isPending); // one that failed leaves the file's order
   return useMemo(() => {
-    if (!rules) {
+    if (!rules || !isSettled) {
       return null;
     }
     const known = new Map(rules.categories.map((category) => [category.name, category]));
@@ -28,7 +33,7 @@ function useOrdered(): { first: Category[]; rest: Category[] } | null {
     const usual = rules.categories.filter((category) => !NOT_CHOSEN.has(category.group));
     const first = [...new Set([...used, ...usual])].slice(0, FIRST);
     return { first, rest: rules.categories.filter((category) => !first.includes(category)) };
-  }, [rules, lines]);
+  }, [rules, lines, isSettled]);
 }
 
 interface CategoriesProps {

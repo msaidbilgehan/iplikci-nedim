@@ -415,7 +415,7 @@ describe("bir hareket", () => {
     const user = userEvent.setup();
     await user.click(within(await detail()).getByRole("button", { name: "Değiştir: Örnek Market ne sayılsın?" }));
     const menu = await screen.findByRole("dialog", { name: "Örnek Market ne sayılsın?" });
-    const [first] = within(menu).getAllByRole("button");
+    const [first] = within(await within(menu).findByRole("group")).getAllByRole("button");
     const category = first!.textContent;
     await user.click(first!);
     await waitFor(() =>
@@ -453,7 +453,7 @@ describe("bir hareket", () => {
     const choose = async (): Promise<void> => {
       await user.click(within(await detail()).getByRole("button", { name: "Değiştir: Örnek Market ne sayılsın?" }));
       const menu = await screen.findByRole("dialog", { name: "Örnek Market ne sayılsın?" });
-      await user.click(within(menu).getAllByRole("button")[0]!);
+      await user.click(within(await within(menu).findByRole("group")).getAllByRole("button")[0]!);
     };
     // Its own kind stands above any rule: it goes first, or the rule would seem to change nothing.
     await choose();
@@ -478,7 +478,7 @@ describe("bir hareket", () => {
     await user.click(within(await detail()).getByRole("button", { name: "Değiştir: Örnek Market ne sayılsın?" }));
     const menu = await screen.findByRole("dialog", { name: "Örnek Market ne sayılsın?" });
     await user.click(within(menu).getByRole("checkbox", { name: "Yalnız bu hareket" }));
-    const [first] = within(menu).getAllByRole("button");
+    const [first] = within(await within(menu).findByRole("group")).getAllByRole("button");
     const category = first!.textContent;
     await user.click(first!);
     await waitFor(() => expect(sent).toEqual([{ category }]));
