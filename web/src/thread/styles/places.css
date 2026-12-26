@@ -71,8 +71,8 @@
 .documents .say {
   padding-bottom: 1.5rem;
 }
-.documents h1 {
-  max-width: 44rem;
+.documents .say {
+  max-width: 56rem;
 }
 .button.main.on-field.small-main {
   min-height: 2.75rem;
@@ -84,7 +84,7 @@
 }
 .coverage {
   display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
+  grid-template-columns: 13rem minmax(0, 1fr);
 }
 .coverage > ul {
   list-style: none;
@@ -149,6 +149,22 @@
 }
 .checked svg {
   margin-top: 0.125rem;
+}
+
+/* A document and beside it the rows read from it. */
+.paper-one .title {
+  justify-content: flex-start;
+}
+.paper-and-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+.read-rows {
+  max-height: 72vh;
+  padding-inline: 0.75rem;
+  overflow-y: auto;
 }
 
 /* Adding documents. */
@@ -328,6 +344,13 @@
     padding-inline-start: 2px;
     font-size: min(0.6875rem, 3vw);
     white-space: nowrap;
+  }
+  .paper-and-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .read-rows {
+    max-height: none;
+    padding-inline: 0;
   }
   .settings .line {
     grid-template-columns: 1fr auto;

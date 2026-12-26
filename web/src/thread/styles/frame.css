@@ -239,6 +239,9 @@
     display: inline-flex;
     align-items: center;
   }
+  .say p .on-field-link {
+    display: inline; /* a word of its sentence */
+  }
   .on-field-button.square {
     width: 44px;
     height: 44px;

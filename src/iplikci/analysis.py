@@ -120,6 +120,8 @@ class Dataset:
     groups: list[str]  # in color-slot order, "Diğer" last
     categories: dict[str, str]  # category -> group, in rule-file order
     coverage: dict[str, dict[str, float]] = field(default_factory=dict)
+    # The covered days behind coverage, account by account, as unbroken stretches: their first and their last day.
+    stretches: dict[str, list[tuple[date, date]]] = field(default_factory=dict)
     warnings: list[str] = field(default_factory=list)
     rates: dict[str, list[tuple[date, Decimal]]] = field(default_factory=dict)  # currency -> (date, TRY rate)
     ended: dict[str, str] = field(default_factory=dict)  # folded merchant -> last month (the rules' `_biten`)
@@ -524,6 +526,20 @@ def _coverage(days: dict[str, set[date]]) -> dict[str, dict[str, float]]:
             months[f"{y:04d}-{m:02d}"] = round(n / length, 3)
             y, m = (y, m + 1) if m < 12 else (y + 1, 1)
         result[account] = months
+    return result
+
+
+def _stretches(days: Mapping[str, set[date]]) -> dict[str, list[tuple[date, date]]]:
+    """Each account's covered days as unbroken stretches, the oldest first."""
+    result: dict[str, list[tuple[date, date]]] = {}
+    for account, covered in days.items():
+        found: list[tuple[date, date]] = []
+        for day in sorted(covered):
+            if found and day - found[-1][1] == timedelta(days=1):
+                found[-1] = (found[-1][0], day)
+            else:
+                found.append((day, day))
+        result[account] = found
     return result
 
 
@@ -1479,6 +1495,7 @@ def build(
         groups=categorizer.groups,
         categories=categorizer.categories,
         coverage=_coverage(days),
+        stretches=_stretches(days),
         warnings=warnings,
         rates={cur: sorted(found) for cur, found in rates.items()},
         ended=categorizer.ended,

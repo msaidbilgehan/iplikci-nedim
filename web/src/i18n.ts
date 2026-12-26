@@ -45,6 +45,7 @@ import monthEnd from "./locales/tr/monthEnd.json";
 import months from "./locales/tr/months.json";
 import moves from "./locales/tr/moves.json";
 import notifications from "./locales/tr/notifications.json";
+import papers from "./locales/tr/papers.json";
 import regular from "./locales/tr/regular.json";
 import rules from "./locales/tr/rules.json";
 import settings from "./locales/tr/settings.json";
@@ -67,6 +68,7 @@ export const resources = {
     asks,
     balances,
     regular,
+    papers,
     glossary,
     charts,
     feed,

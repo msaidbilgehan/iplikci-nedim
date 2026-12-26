@@ -19,6 +19,7 @@ class Cover:
     account: str
     closed: bool
     shares: tuple[float, ...]  # one per month of the coverage: the share of its days covered, 0 to 1
+    stretches: tuple[tuple[date, date], ...]  # the covered days themselves, unbroken stretches, the oldest first
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +58,7 @@ def coverage(ds: Dataset, labels: Mapping[str, str]) -> Coverage:
     months = tuple(span(min(min(m) for m in covered.values()), max(max(m) for m in covered.values())))
     gone = closed(last_seen(ds), ds.closed)
     found = [
-        Cover(account, account in gone, tuple(cover.get(m, 0.0) for m in months)) for account, cover in covered.items()
+        Cover(account, account in gone, tuple(cover.get(m, 0.0) for m in months), tuple(ds.stretches.get(account, ())))
+        for account, cover in covered.items()
     ]
     return Coverage(months, sorted(found, key=lambda c: (c.closed, fold(labels.get(c.account, c.account)))))

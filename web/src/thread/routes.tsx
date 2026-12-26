@@ -15,12 +15,12 @@ const Moves = lazy(() => import("./moves/Moves"));
 const Months = lazy(() => import("./months/Months"));
 const Accounts = lazy(() => import("./accounts/Accounts"));
 const Regular = lazy(() => import("./regular/Regular"));
+const Papers = lazy(() => import("./papers/Papers"));
+const Paper = lazy(() => import("./papers/Paper"));
 
 const FeedPage = lazy(() => import("../pages/FeedPage"));
 const SystemPage = lazy(() => import("../pages/SystemPage"));
-const DocumentsPage = lazy(() => import("../pages/DocumentsPage"));
 const AddDocumentsPage = lazy(() => import("../pages/AddDocumentsPage"));
-const DocumentPage = lazy(() => import("../pages/DocumentPage"));
 const CalendarPage = lazy(() => import("../pages/CalendarPage"));
 const InsightsPage = lazy(() => import("../pages/InsightsPage"));
 const FxPage = lazy(() => import("../pages/FxPage"));
@@ -51,8 +51,8 @@ export const routes: RouteObject[] = [
       { path: "islemler", element: <Moves /> },
       kept("sistem", "settings", <SystemPage />),
       kept("belge-ekle", "papers", <AddDocumentsPage />),
-      kept("belgeler", "papers", <DocumentsPage />),
-      kept("belgeler/:id", "papers", <DocumentPage />),
+      { path: "belgeler", element: <Papers /> },
+      { path: "belgeler/:id", element: <Paper /> },
       { path: "abonelikler", element: <Regular /> },
       kept("takvim", "moves", <CalendarPage />),
       kept("degerlendirme", "months", <InsightsPage />),

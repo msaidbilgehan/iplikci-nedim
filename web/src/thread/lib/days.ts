@@ -87,7 +87,9 @@ export function stretch(from: string, to: string, today?: string): string {
   if (from === to) {
     return dayName(from, today);
   }
-  return monthOf(from) === monthOf(to) ? `${dateOf(from)}–${dayName(to, today)}` : `${dayName(from)} – ${dayName(to, today)}`;
+  return monthOf(from) === monthOf(to)
+    ? `${dateOf(from)}–${dayName(to, today)}`
+    : `${dayName(from, today)} – ${dayName(to, today)}`;
 }
 
 export { addDays, daysBetween };

@@ -57,14 +57,23 @@ class FreshnessOut(BaseModel):
     expected: date | None  # when its next statement is due: a card's next cut, a brokerage statement's month end
     late: bool  # that day passed days ago without it: five days for a card, ten for a brokerage statement
     missing: list[str]  # months inside its statements they cover only partly or not
+    unmailed: bool  # a card whose bank does not e-mail its statements: the user sends them
     note: str
     link: LinkOut
+
+
+class StretchOut(BaseModel):
+    """Days in a row, the first and the last one both among them."""
+
+    start: date
+    end: date
 
 
 class CoverOut(BaseModel):
     account: AccountRefOut
     closed: bool  # its documents stopped 180 days before the newest, or the user closed it
     shares: list[str]  # one per month: the share of its days its statements and lists cover, a decimal ("0.452")
+    stretches: list[StretchOut]  # those days themselves, the oldest first
     link: LinkOut
 
 
@@ -338,6 +347,7 @@ def freshness_out(f: accounts.Freshness, labels: dict[str, str]) -> FreshnessOut
         expected=f.expected,
         late=f.late,
         missing=list(f.missing),
+        unmailed=f.unmailed,
         note=f.note,
         link=_link(f.link),
     )
@@ -598,6 +608,7 @@ def account_coverage(request: Request) -> CoverageOut:
                 account=account_ref(c.account, labels),
                 closed=c.closed,
                 shares=[_share(share) for share in c.shares],
+                stretches=[StretchOut(start=start, end=end) for start, end in c.stretches],
                 link=_link(Link(Screen.ACCOUNT, c.account)),
             )
             for c in found.accounts

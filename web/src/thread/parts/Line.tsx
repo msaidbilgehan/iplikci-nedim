@@ -13,6 +13,7 @@ interface LineProps {
   when?: string | undefined;
   isWhenSaid?: boolean; // the line above has the same day: it stands once for the eye, on every line for the ear
   before?: ReactNode; // what the line begins with: a box to choose it
+  after?: ReactNode; // what it ends with where there is no amount: the way a document came
   sub?: string | undefined; // a second line under the name
   extra?: string | undefined; // beside the name where there is room
   cols?: readonly [string, string] | undefined; // on a wide window, columns instead of the second line
@@ -31,6 +32,7 @@ export function Line({
   when,
   isWhenSaid = false,
   before,
+  after,
   sub,
   extra,
   cols,
@@ -70,6 +72,7 @@ export function Line({
       {hint ? <span className="hint">{hint}</span> : null}
       {amount && hasTally && !incoming && amount.currency === "TRY" ? <Tally minor={amount.minor} tone={tone} /> : null}
       {amount ? <Amount value={amount} incoming={incoming} /> : null}
+      {after}
     </li>
   );
 }

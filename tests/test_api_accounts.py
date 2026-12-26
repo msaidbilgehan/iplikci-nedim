@@ -261,6 +261,7 @@ def test_the_coverage_gives_each_accounts_months_as_its_statements_cover_them_th
     current, gone = found["accounts"]
     assert (current["account"]["id"], current["closed"]) == (CURRENT, False)
     assert current["shares"] == ["0"] * 9 + ["1"]
+    assert current["stretches"] == [{"start": "2026-10-01", "end": "2026-10-31"}]
     assert current["link"] == {"screen": "account", "id": CURRENT, "query": {}}
     assert (gone["account"]["id"], gone["closed"]) == ("teb-111111111", True)
     assert gone["shares"] == ["1", "1", "0.484"] + ["0"] * 7  # 15 of March's 31 days

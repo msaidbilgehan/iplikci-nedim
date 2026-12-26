@@ -5,7 +5,7 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from iplikci.analysis import Quiet, _coverage, _link_foreign_currency, build, covered_days
+from iplikci.analysis import Quiet, _coverage, _link_foreign_currency, _stretches, build, covered_days
 from iplikci.app.analysis import document_gaps
 from iplikci.categorize import Categorizer
 from iplikci.domain.codes import AccountType, TransactionKind
@@ -75,6 +75,11 @@ def test_coverage_marks_missing_months():
     assert cov["2024-02"] == 1.0  # 8 Jan – 7 Feb and 8 Feb – 7 Mar cover February
     assert 0 < cov["2024-04"] < 1  # 8 Apr – 7 May only
     assert cov["2024-01"] < 1
+
+
+def test_the_covered_days_break_where_a_statement_is_missing():
+    days = covered_days(_statements((0, 100), (100, 250), (900, 1000)))
+    assert _stretches(days)["a"] == [(date(2024, 1, 8), date(2024, 3, 7)), (date(2024, 4, 8), date(2024, 5, 7))]
 
 
 def test_coverage_bridges_months_without_activity():

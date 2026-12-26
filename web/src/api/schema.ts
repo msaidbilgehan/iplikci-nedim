@@ -505,6 +505,7 @@ export interface CoverOut {
   account: AccountRefOut;
   closed: boolean;
   shares: string[];
+  stretches: StretchOut[];
   link: LinkOut;
 }
 
@@ -944,6 +945,7 @@ export interface FreshnessOut {
   expected: string | null;
   late: boolean;
   missing: string[];
+  unmailed: boolean;
   note: string;
   link: LinkOut;
 }
@@ -2444,6 +2446,12 @@ export interface StepOut {
   title: string;
   text: string;
   monthly: MoneyOut | null;
+}
+
+/** Days in a row, the first and the last one both among them. */
+export interface StretchOut {
+  start: string;
+  end: string;
 }
 
 export interface SubscriptionsOut {
