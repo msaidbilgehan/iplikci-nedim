@@ -384,6 +384,30 @@ describe("what waits for the user", () => {
     );
   });
 
+  it("leaves the question opened meanwhile open when an answer's work is done", async () => {
+    let answer = (): void => undefined;
+    server.use(
+      http.post("/api/todos/ignored", async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    open();
+    const list = await needs();
+    await user.click(within(list).getByRole("button", { name: /için son gün/ }));
+    await user.click(within(list).getByRole("button", { name: "Ödedim" }));
+    const others = within(list).getAllByRole("button", { expanded: false });
+    const last = others.at(-1)!;
+    await user.click(last);
+    expect(last).toHaveAttribute("aria-expanded", "true");
+    answer();
+    await said(/ödendi sayıldı/);
+    expect(last).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("undoes nothing by half: a question that cannot be asked again keeps what was done for it", async () => {
     const done: string[] = [];
     let isAway = false;

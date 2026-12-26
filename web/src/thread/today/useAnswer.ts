@@ -42,7 +42,9 @@ export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
       say(t("failed", { error: reasonOf(error) }));
       return;
     }
-    onGone(true);
+    if (isTyped) {
+      onGone(true); // once: leaving opens the next question, which another may have taken the place of by now
+    }
     say(said, async () => {
       onGone(false); // the service lists it again only once both are taken back
       await settled(false); // first: were this to fail after the other, what was done would be undone and not asked again
