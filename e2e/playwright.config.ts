@@ -17,6 +17,8 @@ export default defineConfig({
   // test beside it changes the rules the service rebuilds its analysis and every page waits for it, and a busy
   // machine or a shared CI runner is slower again: the default 30 seconds failed tests that pass.
   timeout: 90_000,
+  // What a page shows is waited for as long as its loading is: on a slow machine its code alone takes over five seconds.
+  expect: { timeout: 15_000 },
   reporter: process.env.CI ? "github" : "list",
   use: {
     baseURL: BASE_URL,
