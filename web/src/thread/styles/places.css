@@ -330,6 +330,11 @@
 .news ul {
   list-style: none;
 }
+.news .after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
 .news li {
   display: grid;
   grid-template-columns: 4rem minmax(0, 1fr);

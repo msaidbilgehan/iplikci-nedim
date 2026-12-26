@@ -68,6 +68,381 @@
   display: grid;
   gap: 1.75rem;
 }
+/* The document's own lines round the one that is meant: the end of the thread. */
+.proof [role="region"] {
+  max-height: 16rem;
+  border-radius: 4px;
+}
+.back {
+  margin-bottom: 1rem;
+}
+.back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin-inline-start: -0.375rem;
+  text-decoration: none;
+}
+.end {
+  padding-top: 0.5rem;
+}
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  min-height: 2.5rem;
+  margin-block: -0.75rem -1.25rem;
+}
+.list-head > .button {
+  margin-inline-start: auto;
+}
+/* What a month's documents have yet to add, under its name. */
+.still {
+  margin: -0.25rem 0 0.5rem;
+}
+
+/* Several rows at once: a box before each, and what to do with them at the bottom of the window. */
+.pick {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 2.5rem;
+  margin-inline-start: -0.25rem;
+}
+.pick input {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--main);
+}
+.several {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--side-gap));
+  min-width: min(34rem, calc(100% - 2 * var(--side-gap)));
+  margin: 0 var(--side-gap) 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--corner-big);
+  background: var(--paper);
+  box-shadow: var(--float);
+}
+.kept-list {
+  margin-top: 0.375rem;
+  padding-top: 0.375rem;
+  border-top: 1px solid var(--hairline);
+}
+.kept-list > .small {
+  padding: 0.25rem 0.75rem;
+}
+.kept-list > div {
+  display: flex;
+  align-items: center;
+}
+.kept-list a {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  overflow: hidden;
+  border-radius: var(--corner);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kept-list button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--corner);
+  color: var(--ink-2);
+}
+
+/* The head of the list: what was found, the one search box, the year as a line. */
+.moves {
+  padding: 1.25rem var(--side-gap) 0;
+}
+.moves-say {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 34rem);
+  gap: 1rem 3rem;
+  align-items: start;
+}
+.moves h1 {
+  font-size: 2.25rem;
+}
+.find {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding-inline: 0.875rem;
+  border-radius: var(--corner);
+  background: var(--on);
+  color: #10211f;
+}
+.find input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  border: 0;
+  background: none;
+  font-size: 1.125rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+:root[data-look="thread"] .find input {
+  outline: none;
+}
+.find input::placeholder {
+  color: #5a6d6a;
+  opacity: 1;
+}
+.find:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.find.on-paper {
+  margin-bottom: 0.5rem;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--edge);
+  color: var(--ink);
+}
+.find.on-paper input {
+  font-size: 0.9375rem;
+}
+.find.on-paper input::placeholder {
+  color: var(--ink-2);
+}
+.find.on-paper:focus-within {
+  outline-color: var(--focus);
+}
+.tries {
+  margin-top: 0.75rem;
+}
+.tries button {
+  min-height: 1.875rem;
+  padding: 0.125rem 0.75rem;
+  box-shadow: inset 0 0 0 1px var(--field-edge);
+  color: var(--on);
+  font-size: 0.8125rem;
+}
+.tries [aria-pressed="true"] {
+  background: var(--on);
+  color: #0a4643;
+}
+.tries .set {
+  gap: 0.375rem;
+  padding-inline-end: 0.5rem;
+}
+.year {
+  margin: 1.25rem calc(-1 * var(--side-gap)) 0;
+}
+.year svg {
+  max-width: none;
+  fill: none;
+  stroke-width: 1;
+}
+.year .s-stay {
+  stroke-width: 2;
+}
+.year-line {
+  stroke: var(--field-line);
+}
+.year ol {
+  display: flex;
+  list-style: none;
+}
+.year li {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.year li button {
+  width: 100%;
+  min-height: 2rem;
+  padding-inline-start: 0.375rem;
+  border-inline-start: 1px solid var(--field-line);
+  color: var(--on-2);
+  font-size: 0.8125rem;
+}
+.year li button[aria-pressed="true"] {
+  background: var(--on);
+  color: #0a4643;
+  font-weight: 500;
+}
+.year:empty {
+  height: 7.75rem;
+}
+.years {
+  display: flex;
+  justify-content: space-between;
+  margin: -0.75rem var(--side-gap) 0.25rem;
+}
+.years :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 1.75rem;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+  text-decoration: none;
+}
+.years > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+
+/* --- one thing: a movement, an account, a payment, a document --- */
+.move {
+  display: grid;
+  gap: 1.5rem;
+}
+.move > * {
+  min-width: 0;
+}
+.move .name {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.move .sub {
+  margin-bottom: 0.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.move header {
+  display: grid;
+  gap: 0.25rem;
+}
+.move header .form {
+  margin-block: 0.75rem;
+}
+.move header .form:first-child {
+  margin-top: 0;
+}
+.big {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.5rem;
+  line-height: 1.4;
+}
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.counted {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.875rem;
+}
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.875rem;
+}
+.extras summary {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  min-height: 2.5rem;
+  color: var(--ink-2);
+  list-style: none;
+  cursor: pointer;
+}
+.extras summary::-webkit-details-marker {
+  display: none;
+}
+.extras summary svg {
+  transition: transform var(--quick);
+}
+.extras[open] summary svg {
+  transform: rotate(180deg);
+}
+.extras > div {
+  display: grid;
+  gap: 1.25rem;
+  padding-block: 0.5rem 0.25rem;
+}
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.375rem 1rem;
+}
+.facts dt {
+  color: var(--ink-2);
+}
+.facts .code {
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+}
+.form.inline {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.5rem;
+}
+.times {
+  margin-inline-start: 0.5rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.meter {
+  height: 0.75rem;
+  margin-block: 0.5rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.meter i {
+  display: block;
+  height: 100%;
+  outline: 1px solid transparent;
+  background: var(--ink);
+}
+.past {
+  margin-block: 0.75rem 0.375rem;
+  overflow: visible;
+  stroke: var(--ink-2);
+  stroke-width: 1;
+}
+.past .now {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.past text {
+  fill: var(--ink-2);
+  font-size: 12px;
+  stroke: none;
+}
+.loan,
+.course {
+  margin-block: 0.5rem;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.course {
+  width: 100%;
+  height: auto;
+  stroke-width: 1.5;
+}
 
 @media (hover: hover) {
   .year li button:not([aria-pressed="true"]):hover {
