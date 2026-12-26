@@ -83,7 +83,7 @@ function useOpen(): [open: string, line: (id: string) => { id: string; isOpen: b
   useEffect(() => {
     if (open && open !== pressed.current) {
       const line = document.getElementById(lineId(open));
-      line?.scrollIntoView({ block: "nearest", behavior: "instant" }); // its name in view, however long it is
+      line?.scrollIntoView({ block: "start", behavior: "instant" }); // what it opens may come later, under its name
       if (open !== before.current) {
         line?.querySelector("button")?.focus({ preventScroll: true }); // the link was in a line that closed
       }
