@@ -12,6 +12,6 @@ export const PORT = 8800 + (CHECKOUT.readUInt16BE(0) % 200); // never the instal
 export const BASE_URL = `http://127.0.0.1:${PORT}`;
 export const TOKEN = "uctan-uca-belirteci"; // a made-up token: the keychain is never asked
 export const STATE_DIR = join(tmpdir(), `iplikci-uctan-uca-${CHECKOUT.toString("hex").slice(0, 8)}`);
-export const STATE = join(STATE_DIR, "oturum.json"); // the browser session the login link opened
+export const STATE = join(STATE_DIR, "oturum.json"); // the browser session the login link opened, on the new interface
 export const CLASSIC_STATE = join(STATE_DIR, "oturum-eski.json"); // the same in a browser that chose the older interface
 export const RUN = join(STATE_DIR, "calisan.json"); // the service's process and data folder, for the teardown

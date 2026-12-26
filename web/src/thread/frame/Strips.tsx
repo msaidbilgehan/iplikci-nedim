@@ -1,14 +1,17 @@
-// What the whole app has to say, above every page: the service cannot be reached, the session ended, or a new version
-// of the program waits, installs or is out (ADR-0022, F21).
+// What the whole app has to say, above every page: the service cannot be reached, the session ended, a new version of
+// the program waits, installs or is out (ADR-0022, F21), or, once, that the interface is new (ADR-0027).
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useTranslation } from "react-i18next";
+import { useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router";
 
-import { useInstallUpdate, useUpdate } from "../../api/queries";
+import { useInstallUpdate, useSetup, useUpdate } from "../../api/queries";
 import type { UpdateRelease, UpdateState } from "../../api/types";
 import { ReleaseNotes } from "../../components/settings/UpdatesCard";
 import { formatClock, formatSize } from "../../lib/format";
+import { hasChosenLook, saveLook } from "../../lib/preferences";
+import { isFirstDay } from "../today/firstDay";
 import { useReach } from "./useReach";
 
 const SETTINGS = "/ayarlar";
@@ -18,7 +21,15 @@ export function Strips() {
   if (reach === "away") {
     return <Away since={since} />;
   }
-  return reach === "out" ? <Out /> : <Update />;
+  if (reach === "out") {
+    return <Out />;
+  }
+  return (
+    <>
+      <Update />
+      <Renewed />
+    </>
+  );
 }
 
 function Away({ since }: { since: number }) {
@@ -132,6 +143,43 @@ function ByHand({ release }: { release: UpdateRelease }) {
           {t("update.page")}
         </a>
       </p>
+    </section>
+  );
+}
+
+/** Said until it is read, in a browser that has not chosen an interface: this one is new, and the one before it is a
+ * press away. */
+function Renewed() {
+  const [isRead, setRead] = useState(false);
+  if (isRead || hasChosenLook()) {
+    return null;
+  }
+  return (
+    <News
+      onRead={() => {
+        saveLook("thread");
+        setRead(true);
+      }}
+    />
+  );
+}
+
+/** Not for whoever begins with this interface: the first day chooses it (today/Start), and there is no way back to tell. */
+function News({ onRead }: { onRead: () => void }) {
+  const { t } = useTranslation("frame");
+  const setup = useSetup().data;
+  if (!setup || isFirstDay(setup) || hasChosenLook()) {
+    return null;
+  }
+  return (
+    <section className="strip-news calm-news" aria-label={t("renewed.title")}>
+      <p>
+        <b>{t("renewed.title")}</b>{" "}
+        <Trans t={t} i18nKey="renewed.text" components={{ settings: <Link to={`${SETTINGS}?acik=arayuz`} /> }} />
+      </p>
+      <button type="button" className="button" onClick={onRead}>
+        {t("renewed.ok")}
+      </button>
     </section>
   );
 }

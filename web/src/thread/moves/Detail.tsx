@@ -15,6 +15,7 @@ import { exact, tl, whole } from "../lib/money";
 import { accountName } from "../lib/names";
 import { Name, Sub } from "../parts/Heading";
 import { useGiveBack } from "../parts/hooks";
+import { paperName } from "../papers/names";
 import { Line } from "../parts/Line";
 import { say } from "../parts/message";
 import { Past } from "../parts/Past";
@@ -83,7 +84,10 @@ export function Detail({ fingerprint, params, today }: DetailProps) {
       <section className="proof">
         <Sub>{t("row.proof")}</Sub>
         {printed ? (
-          <RowPreview printed={printed} fingerprint={row.split_of || row.fingerprint} />
+          <RowPreview
+            printed={{ ...printed, name: paperName(printed.name) }}
+            fingerprint={row.split_of || row.fingerprint}
+          />
         ) : (
           <p className="calm">{t("row.noProof")}</p>
         )}
@@ -93,7 +97,7 @@ export function Detail({ fingerprint, params, today }: DetailProps) {
             <p key={one.fingerprint} className="small">
               {t("row.told")}:{" "}
               <Link to={hrefOf({ screen: "document", id: one.printed?.document ?? "", query: {} }) ?? "/belgeler"}>
-                {one.printed?.name}
+                {paperName(one.printed?.name ?? "")}
               </Link>
             </p>
           ))}

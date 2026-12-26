@@ -51,6 +51,8 @@ function write(key: string, value: string): void {
 
 export const readLook = (): Look => read(LOOK_KEY, LOOKS, DEFAULT_LOOK);
 export const saveLook = (look: Look): void => write(LOOK_KEY, look);
+/** Whether this browser has an interface of its choice, or has been told that there are two (thread/frame/Strips). */
+export const hasChosenLook = (): boolean => read<Look | "">(LOOK_KEY, LOOKS, "") !== "";
 export const readTheme = (): Theme => read(THEME_KEY, THEMES, DEFAULT_THEME);
 export const readView = (): View => read(VIEW_KEY, VIEWS, DEFAULT_VIEW);
 export const saveTheme = (theme: Theme): void => write(THEME_KEY, theme);

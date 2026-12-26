@@ -57,10 +57,16 @@ export async function startDemo(served: (home: string) => string[]): Promise<voi
   if (!opened.ok()) {
     throw new Error(`the login link did not open a session: HTTP ${opened.status()}`);
   }
-  const state = await api.storageState({ path: STATE });
+  const state = await api.storageState();
   await api.dispose();
-  const localStorage = [{ name: "iplikci.interface", value: "classic" }]; // web/src/lib/preferences.ts
-  writeFileSync(CLASSIC_STATE, JSON.stringify({ ...state, origins: [{ origin: BASE_URL, localStorage }] }));
+  // Each a browser that has chosen its interface (web/src/lib/preferences.ts): one that has not is told it is new.
+  const chosen = (look: "thread" | "classic"): string =>
+    JSON.stringify({
+      ...state,
+      origins: [{ origin: BASE_URL, localStorage: [{ name: "iplikci.interface", value: look }] }],
+    });
+  writeFileSync(STATE, chosen("thread"));
+  writeFileSync(CLASSIC_STATE, chosen("classic"));
 }
 
 export default (): Promise<void> => startDemo((home) => ["iplikci", "servis", "calistir", "--ev", home]);

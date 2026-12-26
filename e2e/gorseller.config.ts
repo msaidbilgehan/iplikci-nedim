@@ -26,7 +26,7 @@ export default defineConfig({
     timezoneId: "Europe/Istanbul",
     channel: "chrome",
     viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: 2, // as on the screens most readers have: the strands stay apart when the page shows them smaller
     colorScheme: "light",
     trace: "retain-on-failure",
   },

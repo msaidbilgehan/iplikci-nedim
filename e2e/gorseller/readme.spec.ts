@@ -32,14 +32,14 @@ const PNG_LIMIT = 450 * KB; // a picture in the README loads at once
 const ROOM = 20; // around a part photographed alone
 const LOADS = { timeout: 30_000 }; // the first page of a run may wait for the service's first analysis
 
-// As the config's own `use`, for the browsers a picture opens itself (a recording, the dark theme).
+// As the config's own `use`, for the browsers a picture opens itself (the first day, the dark theme, a recording).
 const BROWSER: BrowserContextOptions = {
   baseURL: BASE_URL,
   storageState: STATE,
   locale: "tr-TR",
   timezoneId: "Europe/Istanbul",
   viewport: DESKTOP,
-  deviceScaleFactor: 1,
+  deviceScaleFactor: 2,
   colorScheme: "light",
 };
 
@@ -180,7 +180,7 @@ function drawPointer(): void {
 
 /** A page whose every change Chrome hands over as a frame, kept as a JPEG with the time it was drawn. */
 async function record(browser: Browser): Promise<Recording> {
-  const context = await browser.newContext(BROWSER);
+  const context = await browser.newContext({ ...BROWSER, deviceScaleFactor: 1 });
   await context.addInitScript(drawPointer);
   const page = await context.newPage();
   const folder = mkdtempSync(join(scratch, "kayit-"));
@@ -209,8 +209,9 @@ async function record(browser: Browser): Promise<Recording> {
 const now = (): number => Date.now() / 1000;
 
 /**
- * The recording from `from` to now as a GIF, 960 pixels wide, each frame shown as long as the page kept it: each try a
- * little lighter until the GIF is no larger than limit. The recording's browser is closed.
+ * The recording from `from` to now as a GIF of the window's own size, where the strands stay apart, each frame shown as
+ * long as the page kept it: each try a little lighter until the GIF is no larger than limit. The recording's browser is
+ * closed.
  */
 async function gif(recording: Recording, from: number, name: string, limit: number): Promise<void> {
   const to = now();
@@ -241,7 +242,7 @@ async function gif(recording: Recording, from: number, name: string, limit: numb
     [8, 96],
   ] as const) {
     const graph =
-      `fps=${fps},scale=960:-1:flags=lanczos,split[a][b];` +
+      `fps=${fps},split[a][b];` +
       `[a]palettegen=max_colors=${colors}:stats_mode=diff[p];` +
       "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle";
     execFileSync("ffmpeg", ["-y", "-v", "error", "-f", "concat", "-i", list, "-vf", graph, "-loop", "0", out]);

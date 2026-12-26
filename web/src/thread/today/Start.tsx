@@ -1,10 +1,11 @@
 // The first day: no document yet. One thing to do, and what happens after it; no tour and no nine steps. A single
 // golden strand runs from the button into the line of Nedim's chin (on a phone, of his crown) and draws him.
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
+import { hasChosenLook, saveLook } from "../../lib/preferences";
 import { addDocument } from "../frame/AddSheet";
 import { Icon, type IconName } from "../parts/Icon";
 
@@ -22,6 +23,12 @@ const STEPS: ReadonlyArray<readonly [icon: IconName, key: "reads" | "draws" | "t
 
 export function Start() {
   const { t } = useTranslation("today");
+  // Whoever begins here has no older interface to be told about (frame/Strips).
+  useEffect(() => {
+    if (!hasChosenLook()) {
+      saveLook("thread");
+    }
+  }, []);
   return (
     <>
       <div className="field start">

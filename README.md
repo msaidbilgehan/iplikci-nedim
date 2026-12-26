@@ -17,103 +17,115 @@
 <p align="center">Ücretsiz · Açık kaynak · Hesap açmak yok · Verileriniz bilgisayarınızda kalır</p>
 
 <p align="center">
-  <img src="docs/gorseller/pano.gif" width="860" alt="Pano: biten ayın özeti, aylara göre gelen ve giden para, paranın gittiği yerler ve önümüzdeki 30 gün">
+  <img src="docs/gorseller/bugun.gif" width="860" alt="Bugün: eldeki para bir iplik demeti olarak çizilir; ipin üstünde ileri bir güne bakılır, sonra 60.000 liralık bir şeye paranın yetip yetmediği denenir">
 </p>
 
 ## Ne yapar?
 
 Bankalar her ay ekstre, dekont ve bildirim gönderir; çoğu okunmadan e-posta kutusunda kalır. İplikçi Nedim onları
-sizin yerinize toplar, okur ve tek bir yerde, resimlerle anlatır:
+sizin yerinize toplar, okur ve aklınızdaki sorulara yanıt verir:
 
-- **Para nereye gitti?** Biten ayda ne geldi, ne gitti, ne kaldı; en çok neye harcadınız.
-- **Önümüzde ne var?** Kart son ödemeleri, düzenli ödemeler, maaş günü ve önümüzdeki günlerde hesabınızda ne
-  kalacağı.
-- **Ne yapmalı?** Eksiye düşecek bir hesap, zamlanan bir ödeme ya da gelmeyen bir maaş varsa söyler.
+- **Yetiyor mu?** Beklenen her şey ödenince elinizde ne kalacağını söyler.
+- **Sırada ne var?** Kart son ödemeleri, düzenli ödemeler ve sonraki geliriniz, günü ve tutarıyla.
+- **Nereye gitti?** Biten ayda ne geldi, ne gitti, size ne kaldı; neye her zamankinden çok harcadınız.
+- **Benden bir şey bekleniyor mu?** Son günü gelen bir ödeme, eksik bir belge ya da bitirdiğiniz hâlde para çeken
+  bir abonelik varsa sorar.
 
 Bankanıza bağlanmaz, banka şifrenizi hiç istemez: size zaten gelen belgeleri okur.
+
+## Paranızın ipi
+
+Yukarıdaki resimde elinizdeki para bir iplik demetidir. Her tel aynı tutardır: geliriniz gelince teller katılır, bir
+ödemenin günü gelince ayrılır. Altın teller sizde kalacak paradır, kesikli teller tahmindir.
+
+- İpin üstündeki noktayı bir güne çekin: o gün elinizde ne olacağını söyler.
+- Bir şey almadan önce "Bir şey alsam yeter mi?"ye tutarını yazın. Kartla ya da taksitle alırsanız hangi gün ne
+  ödeyeceğinizi de gösterir.
+- Döviziniz ve yatırımlarınız da sayılır; isterseniz yalnız TL hesaplarınıza bakın.
+
+## Sizden bir şey beklenirse sorar
+
+<p align="center">
+  <img src="docs/gorseller/sorular.png" width="560" alt="Sizden beklenen 4 şey: son günü gelen bir kart ödemesi, bitirilen bir aboneliğin yine para çekmesi, eksik ve işlenemeyen birer belge">
+</p>
+
+Bir kartın son günü gelince, bitirdiğiniz bir abonelik yine para çekince, aynı tutar iki kez alınınca ya da bir belge
+eksik kalınca Bugün sayfasında sorar. Çoğunu tek basışla yanıtlarsınız; verdiğiniz yanıtı geri de alabilirsiniz.
+
+İsterseniz bilgisayarınızın bildirimleriyle ya da Telegram'dan da haber verir: yaklaşan son ödeme, zam, beklenen ama
+gelmeyen bir ödeme, büyük bir harcama. Gece rahatsız etmez; o saatlerde olanlar sabah tek bir özetle gelir.
 
 ## Belgeleri kendisi toplar
 
 <p align="center">
-  <img src="docs/gorseller/belge-ekle.png" width="760" alt="Belge ekle ekranı: bir klasör seçilir ya da sürüklenir">
+  <img src="docs/gorseller/belgeler.png" width="760" alt="Belgeler: her hesabın belgesi olan günleri bir ip olarak çizilir, belgesi eksik günlerde ip kopuktur">
 </p>
 
 - Gmail'deki banka e-postaları [İplikçi Nedim Köprüsü][magaza] tarayıcı eklentisiyle kendiliğinden gelir. Eklenti
   Gmail'de hiçbir şeyi değiştirmez: iletiler okunmamış kalır, taşınmaz, silinmez.
-- Bankanın uygulamasından indirdiğiniz ekstreyi ya da dekontu "Belge ekle" ekranına sürükleyin ya da Telegram'daki
+- Bankanın uygulamasından indirdiğiniz ekstreyi ya da dekontu İplikçi Nedim'in penceresine bırakın ya da Telegram'daki
   kendi botunuza gönderin. Dosyanın adı önemli değildir; İplikçi Nedim her belgeyi içeriğinden tanır.
+- Belgeler sayfasında her hesabın bir ipi vardır. İp bir yerde kopuksa o günlerin belgesi eksiktir; oraya basıp
+  ekleyebilirsiniz.
 - Her belgenin aslı saklanır. Ekrandaki her rakamdan dayandığı belgeye gidebilirsiniz.
 
-## Bir tıkla ayrıntıya
+## Bu neydi?
 
 <p align="center">
-  <img src="docs/gorseller/grafikten-islemlere.gif" width="760" alt="Grafikte bir aya tıklanınca o ayın işlemleri açılır">
+  <img src="docs/gorseller/arama.gif" width="760" alt="Hareketler'de “ekim market” yazılınca Ekim'in market hareketleri bulunur; birine basınca yanında açılır">
 </p>
 
-Bir grafikte bir aya ya da bir dilime tıklayın: o rakamı oluşturan işlemler açılır, toplamları da aynıdır.
+Hareketler'de aradığınızı aklınıza geldiği gibi yazın: "ekim market", "2000 üstü", "gelenler". İplikçi Nedim ne
+anladığını ve bulduklarının toplamını yazar. Bir harekete basınca neden öyle sayıldığını, bankanın belgesindeki
+satırını ve aynı yere önceki ödemelerinizi görürsünüz. Türü yanlışsa bir kez düzeltin: aynı yerin bundan sonraki
+hareketleri de öyle sayılır.
+
+Virgülle ayırırsanız iki şeyi birden arar.
+
+## Ay ay ne oldu?
 
 <p align="center">
-  <img src="docs/gorseller/arama.gif" width="760" alt="İşlemler ekranında virgülle iki şey birden aranır">
+  <img src="docs/gorseller/aylar.png" width="760" alt="Aylar: Ekim'de gelen paradan hangi türlere ne ayrıldığı ve ne kaldığı bir ip olarak çizilir">
 </p>
 
-Aradığınızı virgülle ayırarak yazın: iki şeyi birden bulur ve her birinin kaç işlem tuttuğunu söyler.
+Aylar bir ayı baştan sona çizer: ne geldi, neye ne ayrıldı, size ne kaldı. Altında her zamankinden fazla gidenleri ve
+ne yapabileceğinizi yazar. "Her zamanki" derken yalnızca bitmiş aylara bakar ve hangi aylar olduğunu söyler.
 
-## Yaklaşan ödemeleri önceden görürsünüz
+## Paranız nerede?
 
 <p align="center">
-  <img src="docs/gorseller/takvim.png" width="760" alt="Takvim: önümüzdeki 60 günde beklenen ödemeler ve gelirler">
+  <img src="docs/gorseller/hesaplar.png" width="760" alt="Hesaplar: borçlar çıkınca ne kaldığı, her hesapta ne olduğu ve önce hangi kartın ödeneceği">
 </p>
 
-Takvim önümüzdeki 60 günü gösterir: kart son ödemeleri asgari tutarlarıyla, düzenli ödemeler ve gelirler. Hesabınız
-eksiye düşecekse o günü önceden söyler.
+Hesaplar, borçlarınız çıkınca ne kaldığını söyler: lira, euro ya da dolar olarak. Her gün kullandığınız parayı kenarda
+duran paradan ayırır; hangi kartın önce ödeneceğini yanında yazar.
+
+## Her ay ne ödüyorsunuz?
 
 <p align="center">
-  <img src="docs/gorseller/duzenli-odemeler.png" width="760" alt="Düzenli ödemeler: her ay ödenenler, son ve sıradaki ödemeleriyle">
+  <img src="docs/gorseller/duzenli.png" width="760" alt="Düzenli: her ay ödenenler ve gelirin ne kadarının baştan belli olduğu">
 </p>
 
-Düzenli ödemeler abonelikleri ve faturaları kendisi bulur; tutarı değişeni ve artık ödenmeyeni ayırır.
-
-## Paranızın değerlendirmesi
-
-<p align="center">
-  <img src="docs/gorseller/degerlendirme.png" width="760" alt="Değerlendirme: dönemin özeti, öne çıkanlar ve önerilen adımlar">
-</p>
-
-Değerlendirme seçtiğiniz dönemi anlatır: harcamanın nereye gittiğini ve nasıl değiştiğini, gerekli ve gereksiz
-harcamaları, gelirle gideri, net varlığınızı ve borçlarınızın seyrini. Ortalamaları yalnızca bitmiş aylardan alır;
-her bulgu hangi aylara dayandığını yazar.
-
-## Haber verir
-
-<p align="center">
-  <img src="docs/gorseller/bildirimler.png" width="760" alt="Bildirim kutusu: iptal edilen bir abonelikten yine para çekildi">
-</p>
-
-Son ödeme yaklaşınca, bir düzenli ödemenin tutarı değişince, beklenen bir ödeme gelmeyince, iptal ettiğiniz bir
-abonelikten yine para çekilince ya da büyük bir harcamada haber verir: uygulamanın içinde, bilgisayarınızın
-bildirimlerinde ya da isterseniz Telegram'da. Gece rahatsız etmez; o saatlerde olanlar sabah tek bir özetle gelir.
+Düzenli, aboneliklerinizi ve faturalarınızı kendisi bulur; her ayın ne kadarının baştan belli olduğunu, neye zam
+geldiğini söyler. Bitirdiğiniz bir aboneliği işaretlerseniz yine para çektiğinde haberiniz olur.
 
 ## İplikçi Nedim konuşur
 
 <p align="center">
-  <img src="docs/gorseller/yuzler.png" width="420" alt="İplikçi Nedim'in dört yüzü: yeşil, turuncu, kırmızı ve gri">
+  <img src="docs/gorseller/koyu-tema.png" width="760" alt="Bugün sayfası koyu temada, İplikçi Nedim'in sözüyle">
 </p>
 
-Pano'nun en üstünde İplikçi Nedim paranızın durumuna göre sözlerinden biriyle seslenir. Yüzü işler iyi giderken
-yeşil, dikkat isteyen bir durumda turuncu, kötü bir durumda kırmızı, söyleyecek bir şey yokken gridir. Neden o sözü
-söylediği altında tek cümleyle yazar. Adını parayı sıkı tutan bir karakterden alır; İngilizce adı Money-Grubber.
+Bugün sayfasında İplikçi Nedim paranızın durumuna göre sözlerinden biriyle seslenir. Neden o sözü söylediği altında
+tek cümleyle yazar. Adını parayı sıkı tutan bir karakterden alır; İngilizce adı Money-Grubber.
 
-<p align="center">
-  <img src="docs/gorseller/koyu-tema.png" width="760" alt="Pano'nun ayrıntılı görünümü koyu temada: net varlık, bu ayın harcaması, yaklaşan ödemeler">
-</p>
-
-İsterseniz sade görünüm yerine ayrıntılı görünümü, açık tema yerine koyu temayı seçin.
+Açık tema yerine koyu temayı seçebilirsiniz. 1.3.0'dan önceki arayüzü tercih ediyorsanız Ayarlar → Arayüz'de "Eski
+arayüze dön"e basın: verileriniz ikisinde de aynıdır, yenisine de oradan dönersiniz.
 
 ## Claude'a sorun (isteğe bağlı)
 
 Claude'u bağlarsanız "Bu ay neden fazla harcadım?" ya da "Hangi aboneliklerim var?" gibi sorulara İplikçi Nedim'deki
 verilerinize ve belgelerinize bakarak cevap verir. Bir kuralı ya da bir işlemi değiştirmeden önce ne değişeceğini
-gösterir ve onayınızı bekler. Claude bağlantısı ekranı nasıl bağlanacağını adım adım gösterir.
+gösterir ve onayınızı bekler. Nasıl bağlanacağını Ayarlar → Claude adım adım gösterir.
 
 ## Verileriniz sizde kalır
 
@@ -128,22 +140,22 @@ gösterir ve onayınızı bekler. Claude bağlantısı ekranı nasıl bağlanaca
 
 ## Google Drive'da yedek, birden çok bilgisayar (isteğe bağlı)
 
-Bilgisayarınızda Google Drive uygulaması kuruluysa, Ayarlar'daki "Eşitleme ve yedek" kartında Google Drive'ınızı
-seçip eşitlemeyi açın.
+Bilgisayarınızda Google Drive uygulaması kuruluysa, Ayarlar → Başka bilgisayar'da Google Drive'ınızı seçip
+eşitlemeyi açın.
 
 - Belgeleriniz, notlarınız, kurallarınız ve ayarlarınız Google Drive'ınızdaki "İplikçi Nedim" klasörüne kopyalanır.
   Bilgisayarınız bozulsa ya da kaybolsa bile verileriniz orada durur. Bu ücretsizdir; Google Drive'ın ücretsiz alanı
   yıllarca yeter.
 - İkinci bir bilgisayara İplikçi Nedim'i kurup aynı klasörü seçerseniz bütün verileriniz oraya da gelir. Bir
   bilgisayarda yaptığınız değişiklik, yeni gelen belge ve not bir iki dakika içinde ötekinde de görünür. Her
-  bilgisayarın akışı günceldir.
+  bilgisayar günceldir.
 - Telegram ve e-posta bildirimleri tek bilgisayardan gelir, iki kez gelmez. O bilgisayar kapalı kalırsa öteki
   devralır.
 - iCloud Drive, Dropbox ya da OneDrive kullanıyorsanız onların klasörü de olur.
 
 Yeni bir bilgisayarda verilerinizi geri getirmek için İplikçi Nedim'i kurun, Google Drive uygulamasının "İplikçi
-Nedim" klasörünü indirmesini bekleyin ve Ayarlar'da aynı klasörü seçin. Kart, klasörde hangi bilgisayarın verileri
-olduğunu gösterir.
+Nedim" klasörünü indirmesini bekleyin ve Ayarlar → Başka bilgisayar'da aynı klasörü seçin. Klasörde hangi
+bilgisayarın verileri olduğu orada yazar.
 
 ## Hangi bankalar?
 
@@ -165,11 +177,12 @@ da başka bir program kurmanız gerekmez.
 2. **Açın:** Uygulamalar klasöründen açın. İlk açılışta macOS **“İplikçi Nedim” Açılmadı** uyarısını gösterir,
    çünkü uygulama Apple'ın ücretli onayından geçmedi. "Bitti"ye basın; sonra Sistem Ayarları → Gizlilik ve
    Güvenlik'te "Yine de Aç"a basıp parolanızı girin.
-3. **Sihirbazı izleyin:** Tarayıcınızda kurulum sihirbazı açılır. Adınızı (kendi hesaplarınız arasındaki
-   havaleleri tanısın diye), e-postanın nasıl geleceğini, bankalarınızı ve bildirimleri sorar.
+3. **İlk belgenizi verin:** İplikçi Nedim tarayıcınızda açılır ve tek bir şey ister: bankanızdan gelen bir ekstre ya
+   da hesap dökümü. "Belge ekle"ye basıp dosyayı bırakın. Sonra adınızı sorar; kendi hesaplarınız arasında gidip gelen
+   para bu adla tanınır, harcama sayılmaz. Elinizde belge yoksa sıradaki adıma geçin, belgeler Gmail'den gelsin.
 
 <p align="center">
-  <img src="docs/gorseller/kurulum.png" width="760" alt="Kurulum sihirbazı: dokuz adımın ikincisi, adınız">
+  <img src="docs/gorseller/ilk-gun.png" width="760" alt="İlk gün: tek bir düğme, Belge ekle">
 </p>
 
 ### 2. Tarayıcı eklentisini ekleyin
@@ -180,8 +193,8 @@ kurulumu birkaç dakika sürer.
 1. **Ekleyin:** [Chrome Web Store'daki sayfasını][magaza] açın ve "Chrome'a ekle"ye basın. Edge ve Brave de aynı
    sayfadan ekler (Edge bir kez başka mağazalardan uzantılara izin vermek isteyip istemediğinizi sorar). Tarayıcı
    eklentiyi bundan sonra kendisi günceller.
-2. **Kodu alın:** İplikçi Nedim'de **Tarayıcı eklentisi** ekranını açın ve "Eşleştirme kodu al"a basın. Sihirbazın
-   e-posta adımı da bu ekrana götürür.
+2. **Kodu alın:** İplikçi Nedim'de Ayarlar → E-posta → "Eklentiyi kur ya da eşleştir"i açın ve "Eşleştirme kodu al"a
+   basın.
 3. **Eşleştirin:** Eklentiyi ekleyince ayarlar sayfası kendiliğinden açılır; açılmazsa tarayıcının araç çubuğundaki
    İplikçi Nedim simgesine basıp "Eşleştirme ve ayarlar"ı seçin. Kodu girip "Eşleştir"e basın. Eklenti eşleşince
    yeni banka iletilerini getirir ve geçmişi bir kez tarar.
@@ -191,8 +204,8 @@ kurulumu birkaç dakika sürer.
 
 Mağazaya ulaşamayan bir tarayıcıda eklenti, İplikçi Nedim'in bilgisayarınızda hazırladığı bir klasörden yüklenir:
 
-1. İplikçi Nedim'de **Tarayıcı eklentisi** ekranında "Mağazayı kullanamıyorsanız: klasörden yükleyin"i açın ve
-   "Eklenti klasörünü aç"a basın. İplikçi Nedim klasörü hazırlar ve Finder'da gösterir.
+1. İplikçi Nedim'de Ayarlar → E-posta → "Eklentiyi kur ya da eşleştir"de "Mağazayı kullanamıyorsanız: klasörden
+   yükleyin"i açın ve "Eklenti klasörünü aç"a basın. İplikçi Nedim klasörü hazırlar ve Finder'da gösterir.
 2. Tarayıcının adres çubuğuna `chrome://extensions` yazın (Edge'de `edge://extensions`, Brave'de
    `brave://extensions`).
 3. Sayfanın sağ üst köşesindeki "Geliştirici modu" anahtarını açın.
@@ -209,10 +222,10 @@ eşleştirdikten sonra eskisini eklentiler sayfasından kaldırın.
 ### Sonra
 
 İplikçi Nedim üç saatte bir yeni sürüm olup olmadığına bakar; varsa önce verilerinizin yedeğini alır, sonra kendini
-günceller. Ayarlar → Güncellemeler'de "Önce bana sor"u seçerseniz yeni sürüm her ekranın üstünde sorulur.
+günceller. Ayarlar → Güncelleme'de "Önce bana sor"u seçerseniz yeni sürüm her sayfanın üstünde sorulur.
 
-**Kaldırmak için** Ayarlar'daki "Kaldır"a basın, sonra uygulamayı çöp kutusuna sürükleyin. Verileriniz yalnızca siz
-isterseniz çöp kutusuna taşınır. Eklentiyi tarayıcının eklentiler sayfasından kaldırın.
+**Kaldırmak için** Ayarlar → Durumu'nda "Servisi kaldır"a basın, sonra uygulamayı çöp kutusuna sürükleyin. Verileriniz
+yalnızca siz isterseniz çöp kutusuna taşınır. Eklentiyi tarayıcının eklentiler sayfasından kaldırın.
 
 ## Sık sorulanlar
 
@@ -240,8 +253,8 @@ az bir şey kalınca ayı bitmiş ay olarak gösterir.
 <details>
 <summary><b>Gmail kullanmıyorum, eklenti şart mı?</b></summary>
 
-Hayır. Uygulama şifresine izin veren bir e-posta hesabını kurulum sihirbazından doğrudan bağlayabilirsiniz; o zaman
-eklenti gerekmez. Bankadan indirdiğiniz belgeleri de "Belge ekle" ekranından ya da Telegram botunuzdan eklersiniz.
+Hayır. Uygulama şifresine izin veren bir e-posta hesabını Ayarlar → E-posta'dan doğrudan bağlayabilirsiniz; o zaman
+eklenti gerekmez. Bankadan indirdiğiniz belgeleri de "Belge ekle" ile ya da Telegram botunuzla eklersiniz.
 </details>
 
 <details>

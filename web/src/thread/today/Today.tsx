@@ -9,6 +9,7 @@ import { type Holdings, readHoldings, saveHoldings } from "../../lib/preferences
 import { useWide } from "../parts/hooks";
 import { Title } from "../parts/Title";
 import { Waiting } from "../parts/Waiting";
+import { isFirstDay } from "./firstDay";
 import { Hanging } from "./Hanging";
 import { Headline } from "./Headline";
 import { Lying } from "./Lying";
@@ -23,7 +24,6 @@ import { WishLine } from "./WishLine";
 export default function Today() {
   const { t } = useTranslation("today");
   const setup = useSetup();
-  const papers = setup.data?.steps.find((step) => step.step === "documents");
   return (
     <>
       <Title>{t("title")}</Title>
@@ -31,7 +31,7 @@ export default function Today() {
         <div className="field today plain-head">
           <Waiting query={setup} />
         </div>
-      ) : papers?.done === false ? (
+      ) : setup.data && isFirstDay(setup.data) ? (
         <Start />
       ) : (
         <TodayWithMoney />

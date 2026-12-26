@@ -48,6 +48,11 @@
     "page": "Sürümün sayfasını aç",
     "newTab": "(yeni sekmede açılır)"
   },
+  "renewed": {
+    "title": "Arayüz yenilendi.",
+    "text": "Verileriniz aynı. Öncekine <settings>Ayarlar’dan</settings> istediğiniz an dönebilirsiniz.",
+    "ok": "Tamam"
+  },
   "notFound": {
     "title": "Böyle bir sayfa yok.",
     "back": "Bugün’e dönün"
