@@ -94,7 +94,7 @@
     "more_other": "{{count}} hesap daha",
     "send": "Belge ekle",
     "download": "İndir",
-    "downloadLabel": "{{month}} dosyası",
+    "downloadLabel": "İndir: {{month}}",
     "csv": "Hareketler, Excel için",
     "page": "Ayın raporu",
     "print": "Bu sayfa, PDF olarak",

@@ -52,9 +52,11 @@ function Soon({ cards, today }: { cards: readonly NowCard[]; today: string }) {
             when={dayShort(card.due, today)}
             name={accountName(card.account.label)}
             sub={
-              card.minimum && card.minimum.minor > 0
-                ? t("beside.dueSub", { when: near(card.due, today), minimum: whole(card.minimum) })
-                : near(card.due, today)
+              card.due < today
+                ? t("beside.duePast")
+                : card.minimum && card.minimum.minor > 0
+                  ? t("beside.dueSub", { when: near(card.due, today), minimum: whole(card.minimum) })
+                  : near(card.due, today)
             }
             amount={card.debt}
             hasTally={false}

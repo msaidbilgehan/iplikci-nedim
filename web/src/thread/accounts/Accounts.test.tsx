@@ -110,6 +110,14 @@ describe("Hesaplar: where the money is", () => {
     expect(await screen.findByRole("heading", { name: "Paranız ne olarak duruyor" })).toBeVisible();
   });
 
+  it("says of a statement past its day that no document shows it paid", async () => {
+    const cards = NOW.cards.map((card) => ({ ...card, due: "2026-11-10" }));
+    server.use(http.get("/api/feed/now", () => HttpResponse.json({ ...NOW, cards })));
+    open();
+    expect(await screen.findByRole("heading", { name: "Önce ödenecek" })).toBeVisible();
+    expect(within(beside()).getByText("son günü geçti, ödemesi belgelerde yok")).toBeVisible();
+  });
+
   it("is quiet when no statement waits to be paid", async () => {
     server.use(http.get("/api/feed/now", () => HttpResponse.json({ ...NOW, cards: [] })));
     open();

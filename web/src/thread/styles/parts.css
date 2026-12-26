@@ -263,8 +263,7 @@
 .when,
 .row,
 .pair dd,
-.facts dd,
-.paper-rows {
+.facts dd {
   font-variant-numeric: tabular-nums;
 }
 .money {

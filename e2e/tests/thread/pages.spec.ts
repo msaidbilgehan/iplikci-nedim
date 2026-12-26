@@ -24,7 +24,7 @@ const PAGES: ReadonlyArray<readonly [name: string, path: string, heading: string
   ["Döviz", "/doviz", "Döviz"],
   ["Döviz, kurlar", "/doviz?bolum=kurlar", "Döviz"],
   ["Düzenli", "/abonelikler", /./],
-  ["Belgeler", "/belgeler", /Belgeler/],
+  ["Belgeler", "/belgeler", /belge/i],
   ["Faturalar", "/faturalar", "Faturalar"],
   ["Ayarlar", "/ayarlar", "Ayarlar"],
   ["Ayarlar, bildirimler", "/ayarlar?acik=bildirim", "Ayarlar"],

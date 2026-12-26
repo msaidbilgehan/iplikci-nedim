@@ -71,6 +71,7 @@
     "label": "Hesaplara dair",
     "due": "Önce ödenecek",
     "dueSub": "{{when}}, en az {{minimum}}",
+    "duePast": "son günü geçti, ödemesi belgelerde yok",
     "nothingDue": "Ödenecek ekstre yok.",
     "kinds": "Paranız ne olarak duruyor",
     "tl": "Türk lirası",
