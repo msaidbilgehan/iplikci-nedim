@@ -20,13 +20,15 @@ interface TallyProps {
   room?: number; // the width it takes in a list, however many the strands
 }
 
-/** The strands of an amount. They always take the same room, so the amounts stand under each other; many stand closer. */
+/** The strands of an amount. They always take the same room, so the amounts stand under each other; many stand closer,
+ * three pixels apart or two, and more than the room can hold apart are one piece, as pale as they would be. */
 export function Tally({ minor, tone = "", unit = STRAND, room = ROOM }: TallyProps) {
   const count = Math.round(Math.abs(minor) / unit);
   const lines = Math.max(1, count);
-  const pitch = Math.min(3, room / lines);
+  const pitch = lines * 3 <= room ? 3 : 2;
+  const isPiece = lines * pitch > room;
   const top = count === 0 ? 9 : 0;
-  const own = { "--own": `${Math.ceil(lines * pitch)}px` } as CSSProperties; // on a phone, only its own width
+  const own = { "--own": `${isPiece ? room : lines * pitch}px` } as CSSProperties; // on a phone, only its own width
   return (
     <svg
       className={`tally ${tone}`}
@@ -37,10 +39,11 @@ export function Tally({ minor, tone = "", unit = STRAND, room = ROOM }: TallyPro
       style={own}
       aria-hidden="true"
     >
-      <path
-        strokeWidth={pitch < 2 ? pitch / 2 : 1}
-        d={Array.from({ length: lines }, (_, i) => `M${room - 0.5 - i * pitch} ${top}V${TALL}`).join("")}
-      />
+      {isPiece ? (
+        <path strokeWidth={TALL} strokeOpacity={0.5} d={`M0 ${TALL / 2}H${room}`} />
+      ) : (
+        <path d={Array.from({ length: lines }, (_, i) => `M${room - 0.5 - i * pitch} ${top}V${TALL}`).join("")} />
+      )}
     </svg>
   );
 }
