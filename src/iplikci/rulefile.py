@@ -14,11 +14,12 @@ import re
 import tempfile
 import textwrap
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import yaml
 
@@ -135,6 +136,25 @@ def _patterns(entry: list[str]) -> list[str]:
     return [str(pattern) for pattern in listed]
 
 
+def _opened(line: str) -> list[str]:
+    """A category written on one line ("Kira: {Ev sahibi: [VELI ORNEKSOY]}") with each merchant on a line of its own,
+    as the edits here read and write them; any other line as it is."""
+    try:
+        read = yaml.safe_load(line.strip())
+    except yaml.YAMLError:
+        return [line]
+    merchants = next(iter(read.values())) if isinstance(read, dict) and len(read) == 1 else None
+    if not isinstance(merchants, dict) or not merchants:
+        return [line]
+    found = [
+        f"{' ' * _indent(line)}{_scalar(str(next(iter(read))), key=True)}:{_trailing_comment(line.strip(), read)}\n"
+    ]
+    for merchant, said in merchants.items():
+        listed = said if isinstance(said, list) else [] if said is None else [said]
+        found.append(f"    {_scalar(str(merchant), key=True)}: [{', '.join(_scalar(str(p)) for p in listed)}]\n")
+    return found
+
+
 def _take_out(lines: list[str], category: str, merchant: str) -> tuple[list[str], list[str]]:
     """(the lines without what they say of a merchant under any category but this one, its patterns there)."""
     kept: list[str] = []
@@ -175,7 +195,10 @@ def add_merchant_rule(
     if not merchant.strip() or not patterns:
         raise ValueError("işyeri adı ve en az bir desen gerekli")
     merchant = merchant.strip()
-    lines = _lines(text)
+    lines: list[str] = []
+    for line in _lines(text):
+        is_wanted = fold(_key(line) or "") == fold(category) or (only and fold(merchant) in fold(line))
+        lines += _opened(line) if _indent(line) == 2 and is_wanted else [line]
     if only:
         lines, moved = _take_out(lines, category, merchant)
         known = {fold(p) for p in patterns}
@@ -233,39 +256,133 @@ def _entries(text: str) -> list[str]:
     return [*found, blank] if blank else found
 
 
-_Span = tuple[int, int, list[str]]  # entries [a, b) of a text, and what takes their place
-
-
-def _spans(old: list[str], new: list[str]) -> list[_Span]:
-    """What turns old into new."""
-    found = difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes()
-    return [(a, b, new[c:d]) for tag, a, b, c, d in found if tag != "equal"]
-
-
 def _written(entry: str) -> str:
     return entry.splitlines()[-1] if entry.strip() else ""
 
 
-def _needed(entries: list[str], spans: Iterable[_Span]) -> set[int]:
-    """The entries that something written under them since (spans) still hangs from: its group, its category, its
-    section, with the comment lines above them."""
-    found: set[int] = set()
-    for start, end, new in spans:
-        first = next((line for line in map(_written, new) if _is_content(line)), None)
-        if first is None or start != end:
+def _parts(entry: str) -> tuple[str, str]:
+    """(the blank lines above an entry, the entry's own line)."""
+    own = entry.splitlines(keepends=True)[-1] if entry.strip() else ""
+    return entry[: len(entry) - len(own)], own
+
+
+def _name(entry: str) -> tuple[str | None, int]:
+    """What an entry is called and how deep it stands; no name for a list's item or a comment."""
+    return _key(_written(entry)), _indent(_written(entry))
+
+
+@dataclass
+class _Change:
+    """What turns one text's entries into another's, by the entries of the first."""
+
+    into: dict[int, list[str]]  # what comes in above each; under the count of the entries, at the end
+    text: dict[int, str]  # the entries that are still there, as they are written now
+    rewritten: set[int]  # those of them that say something else under the same name
+    gone: set[int]
+
+    @property
+    def touched(self) -> set[int]:
+        return self.gone | self.rewritten
+
+
+def _change(old: list[str], new: list[str]) -> _Change:
+    """How old became new, the blank lines between the entries apart. An entry of the same name and depth is one
+    rewritten, not one gone and another come in: a line written above it at the same time stays above it."""
+    found = _Change(defaultdict(list), {}, set(), set())
+    own = [[_parts(entry)[1] for entry in entries] for entries in (old, new)]
+    for tag, a, b, c, d in difflib.SequenceMatcher(None, *own, autojunk=False).get_opcodes():
+        if tag == "equal":
+            found.text.update(zip(range(a, b), new[c:d], strict=True))
             continue
-        level = _indent(first)
-        for i in range(start - 1, -1, -1):  # upwards: each line less deep than the ones below it so far is a parent
-            line = _written(entries[i])
-            if _is_content(line) and _indent(line) < level:
+        for entry in new[c:d]:
+            name = _name(entry)
+            same = next((i for i in range(a, b) if name[0] is not None and _name(old[i]) == name), None)
+            if same is None:
+                found.into[a].append(entry)
+                continue
+            found.gone.update(range(a, same))
+            found.into[same] = [*found.into.pop(a, []), *found.into.pop(same, [])]
+            found.text[same] = entry
+            found.rewritten.add(same)
+            a = same + 1
+        found.gone.update(range(a, b))
+    return found
+
+
+def _needed(entries: list[str], since: _Change) -> set[int]:
+    """The entries that something written since still hangs from: its group, its category, its section, with the
+    comment lines above them."""
+    found: set[int] = set()
+    for start, new in since.into.items():
+        for n, entry in enumerate(new):
+            if not _is_content(_written(entry)):
+                continue
+            level = _indent(_written(entry))
+            for above in reversed(new[:n]):  # a parent written with it
+                if _is_content(_written(above)):
+                    level = min(level, _indent(_written(above)))
+            for i in range(start - 1, -1, -1):  # upwards: each line less deep than those below it so far is a parent
+                if level == 0:
+                    break
+                line = _written(entries[i])
+                if not _is_content(line) or _indent(line) >= level:
+                    continue
                 level = _indent(line)
                 found.add(i)
-                above = i - 1
-                while above >= 0 and _written(entries[above]).lstrip().startswith("#"):
-                    found.add(above)
-                    above -= 1
-            if level == 0:
-                break
+                while i > 0 and _written(entries[i - 1]).lstrip().startswith("#"):
+                    i -= 1
+                    found.add(i)
+    return found
+
+
+def _without(made: str, before: str, now: str) -> str:
+    """An entry as it is now without what one earlier change made of it, its blank lines and its line each on their
+    own: as it was before that change where nothing has changed it since."""
+    parts = zip(*map(_parts, (made, before, now)), strict=True)
+    return "".join(had if has == was else has for was, had, has in parts)
+
+
+def _depth(new: list[str]) -> int:
+    """How deep lines written together begin; below everything for blank lines at the end of a file."""
+    return next((_indent(line) for line in map(_written, new) if _is_content(line)), -1)
+
+
+def _merged_list(made: str, before: str, now: str) -> str | None:
+    """A line whose list was written into twice (`_düzenli: [Kira, Eğitim]`, a merchant's patterns) without the first
+    of the two changes: what now says, less what that change added and with what it took out. None for another line."""
+    lists: list[list[Any]] = []
+    for entry in (made, before, now):
+        try:
+            read = yaml.safe_load(_written(entry).strip())
+        except yaml.YAMLError:
+            return None
+        if not isinstance(read, dict) or len(read) != 1 or not isinstance(value := next(iter(read.values())), list):
+            return None
+        lists.append(value)
+    was, had, has = lists
+    left = [item for item in has if item in had or item not in was]
+    left += [item for item in had if item not in was and item not in left]
+    line = _written(now)
+    comment = _trailing_comment(line.strip(), yaml.safe_load(line.strip()))
+    listed = ", ".join(_scalar(str(item)) for item in left)
+    return f"{_parts(now)[0]}{' ' * _indent(line)}{_scalar(str(_key(line)), key=True)}: [{listed}]{comment}\n"
+
+
+def _facts(text: str) -> set[tuple[str, ...]]:
+    """What a rule file says: each value under its keys, the items of a list one by one."""
+    found: set[tuple[str, ...]] = set()
+
+    def read(value: Any, path: tuple[str, ...]) -> None:
+        if isinstance(value, dict):
+            for key, under in value.items():
+                read(under, (*path, str(key)))
+        elif isinstance(value, list):
+            for item in value:
+                read(item, (*path, "-"))
+        elif value is not None:
+            found.add((*path, str(value)))
+
+    read(yaml.safe_load(text), ())
     return found
 
 
@@ -274,28 +391,40 @@ def take_back(now: str, made: str, before: str) -> str:
     kept: two answers in a row stand in one file, and taking the first back must not lose the second. A group or a
     category the change made stays while something written since is in it.
 
+    What comes out is checked by what it says, not by its lines: what the file says now, less what the change added
+    and with what it took out. A line put back in the wrong place would move a rule to another category unseen.
+
     Raises:
         ValueError: the change's own lines have changed since; what is left of it cannot be told.
     """
     entries = _entries(made)
-    back, since = _spans(entries, _entries(before)), _spans(entries, _entries(now))
-    gone = {i for a, b, _ in back for i in range(a, b)}
-    changed = {i for a, b, _ in since for i in range(a, b)}
-    if gone & changed:
-        raise ValueError("kural o zamandan beri değişti; geri almadan önce Kurallar'dan bakın")
-    kept = gone & _needed(entries, since)
-    names = {(_key(_written(entries[i])), _indent(_written(entries[i]))) for i in kept} - {(None, 0)}
-    put: dict[int, list[str]] = defaultdict(list)
-    for a, _, new in back:  # an empty category comes back as it was ("Kira: {}") only while it is empty
-        put[a] += [entry for entry in new if (_key(_written(entry)), _indent(_written(entry))) not in names]
-    for a, _, new in since:
-        put[a] += new
+    back, since = _change(entries, _entries(before)), _change(entries, _entries(now))
+    kept = back.touched & _needed(entries, since)
     out: list[str] = []
-    for i in range(len(entries) + 1):
-        out += put[i]
-        if i < len(entries) and i not in changed and (i not in gone or i in kept):
-            out.append(entries[i])
-    return "".join(out)
+    try:
+        for i in range(len(entries) + 1):
+            # The deeper of the two belongs to the block above: it comes before a new category or section.
+            for new in sorted((back.into.get(i, []), since.into.get(i, [])), key=_depth, reverse=True):
+                out += new
+            if i == len(entries):
+                break
+            if i in kept:  # an empty category comes back as it was ("Kira: {}") only while it is empty
+                out.append(since.text.get(i, entries[i]))
+            elif i in back.touched & since.touched:
+                both = i in back.rewritten & since.rewritten
+                merged = _merged_list(entries[i], back.text[i], since.text[i]) if both else None
+                if merged is None:
+                    raise ValueError
+                out.append(merged)
+            elif i not in back.gone | since.gone:
+                out.append(_without(entries[i], back.text[i], since.text[i]))
+        text = "".join(out)
+        added, removed = _facts(made) - _facts(before), _facts(before) - _facts(made)
+        if _facts(text) != (_facts(now) - added) | removed:
+            raise ValueError
+    except (ValueError, yaml.YAMLError) as exc:
+        raise ValueError("kural o zamandan beri değişti; geri almadan önce Kurallar'dan bakın") from exc
+    return text
 
 
 def add_ended(text: str, merchant: str, month: str, note: str = "") -> str:

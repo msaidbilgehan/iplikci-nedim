@@ -158,6 +158,21 @@ def test_a_place_that_counts_as_one_thing_alone_moves_there_with_its_patterns():
     assert moved == {"Yeme & İçme": {"Kafe & Kahve": None, "Market & Gıda": {"Örnek Kahve": ["KHV", "ORNEK KAHVE"]}}}
 
 
+def test_a_category_written_on_one_line_is_opened_for_a_rule():
+    line = '  Kafe & Kahve: {Örnek Kahve: [ORNEK KAHVE], "Kahve: Evi": KHV}  # köşedeki\n'
+    text = f"Yeme & İçme:\n{line}  Market & Gıda: {{}}\n"
+    # The place moves out of it, which left it there unseen before; a line nothing is said of stays as it is.
+    moved = rulefile.add_merchant_rule(text, "Market & Gıda", "Örnek Kahve", ["ORNEK"], only=True)
+    assert "  Kafe & Kahve:  # köşedeki\n" in moved
+    assert yaml.safe_load(moved)["Yeme & İçme"] == {
+        "Kafe & Kahve": {"Kahve: Evi": ["KHV"]},
+        "Market & Gıda": {"Örnek Kahve": ["ORNEK", "ORNEK KAHVE"]},
+    }
+    assert line in rulefile.add_merchant_rule(text, "Market & Gıda", "Başka Yer", ["BASKA"], only=True)
+    added = rulefile.add_merchant_rule(text, "Kafe & Kahve", "Başka Yer", ["BASKA"])
+    assert yaml.safe_load(added)["Yeme & İçme"]["Kafe & Kahve"]["Başka Yer"] == ["BASKA"]
+
+
 def test_one_change_is_taken_back_and_the_ones_after_it_stay():
     """Two answers in a row write one file: taking the first back put the whole earlier file back, and the second
     answer was lost (v1.3.0's review)."""
@@ -206,6 +221,53 @@ def test_changes_are_taken_back_in_any_order(start):
             rulefile.validate(now)
         assert said(now) == said(start)
         assert now == start or start == ""
+
+
+HOMES = {"İnternet & Telefon": "Ev & Faturalar", "Kira": "Ev & Faturalar", "Market & Gıda": "Yeme & İçme"}
+HOUSE = "Ev & Faturalar:\n  Kira:\n    Ev sahibi: [VELI ORNEKSOY]\n_düzenli: [Kira]\n"
+
+
+def test_a_rule_written_beside_a_changed_line_keeps_its_own_category():
+    """Two places taught the same new category, which was then made a commitment: with the first taken back the second
+    moved to the category above, unseen (the last review of 1.3.0)."""
+    first = rulefile.add_merchant_rule(HOUSE, "İnternet & Telefon", "Ada Net", ["ADA NET"], HOMES)
+    second = rulefile.add_merchant_rule(first, "İnternet & Telefon", "Bora Net", ["BORA NET"], HOMES)
+    third = rulefile.add_regular(second, "İnternet & Telefon")
+    text = rulefile.take_back(third, first, HOUSE)
+    assert text == third.replace("    Ada Net: [ADA NET]\n", "")
+    # A line put back stands under the rule written above it since, not before it: the file could not be read.
+    regular = rulefile.add_regular(HOUSE, "İnternet & Telefon")
+    taught = rulefile.add_merchant_rule(regular, "Kira", "Bora Han", ["BORA HAN"], HOMES)
+    assert rulefile.take_back(taught, regular, HOUSE) == rulefile.add_merchant_rule(
+        HOUSE, "Kira", "Bora Han", ["BORA HAN"], HOMES
+    )
+
+
+def test_a_list_two_changes_wrote_into_loses_only_what_the_first_added():
+    first = rulefile.add_regular(HOUSE, "İnternet & Telefon")
+    second = rulefile.add_regular(first, "Market & Gıda")
+    assert rulefile.take_back(second, first, HOUSE) == rulefile.add_regular(HOUSE, "Market & Gıda")
+    taken = rulefile.remove_regular(second, "Kira")
+    assert "_düzenli: [Market & Gıda, Kira]" in rulefile.take_back(
+        rulefile.remove_regular(taken, "İnternet & Telefon"), taken, second
+    )
+
+
+def test_blank_lines_at_the_end_of_a_file_stand_in_no_changes_way():
+    start = "Yeme & İçme:\n  Market & Gıda:\n    Bakkal: [BAKKAL AMCA]\n\n\n"
+    first = rulefile.add_merchant_rule(start, "Kira", "Ev sahibi", ["VELI ORNEKSOY"], HOMES)
+    second = rulefile.add_ended(first, "Örnek Dergi", "2026-10")
+    text = rulefile.take_back(rulefile.take_back(second, first, start), second, first)
+    assert text.strip() == start.strip()
+
+
+def test_what_comes_out_of_a_change_taken_back_is_checked_by_what_it_says(monkeypatch):
+    """Whatever the lines do, a rule never moves unseen: what cannot be told is refused with its reason."""
+    first = rulefile.add_merchant_rule(HOUSE, "İnternet & Telefon", "Ada Net", ["ADA NET"], HOMES)
+    second = rulefile.add_merchant_rule(first, "İnternet & Telefon", "Bora Net", ["BORA NET"], HOMES)
+    monkeypatch.setattr(rulefile, "_needed", lambda *_: set())  # the category would go from above the second rule
+    with pytest.raises(ValueError, match="o zamandan beri değişti"):
+        rulefile.take_back(second, first, HOUSE)
 
 
 def test_a_change_whose_own_line_changed_since_is_not_taken_back():
