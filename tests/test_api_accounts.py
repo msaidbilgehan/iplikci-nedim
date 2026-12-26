@@ -353,8 +353,26 @@ def test_a_deposit_shows_its_principal_and_says_what_its_documents_do_not_print(
     [deposit] = [a for g in found["groups"] for a in g["accounts"] if a["type"] == "deposit"]
     page = get(client_for(ws, date(2024, 2, 1)), f"/api/accounts/{deposit['account']['id']}")["deposit"]
     assert page["principal"] == deposit["balance"] and page["principal"] is not None
-    assert (page["rate"], page["maturity"], page["interest"]) == (None, None, None)
+    assert (page["rate"], page["maturity"], page["interest"], page["daily"], page["yearly"]) == (None,) * 5
     assert "yazmıyor" in page["note"]
+
+
+def test_a_deposit_tells_what_a_day_brings_as_its_interest_rows_do(ws):
+    # 20 TL a day on about 50.000 TL: what the bank posted over the balances that earned it, as the forecast counts it.
+    moves = [Move(date(2026, 11, day), "Marifetli Hesap net faiz geliri", Decimal("20.00")) for day in range(11, 21)]
+    list_ = teb.passbook(
+        moves,
+        opening=Decimal("50000.00"),
+        number="222333444",
+        period=(date(2026, 11, 1), date(2026, 11, 20)),
+        kind="CEPTETEB Marifetli",
+        rate="Değişken faizlidir.",
+    )
+    add(ws, "marifetli.pdf", list_)
+    page = get(client_for(ws, date(2026, 11, 23)), f"/api/accounts/{DEPOSIT}")["deposit"]
+    assert page["daily"] == tl(2004)  # on 50.200 TL by then
+    assert page["yearly"] == pytest.approx(0.1457, abs=0.0001)
+    assert "11.11.2026–20.11.2026" in page["note"]
 
 
 def test_a_brokerage_account_shows_its_portfolio_at_the_statements_market_value(demo_client):

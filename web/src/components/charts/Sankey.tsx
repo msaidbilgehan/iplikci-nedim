@@ -170,11 +170,7 @@ export function Sankey({ title, summary, points, bands, table, currency = "TRY",
       {/* A phone's screen shows the first column only: say there is more to the side, and where the numbers are. */}
       {width < LEAST_WIDTH ? <p className="text-xs text-zinc-600 dark:text-zinc-300">{t("sankeyScroll")}</p> : null}
     </div>
-  ) : (
-    <div ref={measure} className="py-6 text-center text-sm text-zinc-600 dark:text-zinc-300">
-      {t("sankeyUnavailable")}
-    </div>
-  );
+  ) : null;
 
   return (
     <ChartFrame
@@ -184,6 +180,7 @@ export function Sankey({ title, summary, points, bands, table, currency = "TRY",
       chart={chart}
       table={table}
       empty={bands.length === 0}
+      undrawn={layout ? undefined : t("sankeyUnavailable")}
       hint={open?.hint}
     />
   );

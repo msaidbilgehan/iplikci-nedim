@@ -588,6 +588,8 @@ export interface DepositOut {
   rate: string | null;
   maturity: string | null;
   interest: MoneyOut | null;
+  daily: MoneyOut | null;
+  yearly: number | null;
   note: string;
 }
 

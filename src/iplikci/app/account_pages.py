@@ -13,7 +13,16 @@ from datetime import date, timedelta
 from decimal import Decimal
 from itertools import groupby
 
-from ..analysis import NO_STATEMENT, PROVISIONAL, Dataset, ReceiptLine, last_of_day, statement_periods, untold_in
+from ..analysis import (
+    NO_STATEMENT,
+    PROVISIONAL,
+    Dataset,
+    ReceiptLine,
+    last_of_day,
+    start_of,
+    statement_periods,
+    untold_in,
+)
 from ..categorize import FEE_CATEGORIES, FX_CATEGORY
 from ..domain.codes import (
     DEFAULT_EXPENSE_KINDS,
@@ -27,7 +36,7 @@ from ..domain.codes import (
 from ..domain.models import TRY, Security, Statement
 from ..domain.money import round_half_up
 from ..domain.text import fold
-from ..forecast import CARD_PAYMENTS, IN_FULL
+from ..forecast import CARD_PAYMENTS, IN_FULL, earned
 from ..insights import FULL, complete_months, month_of, payments_after, shift
 from ..upcoming import Due, Installment, installment_items, installments_left
 from . import now, outlook
@@ -123,6 +132,8 @@ class DepositPage:
     rate: Decimal | None  # no document read so far prints these three
     maturity: date | None
     interest: Decimal | None
+    daily: Decimal | None  # about what a day brings at this balance, after tax, as its interest rows tell
+    yearly: Decimal | None  # the same over a year, as a share of the balance
     note: str
 
 
@@ -382,9 +393,17 @@ def overdraft_page(points: list[CurvePoint], balance: Decimal | None, fees_: Fee
     return OverdraftPage(None, used, below, (start, end) if start and end else None, interest, note)
 
 
-def deposit_page(balance: Decimal | None) -> DepositPage:
+def deposit_page(ds: Dataset, account: str, balance: Decimal | None) -> DepositPage:
     note = "Faiz oranı, vade sonu ve faiz getirisi okunan belgelerde yazmıyor; anapara hesabın bakiyesidir."
-    return DepositPage(balance, None, None, None, note)
+    start = start_of(ds, account) if balance else None
+    gained = earned(ds, account, start) if start is not None else None
+    if gained is None:
+        return DepositPage(balance, None, None, None, None, None, note)
+    note += (
+        f" Günlük getiri, bankanın {gained.first:%d.%m.%Y}–{gained.last:%d.%m.%Y} arasında işlediği faizden, "
+        "stopajı düşülerek hesaplandı."
+    )
+    return DepositPage(balance, None, None, None, round_half_up(gained.daily), gained.rate * 365, note)
 
 
 def gold_cost(ds: Dataset, account: str) -> Decimal | None:

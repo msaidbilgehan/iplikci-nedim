@@ -23,8 +23,8 @@ checkOnReturn(workers, document);
 const queries = new QueryClient({
   defaultOptions: {
     queries: {
-      // An ended session does not come back by asking again.
-      retry: (count, error) => !(error instanceof ApiError && error.signedOut) && count < 2,
+      // An ended session does not come back by asking again, nor does what is not there.
+      retry: (count, error) => !(error instanceof ApiError && error.isFinal) && count < 2,
       refetchOnWindowFocus: true,
     },
   },

@@ -18,12 +18,23 @@ interface ChartFrameProps {
   chart: ReactNode;
   table: ReactNode; // the same data, as a table
   empty?: boolean; // nothing to draw: said once, without a switch
+  undrawn?: string | undefined; // why it cannot be drawn: then the table stands alone under it
   hint?: string | undefined; // what a click on the drawing opens
 }
 
 type View = "chart" | "table";
 
-export function ChartFrame({ title, summary, summaryId, legend, chart, table, empty = false, hint }: ChartFrameProps) {
+export function ChartFrame({
+  title,
+  summary,
+  summaryId,
+  legend,
+  chart,
+  table,
+  empty = false,
+  undrawn,
+  hint,
+}: ChartFrameProps) {
   const { t } = useTranslation("charts");
   const [view, setView] = useState<View>("chart");
   return (
@@ -33,7 +44,7 @@ export function ChartFrame({ title, summary, summaryId, legend, chart, table, em
           <p id={summaryId} className="min-w-0 max-w-prose flex-1 text-sm text-zinc-700 dark:text-zinc-300">
             {summary}
           </p>
-          {empty ? null : (
+          {empty || undrawn ? null : (
             <TabList look="segmented" aria-label={t("views", { title })}>
               <Tab value="chart">{t("chart")}</Tab>
               <Tab value="table">{t("table")}</Tab>
@@ -42,6 +53,11 @@ export function ChartFrame({ title, summary, summaryId, legend, chart, table, em
         </div>
         {empty ? (
           <p className="py-8 text-center text-sm text-zinc-600 dark:text-zinc-300">{t("empty")}</p>
+        ) : undrawn ? (
+          <div className="mt-3 flex flex-col gap-3">
+            <p className="text-sm text-zinc-600 dark:text-zinc-300">{undrawn}</p>
+            {table}
+          </div>
         ) : (
           <>
             <TabPanel value="chart" className="mt-3 flex flex-col gap-2">

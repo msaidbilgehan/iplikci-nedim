@@ -19,7 +19,14 @@ export class ApiError extends Error {
   get signedOut(): boolean {
     return this.status === 401;
   }
+
+  /** The service answered and will answer the same: there is no such thing, or the question is not one. */
+  get isFinal(): boolean {
+    return this.status >= 400 && this.status < 500 && !PASSING.has(this.status);
+  }
 }
+
+const PASSING: ReadonlySet<number> = new Set([408, 409, 425, 429]); // busy, or asked too often: worth asking again
 
 /** What an error says when the service could not be reached or its answer named nothing. */
 const fallback = (): string => i18n.t("unreachable");

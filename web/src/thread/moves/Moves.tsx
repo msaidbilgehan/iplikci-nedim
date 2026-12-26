@@ -13,7 +13,7 @@ import { useTypedSearch } from "../../hooks/useTypedSearch";
 import { hrefOf } from "../../lib/links";
 import { addDays, dayName, dayShort } from "../lib/days";
 import { shortName } from "../lib/names";
-import { useWide } from "../parts/hooks";
+import { useShown, useWide } from "../parts/hooks";
 import { Icon } from "../parts/Icon";
 import { Line } from "../parts/Line";
 import { Title } from "../parts/Title";
@@ -211,17 +211,6 @@ function List({ params, onGo, chosen }: ListProps) {
       ) : null}
     </>
   );
-}
-
-/** The row chosen on another page comes into view once its page of the list is there; a press here moves nothing. */
-function useShown(chosen: string, isThere: boolean): void {
-  const wanted = useRef(chosen);
-  useEffect(() => {
-    if (wanted.current && isThere) {
-      wanted.current = "";
-      document.querySelector(".list a[aria-current]")?.scrollIntoView({ block: "center", behavior: "instant" });
-    }
-  }, [isThere]);
 }
 
 interface SearchProps {

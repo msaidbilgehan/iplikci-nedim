@@ -27,6 +27,7 @@ import {
 import accounts from "./locales/tr/accounts.json";
 import add from "./locales/tr/add.json";
 import asks from "./locales/tr/asks.json";
+import balances from "./locales/tr/balances.json";
 import calendar from "./locales/tr/calendar.json";
 import charts from "./locales/tr/charts.json";
 import claude from "./locales/tr/claude.json";
@@ -63,6 +64,7 @@ export const resources = {
     add,
     today,
     asks,
+    balances,
     glossary,
     charts,
     feed,

@@ -340,15 +340,14 @@
 /* --- bundles side by side: how much is where --- */
 .fringe {
   display: flex;
-  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.75rem 1.25rem;
+  gap: 1.25rem;
   border-top: 1px solid var(--strand);
   list-style: none;
 }
 .fringe li {
-  flex: none;
+  flex: 0 1 auto; /* a long name goes on under itself, and all stay in one row */
 }
 .fringe :is(a, span) {
   display: block;

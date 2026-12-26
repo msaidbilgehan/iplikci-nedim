@@ -13,10 +13,9 @@ import { type Place, PLACES, type PlaceKey, SETTINGS } from "./places";
 const Today = lazy(() => import("./today/Today"));
 const Moves = lazy(() => import("./moves/Moves"));
 const Months = lazy(() => import("./months/Months"));
+const Accounts = lazy(() => import("./accounts/Accounts"));
 
 const FeedPage = lazy(() => import("../pages/FeedPage"));
-const AccountsPage = lazy(() => import("../pages/AccountsPage"));
-const AccountPage = lazy(() => import("../pages/AccountPage"));
 const SystemPage = lazy(() => import("../pages/SystemPage"));
 const DocumentsPage = lazy(() => import("../pages/DocumentsPage"));
 const AddDocumentsPage = lazy(() => import("../pages/AddDocumentsPage"));
@@ -47,8 +46,8 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <Today /> },
       kept("akis", "moves", <FeedPage />),
-      kept("hesaplar", "accounts", <AccountsPage />),
-      kept("hesaplar/:id", "accounts", <AccountPage />),
+      { path: "hesaplar", element: <Accounts /> },
+      { path: "hesaplar/:id", element: <Accounts /> },
       { path: "islemler", element: <Moves /> },
       kept("sistem", "settings", <SystemPage />),
       kept("belge-ekle", "papers", <AddDocumentsPage />),

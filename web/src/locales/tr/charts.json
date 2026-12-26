@@ -46,7 +46,7 @@
   },
   "reference": "{{label}}: {{amount}}",
   "belowZero": "Sıfırın altı: eksi bakiye",
-  "sankeyUnavailable": "Bu akış diyagram olarak çizilemiyor; Tablo görünümü her akışı gösterir.",
+  "sankeyUnavailable": "Para hesaplar arasında bir tur attığı için akış çizilemiyor; tablo hepsini gösteriyor.",
   "sankeyScroll": "Diyagram ekrandan geniş: yana kaydırın ya da her akışı Tablo görünümünde görün.",
   "open": {
     "click": "Tıklayın: {{what}} açılır.",

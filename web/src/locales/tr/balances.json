@@ -1,0 +1,246 @@
+{
+  "title": "Hesaplar",
+  "say": {
+    "net": "Borçlar çıkınca <gold>{{amount}}</gold> sizin.",
+    "netGold": "Borçlar çıkınca <gold>{{amount}}</gold> eder.",
+    "clear": "Toplam <gold>{{amount}}</gold> sizin, borcunuz yok.",
+    "clearGold": "Toplam <gold>{{amount}}</gold> eder, borcunuz yok.",
+    "under": "Borçlarınız paranızdan <lack>{{amount}}</lack> fazla.",
+    "empty": "Henüz hesap yok.",
+    "unit": "Toplamı neyle görmek istersiniz?",
+    "euro": "Euro",
+    "dollar": "Dolar",
+    "gram": "Gram altın"
+  },
+  "picture": {
+    "label": "Para hangi hesapta",
+    "unit": "Her tel {{unit}}.",
+    "rest": "Yarım telden azı çizilmedi.",
+    "tones": "<gold>Altın</gold> teller kenarda, <guess>kesikliler</guess> borç.",
+    "gold": "<gold>Altın</gold> teller kenarda duranlar."
+  },
+  "side": {
+    "daily": "Günlük hesaplar",
+    "dailyHint": "istediğiniz an kullanırsınız",
+    "aside": "Kenarda",
+    "asideHint": "biriktirdikleriniz",
+    "credit": "Kartlar ve krediler",
+    "owes": "{{amount}} borç",
+    "has": "{{amount}} alacak",
+    "clear": "borç yok",
+    "credited": "Kartta alacak"
+  },
+  "hint": {
+    "at": "{{day}} bakiyesi",
+    "late": "belgesi gecikti",
+    "unknown": "bakiyesi hiçbir belgede yazmıyor",
+    "noRate": "kuru henüz alınmadı",
+    "credit": "kartta alacağınız var",
+    "paid": "ekstresi ödendi",
+    "clear": "borcu yok",
+    "due": "son gün {{day}}",
+    "past": "son günü {{day}} idi",
+    "full": "limitin {{share}} dolu",
+    "debit": "harcamaları hesaptan çıkar",
+    "overdrawn": "eksi hesap",
+    "loan": "kredi"
+  },
+  "idle_one": "Neredeyse boş {{count}} hesap",
+  "idle_other": "Neredeyse boş {{count}} hesap",
+  "closed": {
+    "title_one": "Kapanan {{count}} hesap",
+    "title_other": "Kapanan {{count}} hesap",
+    "out": "hiçbir toplamda yok",
+    "on": "{{day}} kapandı",
+    "old": "belgesi altı aydır gelmiyor"
+  },
+  "untold": {
+    "title": "Nereden geldiği belli olmayan para",
+    "text": "{{account}} hesabından, belgelerde görünenden {{amount}} fazla çıktı. Demek ki önce para girdi, ama hangi hesaptan geldiği henüz hiçbir belgede yok. İki kez sayılmasın diye toplamdan düşüldü; yeni dökümler gelince düzelir."
+  },
+  "rates": "Kurlar {{rates}}. Döviz ve altın bugünkü alış değeriyle sayıldı.",
+  "rate": "{{unit}} {{rate}} TL",
+  "more": {
+    "title": "Başka neye bakabilirsiniz?",
+    "fx": "Kurlar, bankaların kur farkı ve döviz geliri",
+    "flows": "Paranın hesaplar arasındaki yolu",
+    "together": "Birkaç hesabı birlikte görmek"
+  },
+  "how": "Bu sayılar nereden geliyor?",
+  "beside": {
+    "label": "Hesaplara dair",
+    "due": "Önce ödenecek",
+    "dueSub": "{{when}}, en az {{minimum}}",
+    "nothingDue": "Ödenecek ekstre yok.",
+    "kinds": "Paranız ne olarak duruyor",
+    "tl": "Türk lirası",
+    "share": "{{share}}"
+  },
+  "together": {
+    "label": "Birlikte görülecek hesaplar",
+    "pick": "Birlikte göster: {{name}}",
+    "none": "Birlikte görmek istediğiniz hesapları işaretleyin.",
+    "sum_one": "{{count}} hesapta toplam {{amount}}.",
+    "sum_other": "{{count}} hesapta toplam {{amount}}.",
+    "month": "{{month}} {{came}} girdi, {{went}} çıktı.",
+    "moves": "Hareketlerini göster",
+    "end": "Bitti"
+  },
+  "flows": {
+    "title": "Paranın hesaplar arasındaki yolu"
+  },
+  "nothing": {
+    "text": "Ekstreler, dökümler ve dekontlar geldikçe hesaplarınız burada görünür.",
+    "add": "Belge ekle"
+  },
+  "one": {
+    "back": "Hesaplar",
+    "gone": "Böyle bir hesap yok.",
+    "menu": "{{name}} için",
+    "moves": "Hareketlerini göster",
+    "rename": "Adını değiştir",
+    "close": "Bu hesap kapandı",
+    "closeDay": "Kapandığı günü değiştir",
+    "reopen": "Yeniden aç",
+    "noBalance": "Bakiyesi bilinmiyor",
+    "noBalanceText": "Bakiyesi hiçbir belgede yazmıyor. Bankanın uygulamasından hesap hareketlerini indirip eklerseniz görünür.",
+    "add": "Belge ekle",
+    "what": "{{kind}}, {{bank}}.",
+    "bankName": "Bankadaki adı {{label}}.",
+    "at": "{{day}} bakiyesi.",
+    "closedOn": "{{day}} kapandı.",
+    "closedOld": "Belgesi altı aydır gelmediği için kapanmış sayılıyor.",
+    "late": "Beklenen belgesi gecikti",
+    "missing": "Eksik belge var",
+    "missingText": "{{months}} için belgesi yok; o günlerin hareketleri hiçbir toplamda görünmez."
+  },
+  "name": {
+    "label": "Hesabın adı",
+    "hint": "Yalnızca sizin gördüğünüz ad. Boş bırakırsanız bankadaki adına döner.",
+    "save": "Kaydet",
+    "cancel": "Vazgeç",
+    "saved": "Adı “{{name}}” oldu.",
+    "gone": "Hesap yeniden bankadaki adıyla görünüyor.",
+    "failed": "Ad değişmedi: {{error}}"
+  },
+  "closing": {
+    "label": "Hangi gün kapandı?",
+    "hint": "O günden sonra belgesi beklenmez, bakiyesi hiçbir toplama girmez.",
+    "save": "Kapandı",
+    "cancel": "Vazgeç",
+    "saved": "{{name}} kapandı. Toplamlardan çıktı, yeni belgesi beklenmez.",
+    "reopened": "{{name}} yeniden toplamlarda.",
+    "failed": "Olmadı: {{error}}"
+  },
+  "card": {
+    "due": "Son gün {{day}}",
+    "past": "Son günü geçti, {{amount}} duruyor",
+    "paid": "Ekstresi ödendi",
+    "clear": "Borcu yok",
+    "credit": "Kartta alacağınız var",
+    "none": "Ekstresi henüz gelmedi",
+    "statement": "{{cut}} ekstresi {{total}}, en az {{minimum}}.",
+    "statementOnly": "{{cut}} ekstresi {{total}}.",
+    "statementWas": "{{cut}} ekstresi {{total}} idi.",
+    "statementEmpty": "{{cut}} ekstresi boş geldi.",
+    "statementCredit": "{{cut}} ekstresi {{total}} alacakla kapandı.",
+    "partly": "{{paid}} ödediniz.",
+    "over": "Ödediğiniz, borçtan fazla. Sonraki harcamalardan düşülür.",
+    "since": "Kesimden sonra {{amount}} daha harcadınız; sonraki ekstreye girer.",
+    "next": "Sonraki ekstre {{day}} kesilir.",
+    "limit": "Limitin {{share}} dolu",
+    "limitText": "Limit {{limit}}, boş {{free}}.",
+    "limitFree": "Limiti {{limit}}, hepsi boş",
+    "limitLater": "Limit {{limit}}, boş {{free}}; gelecek taksitler {{later}} dahil.",
+    "limitPicture": "{{used}} dolu, limit {{limit}}",
+    "installments": "Gelecek taksitler {{amount}}",
+    "installment_one": "{{of}} taksitten {{count}} tanesi kaldı, {{month}} bitiyor",
+    "installment_other": "{{of}} taksitten {{count}} tanesi kaldı, {{month}} bitiyor",
+    "months": "Aylara göre: {{list}}.",
+    "statements": "Ekstreler",
+    "older": "Öncekiler",
+    "status": {
+      "full": "Tamamı ödendi",
+      "minimum": "En azı ödendi",
+      "partial": "Bir kısmı ödendi",
+      "unpaid": "Ödenmedi",
+      "open": "Ödenecek",
+      "nothing_due": "Borç yoktu",
+      "none": "Harcama ekstresi"
+    }
+  },
+  "overdraft": {
+    "used": "Eksi hesaptan {{amount}} kullanıyorsunuz",
+    "days_one": "Son on iki ayda {{count}} gün eksideydi",
+    "days_other": "Son on iki ayda {{count}} gün eksideydi",
+    "never": "Son on iki ayda hiç eksiye düşmedi",
+    "interest": "Eksi günler için {{amount}} faiz kesildi.",
+    "noInterest": "Eksi günler için faiz kesildiği görünmüyor."
+  },
+  "deposit": {
+    "daily": "Günde yaklaşık {{amount}} kazanıyor",
+    "yearly": "Yılda {{share}}, vergisi düşülmüş. Bankanın son günlerde işlediği faizden hesaplandı.",
+    "unknown": "Ne kazandığı belgelerinden anlaşılmıyor",
+    "unknownText": "Faiz satırları gelince günde ne getirdiği burada görünür."
+  },
+  "holding": {
+    "more": "Aldığınızdan {{amount}} fazla ediyor",
+    "less": "Aldığınızdan {{amount}} az ediyor",
+    "cost": "{{amount}} için {{cost}} ödediniz, bugün {{value}} eder.",
+    "worth": "Bugün {{value}} eder",
+    "noWorth": "TL karşılığı henüz bilinmiyor",
+    "noCost": "Kaça aldığınız belgelerden bütünüyle çıkmıyor; bu yüzden kazancı söylenmiyor.",
+    "rate": "1 {{unit}} {{rate}} TL ({{origin}}).",
+    "origin": {
+      "document": "belgedeki {{day}} kuru",
+      "tcmb": "TCMB’nin {{day}} kuru",
+      "ecb": "Avrupa Merkez Bankası’nın {{day}} kuru",
+      "frankfurter": "Avrupa Merkez Bankası’nın {{day}} kuru",
+      "nbp": "{{day}} piyasa fiyatı"
+    }
+  },
+  "brokerage": {
+    "title": "İçinde ne var",
+    "pieces": "{{count}} adet",
+    "cash": "Nakit",
+    "asOf": "{{day}} ekstresindeki piyasa değeriyle.",
+    "dividends": "Son on iki ayda {{amount}} temettü geldi."
+  },
+  "loan": {
+    "next": "Sıradaki taksitler",
+    "none": "Sıradaki taksiti belli değil",
+    "paid": "Bugüne kadar {{principal}} borçtan düştü, {{interest}} faiz ve vergi ödediniz.",
+    "unknown": "Kalan borç dekontlarda yazmıyor.",
+    "past": "Ödenenler",
+    "cost": "{{amount}} faiz ve vergi"
+  },
+  "course": {
+    "low": "Üç ayda en azı {{amount}}",
+    "short": "{{count}} günde en azı {{amount}}",
+    "picture": "{{from}} ile {{to}} arasında gün sonu bakiyesi: en çok {{high}}, en az {{low}}.",
+    "text": "Her çizgi bir günün sonu, {{from}} – {{to}}."
+  },
+  "last": {
+    "title": "Son hareketler",
+    "all": "Hepsini göster",
+    "none": "Henüz hareketi yok."
+  },
+  "regular": {
+    "out_one": "Buradan giden {{count}} düzenli ödeme",
+    "out_other": "Buradan giden {{count}} düzenli ödeme",
+    "in_one": "Buraya gelen {{count}} düzenli gelir",
+    "in_other": "Buraya gelen {{count}} düzenli gelir",
+    "next": "sıradaki {{day}}"
+  },
+  "fees": {
+    "title": "Faiz ve ücretler {{amount}}",
+    "text": "{{from}} – {{to}} arasında bankanın kestikleri.",
+    "all": "Satırlarını göster"
+  },
+  "papers": {
+    "title": "Belgesi",
+    "last": "Son belgesi",
+    "reach": "{{day}} gününe kadar",
+    "next": "Sonraki belge {{day}}"
+  }
+}

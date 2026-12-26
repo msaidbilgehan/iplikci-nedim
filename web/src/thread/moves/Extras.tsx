@@ -13,7 +13,7 @@ import { labelOf } from "../../lib/labels";
 import { hrefOf } from "../../lib/links";
 import { dayName } from "../lib/days";
 import { accountName } from "../lib/names";
-import { Icon } from "../parts/Icon";
+import { Fold } from "../parts/Fold";
 import { say } from "../parts/message";
 
 const NEEDS: readonly Necessity[] = ["required", "optional", "unnecessary", "unknown"];
@@ -26,16 +26,10 @@ interface ExtrasProps {
 export function Extras({ found, fingerprint }: ExtrasProps) {
   const { t } = useTranslation("moves");
   return (
-    <details className="extras">
-      <summary>
-        {t("row.more")}
-        <Icon name="down" size={18} />
-      </summary>
-      <div>
-        <Facts found={found} />
-        {found.correctable ? <Corrections found={found} fingerprint={fingerprint} /> : null}
-      </div>
-    </details>
+    <Fold said={t("row.more")}>
+      <Facts found={found} />
+      {found.correctable ? <Corrections found={found} fingerprint={fingerprint} /> : null}
+    </Fold>
   );
 }
 

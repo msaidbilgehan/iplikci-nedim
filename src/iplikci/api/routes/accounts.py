@@ -197,6 +197,8 @@ class DepositOut(BaseModel):
     rate: str | None  # no document read so far prints these three
     maturity: date | None
     interest: MoneyOut | None
+    daily: MoneyOut | None  # about what a day brings at this balance, after tax, as its interest rows tell
+    yearly: float | None  # the same over a year, as a share of the balance (0.245)
     note: str
 
 
@@ -527,6 +529,8 @@ def _detail(found: accounts.Detail, labels: dict[str, str]) -> AccountDetailOut:
             rate=None if d.rate is None else str(d.rate),
             maturity=d.maturity,
             interest=None if d.interest is None else money(d.interest),
+            daily=None if d.daily is None else money(d.daily),
+            yearly=None if d.yearly is None else round(float(d.yearly), 4),
             note=d.note,
         ),
         holding=None

@@ -499,7 +499,7 @@ def detail(ws: Workspace, a: Analysis, account: str, today: date, order: transac
         income=income,
         card=account_pages.card_page(a, account, today) if kind in CARD_TYPES else None,
         overdraft=account_pages.overdraft_page(points, view.balance, fees) if overdraft else None,
-        deposit=account_pages.deposit_page(view.balance) if kind == AccountType.DEPOSIT else None,
+        deposit=account_pages.deposit_page(ds, account, view.balance) if kind == AccountType.DEPOSIT else None,
         holding=(
             account_pages.holding_page(ds, account, known.balances.get(account))
             if kind in (AccountType.FX, AccountType.GOLD)

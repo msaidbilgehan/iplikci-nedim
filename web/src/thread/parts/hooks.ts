@@ -99,3 +99,21 @@ export function useGiveBack<T extends HTMLElement>(isOpen: boolean): RefObject<T
   }, [isOpen]);
   return place;
 }
+
+const HEAD = 64; // the head's height, which stands over the page
+
+/** What was chosen on another page comes into view once its list is there; a press in the list itself moves nothing. */
+export function useShown(chosen: string, isThere: boolean): void {
+  const wanted = useRef(chosen);
+  useEffect(() => {
+    if (!wanted.current || !isThere) {
+      return;
+    }
+    wanted.current = "";
+    const line = document.querySelector(".list a[aria-current]");
+    const place = line?.getBoundingClientRect();
+    if (line && place && (place.top < HEAD || place.bottom > window.innerHeight)) {
+      line.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+  }, [isThere]);
+}

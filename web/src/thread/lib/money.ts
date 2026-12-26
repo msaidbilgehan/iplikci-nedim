@@ -39,6 +39,12 @@ export function whole(money: Money): string {
   return `${sign(money.minor)}${WHOLE.format(units)}${NO_BREAK}${unitOf(money.currency)}`;
 }
 
+/** The foreign amount a movement was printed with, without the rate it was valued at: "2.500,00 €"; "" for none. */
+export function foreign(original: string): string {
+  const [amount = "", currency] = original.split(" × ")[0]?.split(" ") ?? [];
+  return currency ? `${amount}${NO_BREAK}${unitOf(currency)}` : "";
+}
+
 /** The amounts of one currency added up; nothing is nothing in lira. */
 export function sum(amounts: readonly Money[]): Money {
   return { minor: amounts.reduce((total, one) => total + one.minor, 0), currency: amounts[0]?.currency ?? "TRY" };

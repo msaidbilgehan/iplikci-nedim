@@ -251,6 +251,7 @@
   flex: none;
   width: 3.75rem;
   color: var(--ink-2);
+  white-space: nowrap; /* a day with its year reaches a little into the room beside it */
 }
 .hint {
   flex: 0 1 auto;

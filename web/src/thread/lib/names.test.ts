@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { accountName, clip, shortName } from "./names";
+import { accountName, bareName, clip, shortName } from "./names";
 
 describe("names", () => {
   it("leave a company's legal form out", () => {
@@ -21,5 +21,15 @@ describe("names", () => {
     expect(accountName("İş Bankası Vadesiz TL 1234-0123456")).toBe("İş Bankası Vadesiz TL •3456");
     expect(accountName("Garanti BBVA Yatırım 1234567-101")).toBe("Garanti BBVA Yatırım •4567-101");
     expect(accountName("TEB Bonus •4321")).toBe("TEB Bonus •4321");
+  });
+
+  it("tell a number the program cut, and keep the name the bank gives an account", () => {
+    expect(accountName("Vakıfbank Vadesiz TL …123456 (Maaş)")).toBe("Vakıfbank Vadesiz TL •3456 (Maaş)");
+    expect(accountName("Vakıfbank Vadesiz USD …654321")).toBe("Vakıfbank Vadesiz USD •4321");
+  });
+
+  it("stand beside a picture without the word most accounts have", () => {
+    expect(bareName("Garanti BBVA Vadesiz EUR 1234567")).toBe("Garanti BBVA EUR •4567");
+    expect(bareName("QNB Mastercard •1357")).toBe("QNB Mastercard •1357");
   });
 });
