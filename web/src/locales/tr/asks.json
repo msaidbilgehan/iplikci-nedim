@@ -6,6 +6,14 @@
   "more": "{{count}} tane daha",
   "all": "Hepsini liste olarak göster",
   "failed": "Kaydedilemedi: {{error}}",
+  "name": {
+    "title": "Adınızı bankalar nasıl yazıyor?",
+    "hint": "kendi hesaplarınız bununla tanınır",
+    "text": "Ekstrenizde yazdığı gibi yazın. Kendi hesaplarınız arasında gidip gelen para bununla tanınır, harcama sayılmaz.",
+    "label": "Adınız ve soyadınız",
+    "save": "Kaydet",
+    "done": "{{name}} kaydedildi. Hesaplarınız arasındaki para artık harcama sayılmıyor."
+  },
   "due": {
     "title": "{{card}} için son gün {{day}}",
     "hint": "{{amount}}",

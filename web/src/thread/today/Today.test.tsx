@@ -5,7 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubWindow } from "../../test/media";
 import { renderScreen } from "../../test/render";
-import { inHand, OWN_RULES, REFUND_TAG, RULE_CHANGE, server, SETUP, tl } from "../../test/server";
+import {
+  inHand,
+  OWN_RULES,
+  question,
+  REFUND_TAG,
+  RULE_CHANGE,
+  server,
+  settings,
+  SETUP,
+  tl,
+} from "../../test/server";
 import { Message } from "../parts/message";
 import Today from "./Today";
 
@@ -132,6 +142,38 @@ describe("Bugün", () => {
       "href",
       "/abonelikler?seri=fp-maas",
     );
+  });
+
+  it("asks for the name first while the program does not know it, and keeps the companies as they are", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.get("/api/questions", () =>
+        HttpResponse.json({ items: [question({ key: "name", kind: "name" })], refund_tag: REFUND_TAG }),
+      ),
+      http.get("/api/settings", () => HttpResponse.json(settings({ business_names: ["ÖRNEK A.Ş."] }))),
+      http.put("/api/settings/identity", async ({ request }) => {
+        const body = (await request.json()) as { names: string[]; business_names: string[] };
+        saved.push(body);
+        return HttpResponse.json(settings(body));
+      }),
+    );
+    const sent = record();
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: /^Adınızı bankalar nasıl yazıyor\?/ }));
+    await user.type(screen.getByLabelText("Adınız ve soyadınız"), " ÖRNEK  KİŞİ ");
+    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    const message = await said(/^ÖRNEK KİŞİ kaydedildi\./);
+    expect(screen.queryByRole("button", { name: /^Adınızı bankalar/ })).not.toBeInTheDocument();
+    await user.click(within(message).getByRole("button", { name: "Geri al" }));
+    expect(await screen.findByRole("button", { name: /^Adınızı bankalar/ })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(saved).toEqual([
+        { names: ["ÖRNEK KİŞİ"], business_names: ["ÖRNEK A.Ş."] },
+        { names: [], business_names: ["ÖRNEK A.Ş."] },
+      ]),
+    );
+    expect(sent).toEqual([]); // the name itself settles it
   });
 
   it("begins with one thing to do while there is no document", async () => {

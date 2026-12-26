@@ -396,11 +396,11 @@ def _backup(ws: Workspace, db: Database) -> list[Alert]:
     failed = [e for e in events.entries(db, backup.FAILED) if e.detail.get("stage") == "backup"]
     last = datetime.fromisoformat(health.last) if health.last else None
     if failed and (last is None or datetime.fromisoformat(failed[-1].at) > last):
-        text = "Son yedek alınamadı; servis yeniden deneyecek. Sistem ekranında ayrıntısı var."
+        text = "Son yedek alınamadı; servis yeniden deneyecek."
         link = Link(Screen.SYSTEM)
         found.append(Alert(AlertKind.BACKUP_FAILED, AlertLevel.CRITICAL, "Yedek alınamadı", text, 1, "", link))
     if health.rehearsal_ok is False:
-        text = "Son yedeğin geri yükleme provası geçmedi; yedekler denetlenmeli. Sistem ekranında ayrıntısı var."
+        text = "Son yedeğin geri yükleme provası geçmedi; yedekler denetlenmeli."
         title, link = "Geri yükleme provası geçmedi", Link(Screen.SYSTEM)
         found.append(Alert(AlertKind.BACKUP_FAILED, AlertLevel.CRITICAL, title, text, 1, "", link))
     return found
@@ -411,7 +411,7 @@ def _sync(ws: Workspace, at: datetime) -> list[Alert]:
     found = sync.trouble(ws)
     if found is None or at - datetime.fromisoformat(found[1]) < sync.FAILED_AFTER:
         return []
-    text = f"Eşitleme saatlerdir sorunlu: {found[0]}. Ayrıntısı Ayarlar'daki Eşitleme ve yedek kartında."
+    text = f"Eşitleme saatlerdir sorunlu: {found[0]}."
     return [Alert(AlertKind.SYNC_FAILED, AlertLevel.WARNING, "Eşitleme sorunlu", text, 1, "", Link(Screen.SETTINGS))]
 
 

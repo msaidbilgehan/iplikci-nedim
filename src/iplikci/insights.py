@@ -1801,8 +1801,8 @@ def _regular_findings(c: _Context) -> None:
         text = (
             "Bir süredir hiçbir belgede görünmeyen düzenli ödemeler: "
             + ", ".join(f"{s.merchant} (son {_day(s.last.date)}, {tl(s.monthly)})" for s in missing)
-            + ". Başka bir hesaptan ödeniyorsa o hesabın dökümünü de ekleyin; bittiyse Düzenli ödemeler ekranında "
-            "“İptal ettim…” ile işaretleyin."
+            + ". Başka bir hesaptan ödeniyorsa o hesabın dökümünü de ekleyin; bittiyse düzenli ödemelerinizde "
+            "bitti diye işaretleyin."
         )
         ins.findings.append(Finding("bilgi", "Görünmeyen faturalar", text))
     for s in (s for s in ins.series if s.status == "iptal_sonrasi"):
@@ -1857,8 +1857,7 @@ def _position_finding(c: _Context) -> None:
                 "bu para önce girmiş olmalı, ama hiçbir belgede yok. Kendi hesaplarınızdan birinden geldiyse o hesap "
                 "belgelerde hâlâ eski bakiyesiyle görünür; iki kez sayılmasın diye birikimden düşüldü. "
             )
-    text += "Hesap hesap ayrıntılar Döviz ekranındaki Varlıklar ve borçlar tablosunda."
-    c.ins.findings.append(Finding("iyi" if c.savings > c.debts else "dikkat", "Birikim ve borç durumu", text))
+    c.ins.findings.append(Finding("iyi" if c.savings > c.debts else "dikkat", "Birikim ve borç durumu", text.strip()))
 
 
 # How the rows a receipt brought before its statement read in a sentence, by kind.
@@ -1921,7 +1920,7 @@ def _receipts_finding(c: _Context) -> None:
         text = (
             f"{len(missing)} dekont satırı, aynı günleri kapsayan ekstrede ya da hesap dökümünde yok ({shown}). "
             "İşlem iptal edilmiş, başka bir hesaptan yapılmış ya da dekont başka bir hesaba yazılmış olabilir; "
-            "toplamlara ekstredeki satırlar katıldı. Ay sonu raporunun kapanış bölümünde ayrıntısı var."
+            "toplamlara ekstredeki satırlar katıldı."
         )
         c.ins.findings.append(Finding("dikkat", "Ekstrede görünmeyen dekontlar", text))
 
@@ -1993,8 +1992,7 @@ def _write_steps(c: _Context) -> None:
             Step(
                 "Abonelikleri gözden geçirin",
                 f"İsteğe bağlı abonelikler ayda {tl(sum((s.monthly for s in subs), ZERO))}: {_payee_list(subs)}. "
-                "İptal ettiklerinizi Düzenli ödemeler ekranında “İptal ettim…” ile işaretleyin; tahmin ona göre "
-                "düşer.",
+                "İptal ettiklerinizi düzenli ödemelerinizde bitti diye işaretleyin; tahmin ona göre düşer.",
             )
         )
 

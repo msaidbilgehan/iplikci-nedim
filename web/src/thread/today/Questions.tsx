@@ -10,7 +10,16 @@ import { dayName, monthName, near } from "../lib/days";
 import { exact, sum, whole } from "../lib/money";
 import { accountName, shortName } from "../lib/names";
 import { Waiting } from "../parts/Waiting";
-import { AfterCancelAnswer, DueAnswer, IncomeAnswer, RefundAnswer, StoppedAnswer, TwiceAnswer, WhatAnswer } from "./answers";
+import {
+  AfterCancelAnswer,
+  DueAnswer,
+  IncomeAnswer,
+  NameAnswer,
+  RefundAnswer,
+  StoppedAnswer,
+  TwiceAnswer,
+  WhatAnswer,
+} from "./answers";
 import { type Ask, asksOf, type PaperKind } from "./asks";
 import { PapersAnswer } from "./PapersAnswer";
 import type { Answering } from "./useAnswer";
@@ -134,6 +143,8 @@ function useTitle({ kind, question, todos }: Ask, today: string): [title: string
   const { due, alert, series, rows, income } = question;
   const [row, back] = rows;
   switch (kind) {
+    case "name":
+      return [t("name.title"), t("name.hint")];
     case "due":
       return due
         ? [
@@ -195,6 +206,8 @@ function Answer({ ask, today, tag, ...answering }: AskProps & Answering & { tag:
   const { due, alert, series, rows, income } = ask.question;
   const [row, ...others] = rows;
   switch (ask.kind) {
+    case "name":
+      return <NameAnswer {...answering} />;
     case "due":
       return due ? <DueAnswer due={due} today={today} {...answering} /> : null;
     case "stopped":

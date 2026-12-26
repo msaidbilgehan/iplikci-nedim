@@ -1,0 +1,15 @@
+{
+  "title": "Haberler",
+  "fresh_one": "{{count}} yeni haber",
+  "fresh_other": "{{count}} yeni haber",
+  "nothing": "Yeni haber yok",
+  "none": "Henüz haber yok",
+  "noneText": "Bir ödemenin günü yaklaşınca, düzenli bir ödeme pahalanınca ya da bir ay bitince burada yazar.",
+  "new": "yeni",
+  "older": "Daha eskiler",
+  "when": "Ne zaman haber verilsin?",
+  "log": "Programın gördüğü her şey",
+  "logTitle": "Programın gördüğü her şey",
+  "logText": "Gelen her belge, görünen her hareket, biten her ay; olduğu sırayla.",
+  "closed": "kapalı"
+}

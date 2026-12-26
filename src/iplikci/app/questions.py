@@ -1,7 +1,7 @@
-"""What waits for the user (F24): a payment to make in the next days, a place that charged twice, a payment that came
-after the user ended it, a refund they asked for, a payer who may be their salary, an intake or a backup that stopped,
-and the to-do list's items (F19). Each is a question with its answers; the interface asks them one at a time, the most
-pressing first.
+"""What waits for the user (F24): their name while the program does not know it, a payment to make in the next days, a
+place that charged twice, a payment that came after the user ended it, a refund they asked for, a payer who may be their
+salary, an intake or a backup that stopped, and the to-do list's items (F19). Each is a question with its answers; the
+interface asks them one at a time, the most pressing first.
 
 An answered question stays answered: its key names what it is about (a card's due day, the very two rows), and the
 keys the user answered are kept with the to-do list's (todos.ignore), so another browser or an undo finds the same."""
@@ -16,6 +16,7 @@ from ..domain.codes import SeriesStatus, TransactionKind, UnusualKind
 from ..domain.models import Transaction
 from ..domain.text import fold
 from ..insights import month_of
+from ..settings import config
 from ..storage import annotations
 from . import assessment, dashboard, in_hand, outlook, todos
 from .analysis import Analysis
@@ -45,6 +46,7 @@ _STOPPED = frozenset(
 
 
 class QuestionKind(StrEnum):
+    NAME = "name"  # how the banks write the user's name, while the settings have none
     DUE = "due"  # a payment the user makes themselves: a card's statement, a bill
     STOPPED = "stopped"  # the e-mail intake, the extension, a backup or the sync folder stopped working
     AFTER_CANCEL = "after_cancel"  # a payment came after the month the user ended it
@@ -66,6 +68,14 @@ class Question:
     ] = ()  # TWICE: the rows; AFTER_CANCEL: the newest payment; REFUND: the row, then its refund
     income: IncomeCandidate | None = None  # INCOME
     todo: Todo | None = None  # TODO
+
+
+def _name(ws: Workspace, a: Analysis) -> list[Question]:
+    """Asked once there are movements: the name is what tells money moved between the user's own accounts from money
+    sent to somebody (docs/domain/ledger.md). The setup wizard asks for it too."""
+    if config.load(ws.layout.settings).identity.names or not a.dataset.transactions:
+        return []
+    return [Question("name", QuestionKind.NAME)]
 
 
 def _due(found: in_hand.InHand) -> list[Question]:
@@ -182,6 +192,7 @@ def questions(ws: Workspace, a: Analysis, today: date, at: datetime | None = Non
     hand = in_hand.in_hand(a, today)
     regular = outlook.subscriptions(a)
     asked = [
+        *_name(ws, a),
         *_due(hand),
         *_stopped(ws, a, today, listed, at),
         *_after_cancel(Rows(a.dataset), regular.series, today),

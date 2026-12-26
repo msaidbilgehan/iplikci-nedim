@@ -3,9 +3,11 @@
 import { createBrowserRouter, RouterProvider } from "react-router";
 
 import { AppProviders } from "../components/AppProviders";
+import { putOurWordsOver } from "./overlay";
 import { routes } from "./routes";
 import "./styles/index.css";
 
+putOurWordsOver();
 const router = createBrowserRouter(routes);
 
 export function App() {

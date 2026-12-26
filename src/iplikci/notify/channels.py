@@ -32,7 +32,7 @@ TELEGRAM_LIMIT = 4096  # characters in a Telegram message
 FILE_LIMIT = 20 << 20  # the largest file the Bot API lets a bot download
 CONFLICT = 409  # Telegram's answer to a read while another one waits for the same bot's messages
 TOO_LARGE = 413  # the status of a file larger than a bot may fetch (Telegram itself refuses one with a 400)
-_FOOTER = "Ayrıntılar İplikçi Nedim'in Bildirimler ekranında."
+_FOOTER = "Ayrıntılar İplikçi Nedim'de, çan simgesinde."
 
 
 class SendError(Exception):

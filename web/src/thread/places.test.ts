@@ -11,7 +11,7 @@ describe("placeAt", () => {
     ["/bildirimler", "today"],
     ["/islemler", "moves"],
     ["/takvim", "moves"],
-    ["/akis", "moves"],
+    ["/akis", "today"],
     ["/ay-sonu/2026-10", "months"],
     ["/degerlendirme", "months"],
     ["/hesaplar/teb-1", "accounts"],

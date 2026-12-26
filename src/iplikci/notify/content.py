@@ -218,16 +218,16 @@ def _plain(kind: EventKind, target: str, d: Mapping[str, Any]) -> str:
         return f"{month} kontrol gerektiriyor: belgeleri birbirini tutmuyor."
     if kind is E.BACKUP_FAILED:
         if d.get("stage") == "rehearsal":
-            return "Geri yükleme provası geçmedi; Sistem ekranına bakın."
-        return "Yedek alınamadı; Sistem ekranına bakın."
+            return "Geri yükleme provası geçmedi; yedekler denetlenmeli."
+        return "Yedek alınamadı; İplikçi Nedim yeniden deneyecek."
     return {
-        E.PARSER_FORMAT_ALARM: "Bir belge tanındı ama okunamadı; bankanın biçimi değişmiş olabilir. Sistem ekranına bakın.",
+        E.PARSER_FORMAT_ALARM: "Bir belge tanındı ama okunamadı; bankanın biçimi değişmiş olabilir.",
         E.MAIL_AUTH_FAILED: "E-posta girişi reddedildi ve alım durdu; e-posta kurulumunu yenileyin.",
         E.MAIL_BRIDGE_ALARM: "Tarayıcı eklentisi Gmail'in sayfasını tanımadı ve durdu; eklentiyi güncelleyin.",
         E.MAIL_BRIDGE_SILENT: "Tarayıcı eklentisi bir gündür görünmedi; yeni e-postalar tarayıcı açılınca gelir.",
         E.SYNC_FAILED: (
             "Eşitleme saatlerdir çalışmıyor: veriler öteki bilgisayarlara ve eşitleme klasörüne gitmiyor. "
-            "Ayarlar'daki Eşitleme ve yedek bölümüne bakın."
+            "Nedeni Ayarlar'da, eşitlemenin yanında."
         ),
         E.DOCUMENT_RECEIVED: "Yeni bir belge geldi.",
         E.DOCUMENT_PROCESSED: "Bir belge okundu.",

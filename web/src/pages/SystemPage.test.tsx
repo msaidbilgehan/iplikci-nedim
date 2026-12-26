@@ -12,7 +12,7 @@ describe("SystemPage", () => {
     renderScreen(<SystemPage />);
     const card = await screen.findByRole("region", { name: "Servis" });
     expect(await within(card).findByText("Güncel")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Ayarlar'da" })).toHaveAttribute("href", "/ayarlar");
+    expect(within(card).getByRole("link", { name: "Ayarlar'da" })).toHaveAttribute("href", "/ayarlar?acik=surum");
   });
 
   it("names the newer version the last check found", async () => {
@@ -92,7 +92,10 @@ describe("SystemPage", () => {
     const card = await screen.findByRole("region", { name: "E-posta" });
     expect(within(card).getByText("Henüz kurulmadı")).toBeInTheDocument();
     expect(within(card).queryByText("IMAP")).not.toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "E-postayı Ayarlar'da kurun" })).toHaveAttribute("href", "/ayarlar");
+    expect(within(card).getByRole("link", { name: "E-postayı Ayarlar'da kurun" })).toHaveAttribute(
+      "href",
+      "/ayarlar?acik=eposta",
+    );
   });
 
   it("says a refused login stopped the mail and is never tried again", async () => {

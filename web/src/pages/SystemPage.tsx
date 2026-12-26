@@ -116,7 +116,7 @@ function UpdateFact() {
   return (
     <span className="flex flex-wrap items-baseline gap-x-2">
       <span>{said || "…"}</span>
-      <Link to="/ayarlar" className={STEP}>
+      <Link to="/ayarlar?acik=surum" className={STEP}>
         {t("service.updateSettings")}
       </Link>
     </span>
@@ -156,7 +156,7 @@ function MailCard({ status }: { status: SystemStatus }) {
         ) : null}
         {byExtension && bridges.data ? <BridgeSeen bridges={bridges.data} /> : null}
         {chosen ? null : (
-          <Link to="/ayarlar" className={STEP}>
+          <Link to="/ayarlar?acik=eposta" className={STEP}>
             {t("mail.setUp")}
             <ArrowRightIcon className="size-4 shrink-0" />
           </Link>

@@ -1,10 +1,11 @@
 // The answers to each kind of question (asks.ts), the usual one first. What an answer does is said when it is done
 // (useAnswer.ts), so none of them asks "Emin misiniz?".
 
+import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { useCorrection } from "../../api/queries";
+import { useCorrection, useSetIdentity, useSettings } from "../../api/queries";
 import type { HandMove, IncomeCandidate, Question, Row, Series, TodoItem } from "../../api/types";
 import { hrefOf } from "../../lib/links";
 import { possessiveLocative } from "../../lib/turkish";
@@ -15,7 +16,7 @@ import { accountName, shortName } from "../lib/names";
 import { NoRule, useLearn, useRuleEdit, useRuleUndo } from "../lib/useRuleEdit";
 import { Categories } from "../parts/Categories";
 import { Line } from "../parts/Line";
-import { type Answering, useAnswer } from "./useAnswer";
+import { type Answering, NO_KEYS, useAnswer } from "./useAnswer";
 
 const MOVES = "/islemler";
 /** "3’ünde", of every month. */
@@ -23,6 +24,48 @@ const onDate = (day: number): string => `${day}${possessiveLocative(day).replace
 const rowAt = (row: Row): string => `${MOVES}?satir=${encodeURIComponent(row.fingerprint)}`;
 /** A place's movements: its name searched as it is written, a comma in it included. */
 export const movesOf = (name: string): string => `${MOVES}?${new URLSearchParams({ q: `"${name}"` }).toString()}`;
+
+const LONGEST_NAME = 100; // as the service takes it
+
+/** How the banks write the user's name: money between their own accounts is known by it. */
+export function NameAnswer({ onGone }: Answering) {
+  const { t } = useTranslation("asks");
+  const answer = useAnswer({ keys: NO_KEYS, onGone });
+  const companies = useSettings().data?.business_names;
+  const identity = useSetIdentity();
+  const [name, setName] = useState("");
+  const id = useId();
+  const submit = (event: FormEvent): void => {
+    event.preventDefault();
+    const said = name.trim().replace(/\s+/g, " ");
+    if (!said || !companies) {
+      return;
+    }
+    const keep = (names: string[]) => () => identity.mutateAsync({ names, business_names: companies });
+    answer({ said: t("name.done", { name: said }), first: keep([said]), undo: keep([]) });
+  };
+  return (
+    <form className="form" onSubmit={submit}>
+      <p>{t("name.text")}</p>
+      <label htmlFor={id}>
+        {t("name.label")}
+        <input
+          id={id}
+          type="text"
+          autoComplete="name"
+          maxLength={LONGEST_NAME}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </label>
+      <div className="buttons">
+        <button type="submit" className="button main" disabled={!name.trim() || !companies}>
+          {t("name.save")}
+        </button>
+      </div>
+    </form>
+  );
+}
 
 interface DueProps extends Answering {
   due: HandMove;
@@ -59,10 +102,20 @@ export function DueAnswer({ due, today, ...answering }: DueProps) {
   );
 }
 
-export function StoppedAnswer({ alert, ...answering }: Answering & { alert: NonNullable<Question["alert"]> }) {
+type Alert = NonNullable<Question["alert"]>;
+
+/** Where what stopped is started again. */
+const MENDED_AT: Partial<Record<Alert["kind"], string>> = {
+  mail_stopped: "/ayarlar?acik=eposta",
+  bridge_silent: "/kurulum/eklenti",
+  backup_failed: "/ayarlar?acik=yedek",
+  sync_failed: "/ayarlar?acik=esitleme",
+};
+
+export function StoppedAnswer({ alert, ...answering }: Answering & { alert: Alert }) {
   const { t } = useTranslation("asks");
   const answer = useAnswer(answering);
-  const to = hrefOf(alert.link);
+  const to = MENDED_AT[alert.kind] ?? hrefOf(alert.link);
   return (
     <>
       <p>{alert.text}</p>

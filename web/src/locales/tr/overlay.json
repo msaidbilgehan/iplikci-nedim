@@ -1,0 +1,143 @@
+{
+  "calendar": {
+    "forecast": {
+      "title": "Hesapların gün gün bakiyesi",
+      "outside": "Burada yalnız TL hesaplarınız sayılır. Döviz ve yatırımlarınız (bugünkü kurla {{amount}}) kurla ve piyasayla değiştiği için yok; Bugün’deki ip onları da sayar."
+    }
+  },
+  "common": {
+    "open": {
+      "insights": "Uzun döneme bak",
+      "todo": "Listeyi aç",
+      "system": "Ayrıntılara bak"
+    }
+  },
+  "feed": {
+    "events": {
+      "kinds": {
+        "rows": "Hareketler",
+        "months": "Aylar",
+        "system": "Program"
+      }
+    }
+  },
+  "fx": {
+    "description": "Elinizdekiler ve borcunuz TL, euro, dolar ve gram altın olarak; kurlar, bankaların kurdan aldığı ve döviz geliriniz.",
+    "sections": "Dövizin bölümleri",
+    "section": {
+      "assets": "Elinizdekiler",
+      "cost": "Bankanın kurdan aldığı"
+    },
+    "empty": "Henüz bilinen bir para ya da borç yok",
+    "emptyText": "Hesaplarınızın belgeleri geldikçe burada görünür.",
+    "say": "Borçlarınız düşünce {{total}} sizin.",
+    "sayShare": "Değeri bilinenlerin {{share, percentPossessive}} {{currency}} olarak duruyor.",
+    "summary": {
+      "total": "Sizin olan",
+      "assets": "Elinizdekiler",
+      "debts": "Borçlarınız"
+    },
+    "spread": {
+      "chart": "Elinizdekilerin para birimlerine dağılımı, TL değeriyle",
+      "summary": "Değeri bilinenler {{total}}; en büyük pay {{currency}}, {{share, percent}}.",
+      "unvaluedText": "Kuru bilinmediği için bunlar dağılıma ve toplama girmedi."
+    },
+    "assets": {
+      "title": "Hesap hesap",
+      "caption": "Hesaplardaki para ve borçlar, kendi birimlerinde ve TL karşılıklarıyla"
+    },
+    "rates": {
+      "next": "Kurların nereden geldiğini gör"
+    },
+    "cost": {
+      "title": "Bankanın kurdan aldığı",
+      "empty": "Döviz alıp sattığınız ya da dövizle harcadığınız bir hareket yok",
+      "figures": "Bankanın kurdan aldığının toplamları",
+      "total": "Bankanın kurdan aldığı"
+    }
+  },
+  "insights": {
+    "title": "Uzun dönem",
+    "emptyArchive": "Henüz bakılacak bir hareket yok",
+    "interpretation": {
+      "title": "Ne görünüyor, ne yapılabilir"
+    },
+    "trend": {
+      "realNext": "Enflasyondan arındırmayı aç"
+    },
+    "rows": {
+      "title": "Hareketler",
+      "open": "Hareketleri bu süzgeçlerle göster"
+    },
+    "sources": {
+      "checks": "Ekstre denetimi: {{verified}}/{{count}} ekstre tutarlı; tutmayanlar Belgeler’de."
+    },
+    "sections": {
+      "label": "Uzun dönemin bölümleri",
+      "income": "Gelir, birikim ve borç",
+      "data": "Hareketler ve belgeler"
+    }
+  },
+  "invoices": {
+    "emptyLink": "Ayarlar"
+  },
+  "notifications": {
+    "telegram": {
+      "say": {
+        "readyOff": "Telegram eşleşti, ama haber vermiyor: Bildirimler satırından açın."
+      },
+      "intro": "Haberler kendi Telegram botunuzla size gelir; bankanızdan indirdiğiniz belgeleri de ona gönderebilirsiniz. Telegram iletileri uçtan uca şifreli değildir; ne kadarının yazılacağını Bildirimler satırında seçersiniz.",
+      "stopped": "Telegram reddettiği için kanal durdu; program kendiliğinden yeniden denemez. Bot silindiyse ya da belirteç değiştiyse belirteci yeniden girin. Botu engellediyseniz engeli Telegram'da kaldırıp Bildirimler satırındaki “Dene”ye basın.",
+      "off": "Telegram haber vermiyor",
+      "offText": "Haberlerin Telegram'a da gitmesi için Bildirimler satırında “Telegram’dan yolla”yı açın.",
+      "documents": {
+        "privacy": "Belgeler yalnızca eşleşen sohbetten alınır; başka sohbetlerden gelen dosyalar hiç indirilmez. Gönderdiğiniz belge Telegram'ın sunucularında da durur (uçtan uca şifreli değildir); sohbetten silebilirsiniz. Telegram bir bota en çok 20 MB büyüklüğünde dosya verir; daha büyüklerini “Belge ekle” ile verin."
+      }
+    }
+  },
+  "rules": {
+    "description": "Bir hareketin türünü (burada adı kategori) ve gerekliliğini bu kurallar belirler: önce sizinkiler, sonra uygulamayla gelenler denenir. Her değişiklik, kaydedilmeden önce hangi hareketleri değiştireceğini gösterir."
+  },
+  "settings": {
+    "backup": {
+      "notRegistered": "Bir yedek, servis bu bilgisayara bu veri klasörü için kayıtlıyken geri yüklenir; nedenini Durumu satırı söyler."
+    },
+    "mail": {
+      "openExtension": "Tarayıcı eklentisi sayfasını açın."
+    },
+    "evds": {
+      "sayOff": "Kapalı. Açarsanız uzun dönem, harcamanızın gerçekten mi arttığını yoksa yalnızca fiyatlar arttığı için mi yükseldiğini de gösterir. Açmak için EVDS'den ücretsiz bir anahtar alıp aşağıya girin.",
+      "sayOn": "Açık: uzun dönemin harcama karşılaştırması fiyat artışlarından arındırılmış olarak da görünür.",
+      "what2": "Bu özellik açıkken İplikçi Nedim her ayın Tüketici Fiyat Endeksi'ni (TÜFE) alır. TÜFE'yi TÜİK hesaplar, TCMB de EVDS adlı veri sisteminde ücretsiz yayımlar. Uzun dönemdeki “Harcamalar nasıl değişti”, karşılaştırdığı ayların harcamasını aynı ayın fiyatlarına çevirir: harcamanız yalnızca fiyatlar kadar arttıysa artış görünmez.",
+      "see": "Uzun dönemde gör",
+      "doneText": "Özellik açıldı: uzun dönemin harcama karşılaştırması artık fiyat artışlarından arındırılmış olarak da görünür."
+    }
+  },
+  "setup": {
+    "title": "İlk kurulum",
+    "description": "İplikçi Nedim'i dokuz adımda hazırlayın. İsteğe bağlı adımları atlayabilir, her adıma sonra buradan ya da Ayarlar’dan dönebilirsiniz.",
+    "summary": {
+      "text": "İplikçi Nedim belgelerinizi kendiliğinden toplayıp yorumluyor. Bir şeyi değiştirmek isterseniz adımı listeden seçin ya da Ayarlar’a gidin.",
+      "dashboard": "Bugün’e git"
+    }
+  },
+  "system": {
+    "title": "Programın durumu",
+    "exports": {
+      "kind": {
+        "csv": "Hareketler (CSV)",
+        "xlsx": "Hareketler (Excel)",
+        "month_end": "Ay ay sayfalar (zip)"
+      }
+    }
+  },
+  "todo": {
+    "title": "Sizden beklenenler",
+    "description": "Rakamların tam ve doğru olması için bakılması gerekenler; her birinin yanında onu çözen adım var."
+  },
+  "transactions": {
+    "table": {
+      "caption": "Hareketler, {{order}}"
+    }
+  }
+}

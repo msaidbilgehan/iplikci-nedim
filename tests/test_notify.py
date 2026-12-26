@@ -492,7 +492,7 @@ def test_a_sent_notification_is_never_sent_again(ws, desk):
     happen(ws, E.BACKUP_FAILED, "2026-11-02", stage="backup")
     notify.run(ws, NOON)
     notify.run(ws, NOON + timedelta(minutes=5))
-    assert [m.body for m in desk.got] == ["Yedek alınamadı; Sistem ekranına bakın."]
+    assert [m.body for m in desk.got] == ["Yedek alınamadı; İplikçi Nedim yeniden deneyecek."]
 
 
 def test_a_failed_notification_is_tried_again_later_until_it_goes(ws, desk):
@@ -817,7 +817,8 @@ def test_a_rule_may_send_in_the_quiet_hours_too(ws, desk):
     happen(ws, E.BACKUP_FAILED, "2026-11-02", stage="backup")
     happen(ws, E.MONTH_CLOSED, "2026-10")
     notify.run(ws, NIGHT)
-    assert [m.body for m in desk.got] == ["Yedek alınamadı; Sistem ekranına bakın."]  # the month waits for the digest
+    # The month waits for the digest.
+    assert [m.body for m in desk.got] == ["Yedek alınamadı; İplikçi Nedim yeniden deneyecek."]
 
 
 def test_an_amount_the_event_keeps_in_its_currency_is_told_in_it():

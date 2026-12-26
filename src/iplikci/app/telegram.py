@@ -65,12 +65,12 @@ _HELP = (
     "Bildirimler de bu sohbete gelir."
 )
 _OFF = (
-    "Telegram'dan belge alma kapalı. İplikçi Nedim'in Bildirimler ekranında, Telegram kartından açabilirsiniz; "
-    "belgeyi Belge ekle ekranından da ekleyebilirsiniz."
+    "Telegram'dan belge alma kapalı. İplikçi Nedim'in Telegram ayarından açabilirsiniz; belgeyi orada “Belge ekle” "
+    "ile de verebilirsiniz."
 )
 _GROUP = (
-    "Belgeler yalnızca botla bire bir sohbetten alınır; bu sohbet bir grup. Belge göndermek için Bildirimler "
-    "ekranındaki Telegram kartından botla kendi sohbetinizi eşleştirin."
+    "Belgeler yalnızca botla bire bir sohbetten alınır; bu sohbet bir grup. Belge göndermek için İplikçi Nedim'in "
+    "Telegram ayarından botla kendi sohbetinizi eşleştirin."
 )
 _PHOTO = (
     "Fotoğraf okunamaz: İplikçi Nedim bankanın verdiği dosyayı okur. Belgeyi bankanızın uygulamasından ya da "
@@ -78,7 +78,7 @@ _PHOTO = (
 )
 _TOO_LARGE = (
     f"Bu dosya {FILE_LIMIT >> 20} MB sınırından büyük: Telegram botların daha büyük dosya almasına izin vermiyor. "
-    "Belgeyi İplikçi Nedim'in Belge ekle ekranından ekleyin."
+    "Belgeyi İplikçi Nedim'de “Belge ekle” ile verin."
 )
 
 

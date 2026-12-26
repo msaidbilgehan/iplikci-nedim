@@ -7,6 +7,7 @@ import type { RouteObject } from "react-router";
 
 import { Frame } from "./frame/Frame";
 import { Kept } from "./frame/Kept";
+import { AddHere, Parts } from "./frame/Moved";
 import { NotFound } from "./frame/NotFound";
 import { type Place, PLACES, type PlaceKey, SETTINGS } from "./places";
 
@@ -18,20 +19,29 @@ const Regular = lazy(() => import("./regular/Regular"));
 const Papers = lazy(() => import("./papers/Papers"));
 const Paper = lazy(() => import("./papers/Paper"));
 const Settings = lazy(() => import("./settings/Settings"));
+const News = lazy(() => import("./news/News"));
+const Log = lazy(() => import("./news/Log"));
 
-const FeedPage = lazy(() => import("../pages/FeedPage"));
 const SystemPage = lazy(() => import("../pages/SystemPage"));
-const AddDocumentsPage = lazy(() => import("../pages/AddDocumentsPage"));
 const CalendarPage = lazy(() => import("../pages/CalendarPage"));
 const InsightsPage = lazy(() => import("../pages/InsightsPage"));
 const FxPage = lazy(() => import("../pages/FxPage"));
 const InvoicesPage = lazy(() => import("../pages/InvoicesPage"));
-const NotificationsPage = lazy(() => import("../pages/NotificationsPage"));
 const ExtensionPage = lazy(() => import("../pages/ExtensionPage"));
 const ClaudePage = lazy(() => import("../pages/ClaudePage"));
 const RulesPage = lazy(() => import("../pages/RulesPage"));
 const TodoPage = lazy(() => import("../pages/TodoPage"));
 const SetupPage = lazy(() => import("../pages/SetupPage"));
+
+/** The tabs of the older pages that are elsewhere here. */
+const FEED_PARTS = { "su-an": "/hesaplar", yaklasanlar: "/takvim" };
+const NEWS_PARTS = {
+  kanallar: "/ayarlar?acik=bildirim",
+  kurallar: "/ayarlar?acik=uyari",
+  gecmis: "/ayarlar?acik=gonderilen",
+};
+
+const SYSTEM_PARTS = { gonderen: "/ayarlar?acik=gonderen" };
 
 const placeOf = (key: PlaceKey): Place => PLACES.find((place) => place.key === key) ?? SETTINGS;
 
@@ -45,12 +55,28 @@ export const routes: RouteObject[] = [
     element: <Frame />,
     children: [
       { index: true, element: <Today /> },
-      kept("akis", "moves", <FeedPage />),
+      {
+        path: "akis",
+        element: (
+          <Parts now={FEED_PARTS}>
+            <Log />
+          </Parts>
+        ),
+      },
       { path: "hesaplar", element: <Accounts /> },
       { path: "hesaplar/:id", element: <Accounts /> },
       { path: "islemler", element: <Moves /> },
-      kept("sistem", "settings", <SystemPage />),
-      kept("belge-ekle", "papers", <AddDocumentsPage />),
+      {
+        path: "sistem",
+        element: (
+          <Parts now={SYSTEM_PARTS}>
+            <Kept place={SETTINGS}>
+              <SystemPage />
+            </Kept>
+          </Parts>
+        ),
+      },
+      { path: "belge-ekle", element: <AddHere /> },
       { path: "belgeler", element: <Papers /> },
       { path: "belgeler/:id", element: <Paper /> },
       { path: "abonelikler", element: <Regular /> },
@@ -58,7 +84,14 @@ export const routes: RouteObject[] = [
       kept("degerlendirme", "months", <InsightsPage />),
       kept("doviz", "accounts", <FxPage />),
       kept("faturalar", "papers", <InvoicesPage />),
-      kept("bildirimler", "today", <NotificationsPage />),
+      {
+        path: "bildirimler",
+        element: (
+          <Parts now={NEWS_PARTS}>
+            <News />
+          </Parts>
+        ),
+      },
       kept("kurulum/eklenti", "settings", <ExtensionPage />),
       kept("kurulum/claude", "settings", <ClaudePage />),
       { path: "ay-sonu", element: <Months /> },

@@ -243,7 +243,7 @@ def test_the_forecast_names_the_income_it_does_not_expect_again():
     assert fc.notes[-1] == (
         "Son 90 günde (26.08.2026–23.11.2026) gelen ama öngörünün yeniden beklemediği gelirler: Örnek Yazılım Ltd "
         "100.050,00 TL, Örnek Kişi 2.000,00 TL. Her ay düzenli gelmedikleri ya da bittikleri için sayılmadılar; her ay "
-        "geleceğini bildiğiniz bir geliri Düzenli ödemeler ekranında ekleyebilirsiniz."
+        "geleceğini bildiğiniz bir geliri düzenli ödemelerinize ekleyebilirsiniz."
     )
 
 

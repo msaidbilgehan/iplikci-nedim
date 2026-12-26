@@ -650,7 +650,7 @@ def _uncounted(ds: Dataset, ins: Insights, today: date) -> str:
     return (
         f"Son {_UNCOUNTED_DAYS} günde ({_day(since)}–{_day(today)}) gelen ama öngörünün yeniden beklemediği gelirler: "
         f"{listed}. Her ay düzenli gelmedikleri ya da bittikleri için sayılmadılar; her ay geleceğini bildiğiniz bir "
-        "geliri Düzenli ödemeler ekranında ekleyebilirsiniz."
+        "geliri düzenli ödemelerinize ekleyebilirsiniz."
     )
 
 

@@ -1202,7 +1202,7 @@ def render_month(me: MonthEnd, ds: Dataset, months: list[str], made: datetime, h
         '<section class="card"><div class="card-head"><div><h2>Ekstre ile kapanış</h2><p class="hint">'
         "Her hesabın bu aydaki günlerini ekstre ya da hesap dökümü kapsıyor mu, belgeler tutarlı mı ve "
         "dekontlar ekstrelerde bulundu mu. Kart ekstrelerini bazı bankalar e-postayla gönderir; göndermeyenlerin "
-        "ekstrelerini ve hesap dökümlerini bankadan indirip İplikçi Nedim'in Belge ekle ekranından yükleyin."
+        "ekstrelerini ve hesap dökümlerini bankadan indirip İplikçi Nedim'e “Belge ekle” ile verin."
         f"</p></div></div>{_closing_table(me)}{debt}</section>"
     )
 

@@ -12,18 +12,19 @@ import type { Place } from "../places";
 
 interface KeptProps {
   place: Place;
+  back?: { to: string; name: string }; // the page it was opened from, where that is not the place's own
   view?: View; // which of its two views the page shows; the simple one unless it says
   children: ReactNode;
 }
 
-export function Kept({ place, view = "simple", children }: KeptProps) {
+export function Kept({ place, back, view = "simple", children }: KeptProps) {
   const { t } = useTranslation("frame");
   return (
     <ViewProvider fixed={view}>
       <div className="field kept-back">
-        <Link to={place.to}>
+        <Link to={back?.to ?? place.to}>
           <Icon name="left" />
-          {t(`places.${place.key}`)}
+          {back?.name ?? t(`places.${place.key}`)}
         </Link>
       </div>
       <div className="paper kept">{children}</div>

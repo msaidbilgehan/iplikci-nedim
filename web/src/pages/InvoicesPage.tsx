@@ -64,7 +64,7 @@ function InvoiceGroups({ found, labels }: { found: Invoices; labels: Labels }) {
     return (
       <Empty title={t("empty")}>
         {t("emptyBefore")}{" "}
-        <Link to="/sistem" className={LINK}>
+        <Link to="/sistem?acik=gonderen" className={LINK}>
           {t("emptyLink")}
         </Link>{" "}
         {t("emptyAfter")}

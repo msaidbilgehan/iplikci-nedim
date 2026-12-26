@@ -95,7 +95,7 @@ describe("InvoicesPage", () => {
     );
     renderScreen(<InvoicesPage />);
     expect(await screen.findByText("Henüz fatura ya da makbuz yok")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Sistem" })).toHaveAttribute("href", "/sistem");
+    expect(screen.getByRole("link", { name: "Sistem" })).toHaveAttribute("href", "/sistem?acik=gonderen");
   });
 
   it("shows a placeholder while the list loads", () => {

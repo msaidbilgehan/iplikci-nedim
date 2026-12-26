@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from iplikci import demo
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
-from iplikci.app import questions, todos
+from iplikci.app import questions, setup, todos
 from iplikci.app.analysis import Analysis, analyze
 from iplikci.app.questions import AWAITED_REFUND, Question, QuestionKind
 from iplikci.app.workspace import Workspace
@@ -49,6 +49,15 @@ def test_the_demos_questions_come_with_the_payment_first(tmp_path):
     assert [q.kind for q in asked] == [QuestionKind.DUE, QuestionKind.TODO, QuestionKind.TODO]
     (card, *_) = asked
     assert card.due is not None and (card.due.amount, card.due.minimum) == (Decimal("912.00"), Decimal("364.80"))
+
+
+def test_the_name_is_asked_first_while_the_settings_have_none(ws):
+    today = date(2026, 10, 8)
+    assert of(ws, today, QuestionKind.NAME) == []  # nothing to tell apart yet
+    statement(ws, [bought(date(2026, 10, 2), "450.00")])
+    assert questions.questions(ws, analyze(ws, today=today), today)[0].kind is QuestionKind.NAME
+    setup.set_identity(ws, ["Örnek Kişi"], [], Actor.USER)
+    assert of(ws, today, QuestionKind.NAME) == []
 
 
 def test_a_place_that_took_the_same_amount_twice_on_a_day_is_asked_about_until_the_user_answers(ws):

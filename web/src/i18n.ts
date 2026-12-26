@@ -44,6 +44,7 @@ import invoices from "./locales/tr/invoices.json";
 import monthEnd from "./locales/tr/monthEnd.json";
 import months from "./locales/tr/months.json";
 import moves from "./locales/tr/moves.json";
+import news from "./locales/tr/news.json";
 import notifications from "./locales/tr/notifications.json";
 import papers from "./locales/tr/papers.json";
 import prefs from "./locales/tr/prefs.json";
@@ -89,6 +90,7 @@ export const resources = {
     monthEnd,
     months,
     moves,
+    news,
     notifications,
     rules,
     todo,

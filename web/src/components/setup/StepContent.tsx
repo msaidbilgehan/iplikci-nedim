@@ -44,7 +44,7 @@ function Fields({ step, done, settings }: StepContentProps) {
           {/* ADR-0025: a new computer brings the data from the sync folder; any computer backs up to it. */}
           <p className="text-sm">
             {t("sync.text")}{" "}
-            <Link to="/ayarlar" className={LINK}>
+            <Link to="/ayarlar?acik=esitleme" className={LINK}>
               {t("sync.link")}
             </Link>
           </p>

@@ -11,6 +11,9 @@ export interface Answering {
   onGone: (isGone: boolean) => void; // it leaves the list, or comes back to it
 }
 
+/** What a question settled by what was done, not by its key, passes as its keys. */
+export const NO_KEYS: readonly string[] = [];
+
 interface Done {
   said: string;
   first?: () => Promise<unknown>; // what is done besides, before it is settled
@@ -20,6 +23,11 @@ interface Done {
 export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
   const { t } = useTranslation("asks");
   const settle = useIgnoreTodo();
+  const settled = async (ignored: boolean): Promise<void> => {
+    if (keys.length > 0) {
+      await settle.mutateAsync({ keys: [...keys], ignored });
+    }
+  };
   const fail = (error: unknown): void => {
     onGone(false);
     say(t("failed", { error: error instanceof Error ? error.message : String(error) }));
@@ -29,10 +37,10 @@ export function useAnswer({ keys, onGone }: Answering): (done: Done) => void {
     onGone(true);
     const takeBack = (): void => {
       onGone(false);
-      void Promise.all([undo?.(), settle.mutateAsync({ keys: [...keys], ignored: false })]).catch(fail);
+      void Promise.all([undo?.(), settled(false)]).catch(fail);
     };
     void (first?.() ?? Promise.resolve())
-      .then(() => settle.mutateAsync({ keys: [...keys], ignored: true }))
+      .then(() => settled(true))
       .then(() => say(said, takeBack))
       .catch(fail);
   };

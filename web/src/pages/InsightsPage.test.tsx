@@ -444,7 +444,10 @@ describe("InsightsPage", () => {
     renderScreen(<InsightsPage />, { path: "/degerlendirme?bolum=harcamalar" });
     const trend = await card("Harcamalar nasıl değişti");
     expect(within(trend).getByText(/Ayarlar'da bir EVDS anahtarı girilebilir/)).toBeInTheDocument();
-    expect(within(trend).getByRole("link", { name: "Ayarlar'da EVDS anahtarı gir" })).toHaveAttribute("href", "/ayarlar");
+    expect(within(trend).getByRole("link", { name: "Ayarlar'da EVDS anahtarı gir" })).toHaveAttribute(
+      "href",
+      "/ayarlar?acik=tufe",
+    );
   });
 
   it("tells the trend at one month's prices with TÜFE, its months and numbers, beside the TL of its time", async () => {

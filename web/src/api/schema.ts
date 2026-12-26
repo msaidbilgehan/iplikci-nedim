@@ -1971,7 +1971,7 @@ export interface ProofOut {
   proof: string;
 }
 
-export type QuestionKind = "due" | "stopped" | "after_cancel" | "twice" | "refund" | "income" | "todo";
+export type QuestionKind = "name" | "due" | "stopped" | "after_cancel" | "twice" | "refund" | "income" | "todo";
 
 export interface QuestionOut {
   key: string;

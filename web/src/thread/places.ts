@@ -14,8 +14,8 @@ export interface Place {
 }
 
 export const PLACES: readonly Place[] = [
-  { key: "today", to: "/", icon: "today", under: ["/yapilacaklar", "/bildirimler"] },
-  { key: "moves", to: "/islemler", icon: "list", under: ["/takvim", "/akis"] },
+  { key: "today", to: "/", icon: "today", under: ["/yapilacaklar", "/bildirimler", "/akis"] },
+  { key: "moves", to: "/islemler", icon: "list", under: ["/takvim"] },
   { key: "months", to: "/ay-sonu", icon: "months", under: ["/degerlendirme"] },
   { key: "accounts", to: "/hesaplar", icon: "accounts", under: ["/doviz"] },
   { key: "regular", to: "/abonelikler", icon: "repeat", under: [] },

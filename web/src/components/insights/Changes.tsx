@@ -104,7 +104,7 @@ function RealTerms({ trend }: { trend: Trend }) {
     return trend.real_note ? (
       <p className={`mt-4 ${SMALL}`}>
         {trend.real_note}{" "}
-        <Link to="/ayarlar" className={STEP}>
+        <Link to="/ayarlar?acik=tufe" className={STEP}>
           {t("trend.realNext")}
         </Link>
       </p>
