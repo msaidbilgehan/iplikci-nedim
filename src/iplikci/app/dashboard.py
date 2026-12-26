@@ -292,8 +292,12 @@ def _say_month(p: now.Pace) -> str:
     if not p.covered:
         return said + (", karşılaştırmak için erken." if not p.spent else NOT_COVERED)
     if not p.comparable:
-        covered = pct(p.covered)
-        return said + f"; bugüne kadarki günlerin yalnızca {covered} belgelerle kapsandı, karşılaştırmak için erken."
+        if p.covered < now.COMPARABLE:
+            covered = pct(p.covered)
+            return (
+                said + f"; bugüne kadarki günlerin yalnızca {covered} belgelerle kapsandı, karşılaştırmak için erken."
+            )
+        return said + "; harcamaların bir kısmının belgesi henüz gelmedi, karşılaştırmak için erken."
     if not p.by_day:
         return said + "; tam aylarda bu günlere kadar harcama olmamıştı."
     change = p.spent / p.by_day - 1

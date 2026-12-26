@@ -59,7 +59,9 @@ __all__ = [
 ]
 
 UPCOMING_DAYS = 14  # the days "Yaklaşanlar" looks at, today the first (F05)
-COMPARABLE = 0.5  # the month so far is compared with the typical month once documents cover this share of its days
+# The month so far is compared with the typical month once documents cover this share of its days, and the days they do
+# not reach usually hold at most month_end.NEARLY of its spending.
+COMPARABLE = 0.5
 # Why a gold account has no TL value: NBP's price was not fetched yet, or the settings name no NBP (ADR-0026).
 NO_GOLD_PRICE = "altın fiyatı henüz alınmadı"
 ZERO = Decimal(0)
@@ -189,13 +191,15 @@ class Pace:
     by_day: Decimal | None  # the median of the same months' spending up to the same day of the month
     months: tuple[str, ...]  # those complete months
     covered: float  # the share of the month's days so far the accounts' documents cover
+    unseen: Decimal  # the share of a usual month's spending of these days that falls on days without a document yet
     note: str
 
     @property
     def comparable(self) -> bool:
-        """Whether the month so far may be set beside the typical month's same days: with most of its documents still to
-        come a comparison would mislead."""
-        return self.by_day is not None and self.covered >= COMPARABLE
+        """Whether the month so far may be set beside the typical month's same days: with documents still to come that
+        usually hold much of it, a comparison would mislead. Until v1.3.0 the days alone were looked at: with every
+        bank's list in and the cards' statements still to come, the month read as far cheaper than usual."""
+        return self.by_day is not None and self.covered >= COMPARABLE and self.unseen <= month_end.NEARLY
 
 
 @dataclass(frozen=True, slots=True)
@@ -478,6 +482,10 @@ def pace(a: Analysis, today: date) -> Pace:
     if enough:
         window = month_name(prior[0]) if len(prior) == 1 else f"{month_name(prior[0])} – {month_name(prior[-1])}"
         note += f" Tipik ay: {window} arasındaki {len(prior)} tam ayın medyanı."
+        if current.unseen:
+            note += (
+                f" O aylarda bu günlere kadarki harcamanın {pct(current.unseen)} belgesi gelmemiş günlere düşüyordu."
+            )
     else:
         note += f" Tipik ay için en az 3 tam ay gerekiyor; şimdilik {len(prior)} tam ay var."
     return Pace(
@@ -490,6 +498,7 @@ def pace(a: Analysis, today: date) -> Pace:
         by_day=by_day,
         months=tuple(prior) if enough else (),
         covered=round(covered, 3),
+        unseen=current.unseen,
         note=note,
     )
 

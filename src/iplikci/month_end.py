@@ -499,6 +499,9 @@ class MonthEnd:
     # What the documents an ended month waits for usually hold; None for any other month, and when too few complete
     # months before it tell.
     rest: Rest | None = None
+    # The running month's: the share of what the complete months before it spent by today's day that fell on days no
+    # document of this month tells yet, 0..1. The days alone hide it: a card's few open days may hold most of it.
+    unseen: Decimal = ZERO
     # Every category of the month beside its usual amount, the most spent first. The running month is set beside the
     # same days of the months before it.
     lines: list[CategoryLine] = field(default_factory=list[CategoryLine])
@@ -750,6 +753,22 @@ class _Shared:
             found.append(Rest(figure, typical, typical / (own + typical) if typical else ZERO, fewest))
         return max(found, key=lambda r: r.share)  # the spending first among equals
 
+    def unseen(self, month: str, accounts: list[AccountClose], prior: list[str]) -> Decimal:
+        """The share of the prior months' spending by today's day of the month that fell on the days an account has no
+        document of yet this month (MonthEnd.unseen); zero when every day is told or nothing was ever spent."""
+        so_far = _days(first_day(month), self.today)
+        open_days = {
+            ac.account.id: {d.day for d in so_far if d not in self.days[ac.account.id]}
+            for ac in accounts
+            if ac.blocking and ac.covered < ac.needed
+        }
+        usual = missing = ZERO
+        for t in (t for m in prior for t in self.by_month.get(m, []) if t.kind in DEFAULT_EXPENSE_KINDS):
+            if t.date.day <= self.today.day:
+                usual += t.amount
+                missing += t.amount if t.date.day in open_days.get(t.account, ()) else ZERO
+        return min(max(missing / usual, ZERO), Decimal(1)) if usual > 0 else ZERO
+
     def lines(self, month: str, prior: list[str]) -> list[CategoryLine]:
         """The month's categories beside what they take in a usual one: the median of the complete months before it,
         months without a payment among them, so a purchase of once a year is no part of what is usual."""
@@ -859,6 +878,7 @@ class _Shared:
             income_note=self.income_note(month, totals, accounts, status),
             debt_end=debt_at(ds, last_day(month)) if status != RUNNING else None,
             rest=self.rest(month, accounts) if status == WAITING else None,
+            unseen=self.unseen(month, accounts, prior) if status == RUNNING else ZERO,
             lines=self.lines(month, prior),
         )
 

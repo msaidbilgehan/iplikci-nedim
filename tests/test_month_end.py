@@ -680,6 +680,22 @@ def test_the_running_month_stands_beside_the_same_days_of_the_months_before(cat)
     assert (line.amount, line.usual) == (Decimal(500), Decimal(250))
 
 
+@pytest.mark.parametrize(("until", "after_the_cut", "unseen"), [(20, 500, "0.4"), (20, 0, "0"), (17, 500, "0")])
+def test_the_running_month_tells_how_much_of_a_usual_one_its_open_days_hold(cat, until, after_the_cut, unseen):
+    # The bank's list reaches today; the card's days since its cut of the 18th wait for the next statement. Every month
+    # 250 TL is paid from the account and 500 TL by card before the cut, and after_the_cut on the day after it.
+    today, found, before = date(2026, 11, until), list[ParseResult](), Decimal(0)
+    for m in range(6, 12):
+        paid = spend(date(2026, m, 3), "MARKET ALISVERIS", Decimal(250), CHECKING)
+        found.append(listing(date(2026, m, 1), min(month_end.last_day(f"2026-{m:02d}"), today), paid))
+        rows = [spend(date(2026, m, 5), "ORNEK MARKET", Decimal(500))]
+        if after_the_cut and m > 6:
+            rows.insert(0, spend(date(2026, m - 1, 19), "ORNEK KAHVE", Decimal(after_the_cut)))
+        found.append(card(date(2026, m, 18), *rows, previous=before))
+        before = found[-1].statements[0].total or Decimal(0)
+    assert month(cat, today, "2026-11", *found).unseen == Decimal(unseen)
+
+
 def test_too_few_months_tell_no_usual_amount(cat):
     me = month(cat, date(2026, 11, 5), "2026-07", *months_of_spending((6, 3, 100), (7, 3, 300)))
     [line] = me.lines

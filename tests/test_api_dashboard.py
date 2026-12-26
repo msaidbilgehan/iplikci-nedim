@@ -2,6 +2,7 @@
 the open alerts, the last seven months' closing, how fresh each account's documents are and the to-do count; every
 card with its one-sentence comment and where it leads."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
@@ -14,6 +15,7 @@ from iplikci.api.app import create_app
 from iplikci.api.context import Context
 from iplikci.app import background, backup, bridge, intake, now, outlook, todos
 from iplikci.app.analysis import analyze
+from iplikci.app.dashboard import this_month
 from iplikci.app.mail import IMAP
 from iplikci.app.reading import FORMAT_ALARM
 from iplikci.app.workspace import Busy, Workspace
@@ -240,12 +242,25 @@ def test_this_month_is_not_compared_before_its_documents_or_three_complete_month
     )
     assert demo_board["month"]["pace"]["note"].endswith(
         "sonra eklenir. Bugüne kadarki günlerin %45'i belgelerle kapsandı. Tipik ay: Nisan 2026 – Ekim 2026 "
-        "arasındaki 6 tam ayın medyanı."
+        "arasındaki 6 tam ayın medyanı. O aylarda bu günlere kadarki harcamanın %96'sı belgesi gelmemiş günlere "
+        "düşüyordu."
     )
     add(ws, "liste.xls", _monthly_list(range(1, 3), date(2026, 3, 10)))
     assert board(ws, date(2026, 3, 10))["month"]["say"] == (
         "Gelen belgelere göre bu ay 150,00 TL harcandı; tipik ayla karşılaştırmak için en az 3 tam ay gerekiyor."
     )
+
+
+def test_this_month_is_not_compared_while_the_days_to_come_usually_hold_much_of_its_spending(ws):
+    # Every bank's list is in and 70 % of the days are told, but the days left are the cards', which usually hold half
+    # of what is spent: the month is not known to be cheaper than usual.
+    add(ws, "liste.xls", _monthly_list(range(1, 7), date(2026, 7, 10)))
+    told = replace(now.pace(analyze(ws, today=date(2026, 7, 10)), date(2026, 7, 10)), spent=Decimal(10), covered=0.7)
+    assert this_month(replace(told, unseen=Decimal("0.5"))).say == (
+        "Gelen belgelere göre bu ay 10,00 TL harcandı; harcamaların bir kısmının belgesi henüz gelmedi, "
+        "karşılaştırmak için erken."
+    )
+    assert this_month(replace(told, unseen=Decimal("0.05"))).say.endswith("(100,00 TL) %90 az.")
 
 
 def test_this_months_spending_a_receipt_tells_before_any_list_is_not_compared(ws):
