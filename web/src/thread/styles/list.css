@@ -287,15 +287,16 @@
   justify-content: space-between;
   margin: -0.75rem var(--side-gap) 0.25rem;
 }
-.years button {
+.years :is(a, button) {
   display: inline-flex;
   align-items: center;
   gap: 0.125rem;
   min-height: 1.75rem;
   color: var(--on-2);
   font-size: 0.8125rem;
+  text-decoration: none;
 }
-.years button:last-child:not(:first-child) {
+.years > :last-child:not(:first-child) {
   margin-inline-start: auto;
 }
 
@@ -540,7 +541,7 @@
 }
 @media (pointer: coarse) {
   .year li button,
-  .years button,
+  .years :is(a, button),
   .kept-list a,
   .extras summary {
     min-height: 44px;

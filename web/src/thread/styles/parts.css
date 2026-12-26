@@ -37,6 +37,14 @@
   align-items: start;
 }
 
+/* Sections of their own heights, one under the other in each half. */
+.column {
+  display: grid;
+  gap: 2.75rem;
+  align-content: start;
+  min-width: 0;
+}
+
 /* --- buttons and links --- */
 .button {
   display: inline-flex;

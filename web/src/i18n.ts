@@ -41,6 +41,7 @@ import glossary from "./locales/tr/glossary.json";
 import insights from "./locales/tr/insights.json";
 import invoices from "./locales/tr/invoices.json";
 import monthEnd from "./locales/tr/monthEnd.json";
+import months from "./locales/tr/months.json";
 import moves from "./locales/tr/moves.json";
 import notifications from "./locales/tr/notifications.json";
 import rules from "./locales/tr/rules.json";
@@ -78,6 +79,7 @@ export const resources = {
     fx,
     system,
     monthEnd,
+    months,
     moves,
     notifications,
     rules,

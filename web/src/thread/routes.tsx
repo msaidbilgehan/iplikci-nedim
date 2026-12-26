@@ -12,6 +12,7 @@ import { type Place, PLACES, type PlaceKey, SETTINGS } from "./places";
 
 const Today = lazy(() => import("./today/Today"));
 const Moves = lazy(() => import("./moves/Moves"));
+const Months = lazy(() => import("./months/Months"));
 
 const FeedPage = lazy(() => import("../pages/FeedPage"));
 const AccountsPage = lazy(() => import("../pages/AccountsPage"));
@@ -28,8 +29,6 @@ const InvoicesPage = lazy(() => import("../pages/InvoicesPage"));
 const NotificationsPage = lazy(() => import("../pages/NotificationsPage"));
 const ExtensionPage = lazy(() => import("../pages/ExtensionPage"));
 const ClaudePage = lazy(() => import("../pages/ClaudePage"));
-const MonthEndPage = lazy(() => import("../pages/MonthEndPage"));
-const MonthPage = lazy(() => import("../pages/MonthPage"));
 const RulesPage = lazy(() => import("../pages/RulesPage"));
 const TodoPage = lazy(() => import("../pages/TodoPage"));
 const SetupPage = lazy(() => import("../pages/SetupPage"));
@@ -63,8 +62,8 @@ export const routes: RouteObject[] = [
       kept("bildirimler", "today", <NotificationsPage />),
       kept("kurulum/eklenti", "settings", <ExtensionPage />),
       kept("kurulum/claude", "settings", <ClaudePage />),
-      kept("ay-sonu", "months", <MonthEndPage />),
-      kept("ay-sonu/:ay", "months", <MonthPage />),
+      { path: "ay-sonu", element: <Months /> },
+      { path: "ay-sonu/:ay", element: <Months /> },
       kept("kurallar", "settings", <RulesPage />),
       kept("yapilacaklar", "today", <TodoPage />),
       kept("kurulum", "settings", <SetupPage />),

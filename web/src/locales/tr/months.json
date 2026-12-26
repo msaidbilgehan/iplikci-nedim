@@ -1,0 +1,108 @@
+{
+  "title": "Aylar",
+  "strip": {
+    "label": "Aylar",
+    "left": "{{short}}: {{month}}, kalan {{amount}}",
+    "over": "{{short}}: {{month}}, {{amount}} fazla gitti",
+    "went": "{{short}}: {{month}}, giden {{amount}}",
+    "none": "{{short}}: {{month}}, belgesi yok",
+    "years": "{{year}} yılının ayları",
+    "now": "Son on iki ay"
+  },
+  "say": {
+    "left": "{{month}} size <gold>{{amount}}</gold> kaldı.",
+    "leftSoFar": "{{month}} şimdilik <gold>{{amount}}</gold> kaldı.",
+    "over": "{{month}} <lack>{{amount}}</lack> fazla gitti.",
+    "overSoFar": "{{month}} şimdilik <lack>{{amount}}</lack> fazla gitti.",
+    "went": "{{month}} {{amount}} gitti.",
+    "nothing": "{{month}} belge yok.",
+    "share": "Gelenin {{share}}.",
+    "aside": "{{amount}} kenara gitti.",
+    "asideMore": "Kenara {{amount}} koydunuz; fazlası önceki aylardan.",
+    "drawn": "Kenarınızdan {{amount}} kullandınız.",
+    "noIncome": "Ne geldiği, hesap dökümü gelince belli olur.",
+    "daysLeft_one": "Ayın bitmesine {{count}} gün var.",
+    "daysLeft_other": "Ayın bitmesine {{count}} gün var.",
+    "lastDay": "Bugün ayın son günü.",
+    "toGrow": "Eklenecek belgeler var; rakamlar artacak."
+  },
+  "falls": {
+    "came": "Gelen",
+    "left": "Size kalan",
+    "people": "Kişilere",
+    "debt": "Borç anaparası",
+    "rest_one": "{{count}} tür daha",
+    "rest_other": "{{count}} tür daha",
+    "more": "{{amount}} fazla",
+    "less": "{{amount}} az",
+    "unit": "Her tel {{unit}}.",
+    "cameLess": "gerisi önceki aylardan"
+  },
+  "changes": {
+    "more": "Her zamankinden {{amount}} fazla gitti",
+    "less": "Her zamankinden {{amount}} az gitti",
+    "same": "Harcama her zamanki kadar",
+    "sameButParts": "Toplam her zamanki kadar, parçaları değişti",
+    "tooFew": "Karşılaştıracak ay yok",
+    "tooFewText": "Üç tam ayınız olunca neyin değiştiği burada görünür.",
+    "open": "Eksik ay karşılaştırılmaz",
+    "openText": "Belgeleri gelince neyin çok, neyin az olduğu burada görünür.",
+    "running": "Ay bitmeden karşılaştırılmaz",
+    "runningText": "Bu ayın gidişini <today>Bugün</today> sayfası her zamanki günlerle yan yana koyar.",
+    "lineMore": "{{amount}} fazla",
+    "lineLess": "{{amount}} az",
+    "largest": ", en büyüğü {{name}}, {{amount}}",
+    "usual_one": "“Her zamanki”, önceki {{count}} tam ayın ortasıdır.",
+    "usual_other": "“Her zamanki”, önceki {{count}} tam ayın ortasıdır.",
+    "lineNew": "{{amount}}, her zaman olmaz"
+  },
+  "largest": {
+    "title": "En büyükleri",
+    "all": "Gidenlerin hepsi"
+  },
+  "regular": {
+    "title_one": "{{count}} düzenli ödeme",
+    "title_other": "{{count}} düzenli ödeme",
+    "allPaid": "Hepsi ödendi, toplam {{amount}}.",
+    "somePaid": "{{paid}} tanesi ödendi, toplam {{amount}}.",
+    "nonePaid": "Daha hiçbiri ödenmedi.",
+    "expected": "{{day}} bekleniyor",
+    "notSeen": "{{day}} bekleniyordu",
+    "notSeenText": "Gelecek belgelerde çıkabilir.",
+    "all": "Düzenli ödemeler"
+  },
+  "steps": {
+    "title": "Ne yapabilirsiniz",
+    "monthly": "ayda {{amount}}",
+    "all": "Uzun dönem"
+  },
+  "unseen": {
+    "title_one": "Ekstrede görünmeyen {{count}} dekont",
+    "title_other": "Ekstrede görünmeyen {{count}} dekont",
+    "text": "Aynı günleri anlatan ekstrede yoklar, toplamlara da girmediler. Ödeme iptal edilmiş ya da başka bir hesaptan yapılmış olabilir."
+  },
+  "papers": {
+    "running": "{{month}} sürüyor",
+    "complete": "{{month}} belgeleri tamam",
+    "waiting": "{{month}} belgelerine eklenecekler var",
+    "missing": "{{month}} belgelerinde eksik var",
+    "check": "{{month}} belgelerinde bakılması gereken bir şey var",
+    "completeText": "Ekstreler ve dökümler ayın bütün günlerini kapsıyor, toplamları bankanınkiyle tutuyor.",
+    "runningText": "Kartların ayın son günleri sonraki ekstrelerle gelir.",
+    "one": "{{account}}: {{what}}.",
+    "more_one": "{{count}} hesap daha",
+    "more_other": "{{count}} hesap daha",
+    "send": "Belge ekle",
+    "download": "İndir",
+    "downloadLabel": "{{month}} dosyası",
+    "csv": "Hareketler, Excel için",
+    "page": "Ayın raporu",
+    "print": "Bu sayfa, PDF olarak",
+    "provisional_one": "{{count}} hareketi yalnız dekontlar söylüyor; ekstre gelince kesinleşir.",
+    "provisional_other": "{{count}} hareketi yalnız dekontlar söylüyor; ekstre gelince kesinleşir."
+  },
+  "nothing": {
+    "text": "Bu ayı anlatan bir ekstre ya da hesap dökümü eklerseniz burada nereye ne gittiğini görürsünüz.",
+    "add": "Belge ekle"
+  }
+}

@@ -71,11 +71,13 @@ export function Hang({ start, rows, unit, guessFrom, pour, foot, isKept = true, 
         ) : null}
       </ol>
       {foot}
-      <p className="unit">
-        {legend}{" "}
-        {isKept ? <Trans t={t} i18nKey="thread.gold" components={{ gold: <i className="gold" /> }} /> : null}{" "}
-        {guessFrom ? <Trans t={t} i18nKey="thread.dashed" components={{ guess: <i className="guess" /> }} /> : null}
-      </p>
+      {rows.length > 0 || pour ? (
+        <p className="unit">
+          {legend}{" "}
+          {isKept ? <Trans t={t} i18nKey="thread.gold" components={{ gold: <i className="gold" /> }} /> : null}{" "}
+          {guessFrom ? <Trans t={t} i18nKey="thread.dashed" components={{ guess: <i className="guess" /> }} /> : null}
+        </p>
+      ) : null}
     </div>
   );
 }
