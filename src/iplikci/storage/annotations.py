@@ -126,9 +126,11 @@ def change(
     category: str = KEEP,
     necessity: Necessity | None = KEEP,
     parts: tuple[Part, ...] = KEEP,
+    at: str = "",
 ) -> Annotation | None:
     """Set the given fields of the row's annotation and leave the others; an annotation left with nothing in it is
-    removed (None). The subject is updated to the row as it is now."""
+    removed (None). The subject is updated to the row as it is now. at: when it was given, for one put back as it was;
+    now when it is left out."""
     with db.transaction():
         old = get(db, fingerprint)
         base = old or Annotation(fingerprint, subject, actor=actor)
@@ -147,7 +149,7 @@ def change(
                 db.execute("DELETE FROM annotations WHERE fingerprint = ?", (fingerprint,))
                 audit.record(db, actor, "annotation.removed", fingerprint)
             return None
-        stamp = now()
+        stamp = at or now()
         db.execute(
             "INSERT INTO annotations (fingerprint, note, tags, category, necessity, subject, created_at, updated_at, "
             "actor, parts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (fingerprint) DO UPDATE SET "

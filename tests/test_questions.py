@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from iplikci import demo
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
-from iplikci.app import dashboard, questions, setup, todos
+from iplikci.app import dashboard, questions, setup, todos, transactions
 from iplikci.app.analysis import Analysis, analyze
 from iplikci.app.in_hand import InHand, MoveKind
 from iplikci.app.in_hand import Move as Move_
@@ -110,6 +110,12 @@ def test_a_refund_the_user_waits_for_is_asked_about_after_a_while_or_once_it_cam
     (again,) = of(ws, date(2026, 11, 21), QuestionKind.REFUND)
     assert again.key != asked.key
     todos.ignore(ws, [asked.key], False, Actor.USER)  # the answer taken back, the same is asked as before it
+    assert [q.key for q in of(ws, date(2026, 11, 7), QuestionKind.REFUND)] == [asked.key]
+    # Said to have come by mistake, and taken back: the wait goes on from the day it began, so it is asked at once.
+    assert asked.noted_at == said
+    a = analyze(ws, today=date(2026, 11, 7))
+    for tags, at in ((), ""), ((AWAITED_REFUND,), asked.noted_at):
+        transactions.put_back(ws, a, [transactions.Earlier(row.fingerprint, None, tags, at)], Actor.USER)
     assert [q.key for q in of(ws, date(2026, 11, 7), QuestionKind.REFUND)] == [asked.key]
     # The refund came: shown beside the row, whenever that is.
     statement(ws, [bought(date(2026, 10, 9), "-450.00")], cut=date(2026, 11, 5))

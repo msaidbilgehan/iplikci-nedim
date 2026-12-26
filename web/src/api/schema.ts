@@ -321,6 +321,7 @@ export interface BulkIn {
 export interface BulkOut {
   changed: number;
   skipped: string[];
+  was: EarlierOut[];
 }
 
 /** A payment or an income expected on a day, with what the day and the amount rest on. */
@@ -688,6 +689,21 @@ export interface DueSoonOut {
   end: string;
   say: string;
   link: LinkOut;
+}
+
+export interface EarlierIn {
+  fingerprint: string;
+  category?: string | null;
+  tags?: string[] | null;
+  updated_at?: string | null;
+}
+
+/** A row's own words before the change; null for what the change left alone. */
+export interface EarlierOut {
+  fingerprint: string;
+  category: string | null;
+  tags: string[] | null;
+  updated_at: string;
 }
 
 /** A payment the user ended ("İptal ettim"): none is expected after month. */
@@ -1998,6 +2014,7 @@ export interface QuestionOut {
   alert: AlertOut | null;
   series: SeriesOut | null;
   rows: RowOut[];
+  noted_at: string;
   income: IncomeCandidateOut | null;
   todo: TodoOut | null;
 }
@@ -2551,16 +2568,6 @@ export interface TagOut {
   count: number;
 }
 
-/**
- * One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in the
- * file since stays; refused when the change's own lines have changed.
- */
-export interface TakeBackIn {
-  action: "take_back";
-  content: string;
-  before: string;
-}
-
 export interface TelegramCheckOut {
   paired: boolean;
 }
@@ -2882,4 +2889,18 @@ export interface WorthOut {
 export interface WriteRulesIn {
   action: "write";
   content: string;
+}
+
+/**
+ * One change taken back, as its answer told it (RuleChangeOut.content and before): what was written elsewhere in the
+ * file since stays; refused when the change's own lines have changed.
+ */
+export interface iplikci__api__routes__rules__TakeBackIn {
+  action: "take_back";
+  content: string;
+  before: string;
+}
+
+export interface iplikci__api__routes__transactions__TakeBackIn {
+  rows: EarlierIn[];
 }

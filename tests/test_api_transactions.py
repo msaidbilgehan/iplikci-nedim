@@ -485,7 +485,7 @@ def test_the_selected_rows_get_one_category_or_more_tags(own):
     first, second = (r["fingerprint"] for r in coffee(own)[:2])
     body = {"fingerprints": [first, second, "f" * 20], "tags": ["iş", "toplantı"]}
     found = own.post("/api/transactions/bulk", json=body, headers=OWN_PAGE).json()
-    assert found == {"changed": 2, "skipped": ["f" * 20]}
+    assert (found["changed"], found["skipped"]) == (2, ["f" * 20])
     tagged = own.get("/api/transactions", params={"tag": "toplantı"}, headers=bearer()).json()["rows"]
     assert {r["fingerprint"] for r in tagged} == {first, second}
     moved = own.post(
@@ -495,6 +495,38 @@ def test_the_selected_rows_get_one_category_or_more_tags(own):
     row = own.get(f"/api/transactions/{first}", headers=bearer()).json()["row"]
     assert (row["category"], row["tags"]) == ("Market & Gıda", ["iş", "toplantı"])
     assert own.post("/api/transactions/bulk", json={"fingerprints": [first]}, headers=OWN_PAGE).status_code == 400
+
+
+def test_a_change_to_the_selected_rows_is_taken_back_as_each_was(own):
+    """One of them had a category the user gave it: taken back, it is not left to the rules (v1.3.0's review: there
+    was no way back at all)."""
+    first, second = (r["fingerprint"] for r in coffee(own)[:2])
+    given = own.put(
+        f"/api/transactions/{first}/annotation",
+        json={"category": "Restoran & Yemek", "tags": ["iş"]},
+        headers=OWN_PAGE,
+    ).json()
+    body = {"fingerprints": [first, second], "category": "Market & Gıda", "tags": ["toplu"]}
+    done = own.post("/api/transactions/bulk", json=body, headers=OWN_PAGE).json()
+    assert done["was"] == [
+        {"fingerprint": first, "category": "Restoran & Yemek", "tags": ["iş"], "updated_at": given["updated_at"]},
+        {"fingerprint": second, "category": "", "tags": [], "updated_at": ""},
+    ]
+
+    def kept() -> list[dict[str, object] | None]:
+        return [own.get(f"/api/transactions/{fp}", headers=bearer()).json()["annotation"] for fp in (first, second)]
+
+    assert [a and a["category"] for a in kept()] == ["Market & Gıda"] * 2
+    rows = [{**row, "updated_at": row["updated_at"] or None} for row in done["was"]]
+    assert own.post("/api/transactions/take-back", json={"rows": rows}, headers=OWN_PAGE).status_code == 204
+    assert kept() == [given, None]
+    # A change of the category alone leaves the tags given since where they are.
+    moved = own.post("/api/transactions/bulk", json={**body, "tags": []}, headers=OWN_PAGE).json()["was"]
+    assert [row["tags"] for row in moved] == [None, None]
+    wrong = {"rows": [{"fingerprint": first, "category": "Olmayan"}]}
+    assert own.post("/api/transactions/take-back", json=wrong, headers=OWN_PAGE).status_code == 400
+    gone = {"rows": [{"fingerprint": "f" * 20, "category": ""}]}
+    assert own.post("/api/transactions/take-back", json=gone, headers=OWN_PAGE).status_code == 404
 
 
 def test_a_row_is_split_into_parts_listed_on_their_own_and_joined_again(own):
@@ -518,9 +550,10 @@ def test_a_row_is_split_into_parts_listed_on_their_own_and_joined_again(own):
     bulk = own.post(
         "/api/transactions/bulk", json={"fingerprints": [f"{fp}-1"], "category": "Market & Gıda"}, headers=OWN_PAGE
     )
-    assert bulk.json() == {"changed": 0, "skipped": [f"{fp}-1"]}
+    assert bulk.json() == {"changed": 0, "skipped": [f"{fp}-1"], "was": []}
     tags = {"fingerprints": [f"{fp}-1", f"{fp}-2"], "tags": ["bölünmüş"]}
-    assert own.post("/api/transactions/bulk", json=tags, headers=OWN_PAGE).json() == {"changed": 1, "skipped": []}
+    tagged = own.post("/api/transactions/bulk", json=tags, headers=OWN_PAGE).json()
+    assert (tagged["changed"], tagged["skipped"]) == (1, [])
     assert own.get(f"/api/transactions/{fp}", headers=bearer()).json()["annotation"]["tags"] == ["bölünmüş"]
     joined = own.put(f"/api/transactions/{fp}-1/annotation", json={"parts": []}, headers=OWN_PAGE).json()
     assert joined["tags"] == ["bölünmüş"]

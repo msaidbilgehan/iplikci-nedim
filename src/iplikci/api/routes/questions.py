@@ -29,6 +29,7 @@ class QuestionOut(BaseModel):
     alert: AlertOut | None  # stopped: what stopped, and what to do
     series: SeriesOut | None  # after_cancel: the payment that goes on
     rows: list[RowOut]  # twice: the rows; after_cancel: the newest payment; refund: the row, then the refund that came
+    noted_at: str  # refund: when the user said they wait for it, for an answer taken back; "" for the others
     income: IncomeCandidateOut | None  # income: who paid, and what declaring it as monthly would start from
     todo: TodoOut | None  # todo: the item
 
@@ -56,6 +57,7 @@ def question_list(request: Request) -> QuestionsOut:
                 alert=alert_out(q.alert, labels) if q.alert is not None else None,
                 series=series_out(q.series, labels) if q.series is not None else None,
                 rows=[row_out(row, labels) for row in q.rows],
+                noted_at=q.noted_at,
                 income=income_candidate_out(q.income, labels) if q.income is not None else None,
                 todo=todo_out(q.todo) if q.todo is not None else None,
             )

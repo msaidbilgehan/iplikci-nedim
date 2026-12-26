@@ -842,10 +842,21 @@ def correct(ws: Workspace, a: Analysis, fingerprint: str, change: Correction, ac
 
 
 @dataclass(frozen=True, slots=True)
+class Earlier:
+    """A row's own words before a correction, which put_back gives it again; None for what the correction left."""
+
+    fingerprint: str
+    category: str | None  # "" when the rules decided
+    tags: tuple[str, ...] | None
+    at: str  # when they were given (ISO); "" for a row without any
+
+
+@dataclass(frozen=True, slots=True)
 class Bulk:
     changed: int
     # Fingerprints no counted row has, and, for a category, the split rows': their parts keep theirs.
     skipped: list[str] = field(default_factory=list[str])
+    was: list[Earlier] = field(default_factory=list[Earlier])  # what the changed rows said before
 
 
 def correct_many(
@@ -859,7 +870,7 @@ def correct_many(
     if category is not None:
         values = _changes(ws, Correction(category=category))
     rows = Rows(a.dataset)
-    changed, skipped, done = 0, list[str](), set[str]()
+    skipped, done, was = list[str](), set[str](), list[Earlier]()
     with ws.db() as db, db.transaction():
         for fp in dict.fromkeys(fingerprints):
             found = rows.find_whole(fp)
@@ -876,10 +887,39 @@ def correct_many(
             t = found.row
             label = a.dataset.accounts[t.account].label if t.account in a.dataset.accounts else t.account
             extra: dict[str, Any] = {"tags": annotations.clean_tags((*t.tags, *tags))} if tags else {}
+            old = annotations.get(db, t.fingerprint)
+            was.append(
+                Earlier(
+                    t.fingerprint,
+                    (old.category if old else "") if category is not None else None,
+                    (old.tags if old else ()) if tags else None,
+                    old.updated_at if old else "",
+                )
+            )
             annotations.change(db, t.fingerprint, annotate.subject(t, label), actor, **values, **extra)
-            changed += 1
     background.request_refresh(ws)
-    return Bulk(changed, skipped)
+    return Bulk(len(was), skipped, was)
+
+
+def put_back(ws: Workspace, a: Analysis, rows: Sequence[Earlier], actor: Actor) -> None:
+    """Give rows their own words again as they were before a correction (Bulk.was), with the time they were given at:
+    all in one transaction. NotFound for a row no longer there and Refused for a category the rules no longer have;
+    nothing is written then."""
+    categories = {
+        category: _changes(ws, Correction(category=category))["category"]
+        for category in {row.category for row in rows if row.category}
+    }
+    found = [(row, _counted(a, row.fingerprint).row) for row in rows]
+    with ws.db() as db, db.transaction():
+        for row, t in found:
+            label = a.dataset.accounts[t.account].label if t.account in a.dataset.accounts else t.account
+            values: dict[str, Any] = {}
+            if row.category is not None:
+                values["category"] = categories.get(row.category, "")
+            if row.tags is not None:
+                values["tags"] = annotations.clean_tags(row.tags)
+            annotations.change(db, t.fingerprint, annotate.subject(t, label), actor, **values, at=row.at)
+    background.request_refresh(ws)
 
 
 # --- kept views -----------------------------------------------------------------------------------------------

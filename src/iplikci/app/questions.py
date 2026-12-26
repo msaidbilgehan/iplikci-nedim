@@ -68,6 +68,7 @@ class Question:
     rows: tuple[
         RowView, ...
     ] = ()  # TWICE: the rows; AFTER_CANCEL: the newest payment; REFUND: the row, then its refund
+    noted_at: str = ""  # REFUND: when the user said they wait for it (ISO), as the row's note has it
     income: IncomeCandidate | None = None  # INCOME
     todo: Todo | None = None  # TODO
 
@@ -173,7 +174,7 @@ def _refunds(ws: Workspace, a: Analysis, today: date, settled: Mapping[str, str]
         rows = (_shown(t),) if back is None else (_shown(t), _shown(back))
         # Each answer that they still wait is a round, which the key names: taking it back asks the same again.
         rounds = "geldi" if back is not None else len(waited)
-        found.append(Question(f"{about}{rounds}", QuestionKind.REFUND, rows=rows))
+        found.append(Question(f"{about}{rounds}", QuestionKind.REFUND, rows=rows, noted_at=note.updated_at))
     return found
 
 

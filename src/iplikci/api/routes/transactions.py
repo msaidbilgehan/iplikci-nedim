@@ -11,7 +11,7 @@ keeps the rows that set money aside or took it out of the savings, by where it w
 to, their net in the totals' saving."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -618,9 +618,30 @@ class BulkIn(BaseModel):
     tags: Annotated[list[Tag], Field(max_length=20)] = []
 
 
+class EarlierOut(BaseModel):
+    """A row's own words before the change; null for what the change left alone."""
+
+    fingerprint: str
+    category: str | None  # "" when the rules decided
+    tags: list[str] | None
+    updated_at: str  # when they were given; "" for a row without any
+
+
 class BulkOut(BaseModel):
     changed: int
     skipped: list[str]  # fingerprints no counted row has; for a category, a split row's: its parts keep theirs
+    was: list[EarlierOut]  # what takes the change back (/api/transactions/take-back)
+
+
+class EarlierIn(BaseModel):
+    fingerprint: Annotated[str, Field(min_length=1, max_length=64)]
+    category: Annotated[str, Field(max_length=100)] | None = None  # null: not touched; "": back to the rules
+    tags: Annotated[list[Tag], Field(max_length=20)] | None = None
+    updated_at: datetime | None = None  # when they were given; null: now
+
+
+class TakeBackIn(BaseModel):
+    rows: Annotated[list[EarlierIn], Field(min_length=1, max_length=1000)]
 
 
 @router.post("/api/transactions/bulk", dependencies=WRITE)
@@ -633,4 +654,37 @@ def transaction_bulk(request: Request, body: BulkIn) -> BulkOut:
         )
     except transactions.Refused as exc:
         raise Problem(400, "correction_refused", str(exc)) from exc
-    return BulkOut(changed=found.changed, skipped=found.skipped)
+    return BulkOut(
+        changed=found.changed,
+        skipped=found.skipped,
+        was=[
+            EarlierOut(
+                fingerprint=row.fingerprint,
+                category=row.category,
+                tags=list(row.tags) if row.tags is not None else None,
+                updated_at=row.at,
+            )
+            for row in found.was
+        ],
+    )
+
+
+@router.post("/api/transactions/take-back", dependencies=WRITE, status_code=204)
+def transaction_take_back(request: Request, body: TakeBackIn) -> None:
+    """Give rows their own category or tags again as they were before a change, with the time they were given at."""
+    context = context_of(request)
+    rows = [
+        transactions.Earlier(
+            row.fingerprint,
+            row.category,
+            tuple(row.tags) if row.tags is not None else None,
+            row.updated_at.isoformat() if row.updated_at is not None else "",
+        )
+        for row in body.rows
+    ]
+    try:
+        transactions.put_back(context.ws, _analysis(context), rows, Actor.USER)
+    except transactions.NotFound as exc:
+        raise Problem(404, "transaction_not_found", "Bu parmak iziyle bir işlem yok.") from exc
+    except transactions.Refused as exc:
+        raise Problem(400, "correction_refused", str(exc)) from exc
