@@ -695,6 +695,7 @@ def _cash_flow(s: Session, args: Args) -> Json:
                 "firstBelowZero": point(a.negative),
                 "spend": spread(a.spend),
                 "cardPayments": spread(a.cards),
+                "expectedCardPayments": [_due_view(item, labels) for item in a.card_dues],
                 "overdraftInterest": a.interest,
                 "items": [_due_view(item, labels) for item in a.items],
                 "balances": [point(p) for p in a.days[::step]]

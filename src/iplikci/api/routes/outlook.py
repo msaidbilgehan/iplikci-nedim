@@ -165,7 +165,8 @@ class AccountForecastOut(BaseModel):
     lowest: BalanceOut
     negative: BalanceOut | None  # the first day below zero
     spend: SpreadOut | None  # money out outside the series, card payments apart
-    cards: SpreadOut | None  # card payments beyond the due dates known
+    cards: SpreadOut | None  # card payments beyond the due dates known: the median month
+    card_dues: list[CalendarItemOut]  # those payments on the days they are expected, before a statement asks them
     interest: MoneyOut | None  # overdraft interest, only at a rate a document prints
     items: list[CalendarItemOut]  # as counted: a card due at the share the user pays
     days: list[BalanceOut]  # each day's closing balance, from today
@@ -313,6 +314,7 @@ def _forecast(found: AccountForecast, labels: dict[str, str]) -> AccountForecast
         negative=_balance(found.negative) if found.negative else None,
         spend=_spread(found.spend),
         cards=_spread(found.cards),
+        card_dues=[calendar_item(item, labels) for item in found.card_dues],
         interest=_money(found.interest) if found.interest is not None else None,
         items=[calendar_item(item, labels) for item in found.items],
         days=[_balance(point) for point in found.days],

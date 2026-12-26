@@ -254,8 +254,13 @@ nedenleri arasında sayılmaz.
   - Seri dışı çıkışlar, son altı tam ayın aylık medyanıyla günlere yayılır.
     - Yalnızca hesabın belgelerinin tamamen kapsadığı aylar sayılır; kendi hesaplar arası transferler ve `_biten`
       işyerleri girmez.
-    - Kart ödemeleri ayrı bir medyandır; hesabın o aylarda ödediği kartların en yeni ekstrelerinin son ödeme
-      günlerinin en geçinden sonrasına yayılır, o güne kadar onları bu ekstreler karşılar. Son ödemeyi hangi hesap
+    - Kart ödemeleri ayrı bir medyandır ve günlere yayılmaz (v1.3.0'dan beri): her kart, hesabın o aylarda ona
+      ödediği kadar pay alır ve bu pay kartın sonraki ekstrelerinin beklenen son ödeme günlerinde hesaptan çıkar.
+      Kesim günü en yeni ekstrenin yazdığı sonraki kesimdir (yoksa bir ay sonrası), son ödeme günü ondan kartın son
+      ekstrelerindeki kadar gün sonradır (hiçbiri yazmıyorsa 10 gün). Bunlar takvime girmez: ekstre henüz istemiyor.
+      Hangi karta gittiği satırdan anlaşılmayan ya da ekstresi hiç görülmemiş bir karta yapılan ödemeler günlere
+      yayılı kalır; onlar hesabın ödediği kartların en yeni ekstrelerinin son ödeme günlerinin en geçinden sonrasına
+      yayılır. En yeni ekstrenin son ödeme gününe kadar kartı o ekstre karşılar. Son ödemeyi hangi hesap
       üstlenirse üstlensin böyledir: kartı aylarca ek hesaptan, son kez vadesizden ödeyen kullanıcının ekstresi
       vadesizden düşülür, ek hesabın kart ödemeleri o güne dek sayılmaz (v1.0.5'e dek yalnızca son ödemeyi üstlenen
       hesapta böyleydi; aynı borç iki kez sayılıyor, toplam erken eksiye düşüyordu). Ekstre son ödeme gününden önce

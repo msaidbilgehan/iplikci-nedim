@@ -359,6 +359,65 @@ def test_a_statement_paid_before_its_due_date_leaves_the_forecast_as_it_was():
     ]
 
 
+OTHER_CARD = Account("other", "Örnek Diğer Kart •5678", "TEB", AccountType.CREDIT_CARD, number="5678")
+
+
+def paid_cards(rows: list[tuple[str, int]], *cards: Statement) -> Dataset:
+    """An account that paid each of rows ("1234", 6000: the card's digits and the amount) in every month of MONTHS."""
+    txns = [
+        tx(
+            date(int(m[:4]), int(m[5:]), 5),
+            "Kart ödemesi",
+            amount,
+            TransactionKind.CARD_PAYMENT,
+            description=f"5555 66** **** {digits} NO.LU KARTA ÖDEME" if digits else "KART ÖDEMESİ",
+        )
+        for m in MONTHS
+        for digits, amount in rows
+    ]
+    statements = [account_list("cash", date(2026, 4, 1), date(2026, 11, 15), 50000), *cards]
+    return dataset(txns, statements, (CASH, CARD, OTHER_CARD), coverage={"cash": dict.fromkeys(MONTHS, 1.0)})
+
+
+def test_the_card_payments_to_come_fall_on_the_due_days_of_the_cards_next_statements():
+    # The card is cut on the 14th and due ten days later; the newest statement (due 24 November) stands for itself.
+    ds = paid_cards([("1234", 6000)], card_statement(date(2026, 11, 14), 9000, due=date(2026, 11, 24)))
+    item = Due(date(2026, 11, 24), PaymentKind.CARD_DUE, CARD.label, "card", Decimal(9000), "dönem borcu")
+    (cash,) = forecast(ds, interpret(ds), date(2026, 11, 16), [item]).accounts
+    assert [(d.day, d.title, d.account, d.amount) for d in cash.card_dues] == [
+        (date(2026, 12, 24), CARD.label, "cash", Decimal(6000))
+    ]
+    days = dict(cash.days)
+    assert days[date(2026, 11, 23)] == 50000 and days[date(2026, 11, 24)] == 41000
+    assert days[date(2026, 12, 23)] == 41000 and days[date(2026, 12, 24)] == 35000  # no day before it loses a share
+    assert cash.cards == Spread(Decimal(6000), tuple(MONTHS), after=date(2026, 11, 24))
+    assert cash.notes[-1] == (
+        "Kart ödemeleri: aynı ayların medyanı, ayda 6.000,00 TL; kartların beklenen son ödeme günlerinde sayıldı "
+        "(Örnek Kart •1234 24.12.2026 6.000,00 TL)."
+    )
+
+
+def test_each_card_takes_its_share_and_a_payment_that_names_no_card_stays_spread():
+    other = Statement("other", date(2026, 10, 25), "TRY", "o.pdf", None, Decimal(0), due_date=None)
+    first = card_statement(date(2026, 11, 14), 9000, due=date(2026, 11, 26))
+    ds = paid_cards([("1234", 6000), ("5678", 3000), ("", 1000)], first, other)
+    result = forecast(ds, interpret(ds), date(2026, 11, 16), [])
+    (cash,) = result.accounts
+    # The first card's statements give twelve days to pay; the second's print no due date: ten days from the cut.
+    assert [(d.day, d.title, d.amount) for d in cash.card_dues] == [
+        (date(2026, 12, 5), OTHER_CARD.label, Decimal(3000)),
+        (date(2026, 12, 26), CARD.label, Decimal(6000)),
+        (date(2027, 1, 4), OTHER_CARD.label, Decimal(3000)),
+    ]
+    assert cash.cards is not None and cash.cards.monthly == Decimal(10000)
+    # 1.000 TL a month, on the days after the newest due date known: 5 days of November, December, 14 of January.
+    spread = Decimal(1000) * 4 / 30 + Decimal(1000) + Decimal(1000) * 14 / 31
+    assert cash.end == (Decimal(50000) - 12000 - spread).quantize(Decimal("0.01"))
+    assert cash.notes[-1].endswith(
+        "hangi karta gittiği belli olmayan 1.000,00 TL bilinen son ödeme tarihinden (26.11.2026) sonrasına yayıldı."
+    )
+
+
 def test_a_card_nobody_is_seen_paying_stays_out_of_the_accounts():
     ds = dataset(statements=[account_list("cash", date(2026, 7, 1), date(2026, 10, 31), 30000)])
     item = Due(date(2026, 11, 25), PaymentKind.CARD_DUE, CARD.label, "card", Decimal(9000), "dönem borcu")

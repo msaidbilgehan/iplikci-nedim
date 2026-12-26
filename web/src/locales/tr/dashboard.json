@@ -237,7 +237,7 @@
       "unvalued_one": "Fiyatı belgelerde olmayan {{count}} hesap (altın gibi) sayılmadı.",
       "unvalued_other": "Fiyatı belgelerde olmayan {{count}} hesap (altın gibi) sayılmadı.",
       "undocumented": "Belgesi hiç gelmemiş hesaplarınız da bu çizgide yok.",
-      "daily": "Çizgi her gün biraz iner: {{from, month}} – {{to, month}} arasındaki tipik bir ayda bu hesaplardan {{cards}} kart ödemesi ve {{spend}} başka harcama çıktı; öngörü bunları günlere yayar.",
+      "daily": "{{from, month}} – {{to, month}} arasındaki tipik bir ayda bu hesaplardan {{cards}} kart ödemesi ve {{spend}} başka harcama çıktı. Öngörü kart ödemelerini kartların beklenen son ödeme günlerinde sayar, başka harcamaları günlere yayar.",
       "dailySpend": "Çizgi her gün biraz iner: {{from, month}} – {{to, month}} arasındaki tipik bir ayda bu hesaplardan {{spend}} harcama çıktı; öngörü bunu günlere yayar.",
       "holdings": "Çizgide sayılanlar",
       "holdingsTl": "Yalnız TL hesaplar",
