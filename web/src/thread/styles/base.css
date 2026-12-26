@@ -92,6 +92,12 @@ h1 em {
   margin-top: 0.75rem;
 }
 
+/* A phone whose text is set twice as large. */
+@media (max-width: 16em) {
+  h1 em {
+    white-space: normal;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   :root[data-look="thread"] *,
   :root[data-look="thread"] *::before,

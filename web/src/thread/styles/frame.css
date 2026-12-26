@@ -229,6 +229,12 @@
     scroll-padding-bottom: 13rem;
   }
 }
+/* A phone whose text is set twice as large: the face alone says whose page it is. */
+@media (max-width: 16em) {
+  .brand span:last-child {
+    display: none;
+  }
+}
 @media (pointer: coarse) {
   .on-field-button,
   .on-field-link,

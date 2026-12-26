@@ -232,6 +232,7 @@
   margin-top: 0.75rem;
 }
 .tries button {
+  position: relative;
   min-height: 1.875rem;
   padding: 0.125rem 0.75rem;
   box-shadow: inset 0 0 0 1px var(--field-edge);
@@ -476,6 +477,11 @@
   .moves-say {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* What stands after the list ends above the places at the bottom, not under them. */
+  .list-and-detail {
+    gap: 2.5rem;
+    padding-bottom: 9rem;
+  }
   .list > section > .sum small {
     display: block;
     margin-inline-start: 0;
@@ -485,6 +491,7 @@
   }
   .list {
     gap: 1.5rem;
+    padding-bottom: 0;
   }
   .year {
     margin-top: 1rem;
@@ -507,6 +514,12 @@
   }
 }
 @media (pointer: coarse) {
+  /* As small as beside a mouse, and as large as a finger above and below. */
+  .tries button::after {
+    position: absolute;
+    inset: -7px 0;
+    content: "";
+  }
   .year li button,
   .years :is(a, button),
   .kept-list a,

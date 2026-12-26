@@ -16,6 +16,11 @@
   color: var(--on-2);
   text-decoration: none;
 }
+@media (pointer: coarse) {
+  .kept-back a {
+    min-height: 44px;
+  }
+}
 /* From edge to edge, whatever holds it. */
 [data-part="page-header"] {
   margin-bottom: 0.25rem;
