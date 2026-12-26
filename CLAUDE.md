@@ -770,9 +770,14 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
       receipt, tells before the account's list does has left the account it can have left (`_told_elsewhere`).
     - Currency sold after the currency account's newest list is taken off its balance (`analysis.traded`,
       `gone_after`): the readers keep a trade's TL side alone.
+    - A payment after a card's next cut, before that statement is in hand, is for it, never the user's money on the card
+      (`insights.card_stands`: `debt`, `credit`, `ahead`).
     - `tests/test_forecast_truth.py` holds all of it against households whose every movement is known, with their
       documents late in every way. Change a rule of the forecast there first; draw many more households by raising
       `EXAMPLES`.
+  - A row that names the other side is a transfer whatever its note says (`movements._named_transfer`; a salary apart):
+    "faize yatırma" on an own transfer was interest paid on one list and interest earned on the other. The seven readers
+    that name the other side re-read once. Garanti's fee row carries the transfer's note too (`_fee_category`).
   - Taking back takes back that one thing: `rulefile.take_back` (the rules action `take_back`) takes one change out of
     the rule file and keeps what was written since. What comes out is checked by what it says (`_facts`), as a line in
     the wrong place would move a rule unseen; `POST /api/transactions/take-back` gives every row its own earlier

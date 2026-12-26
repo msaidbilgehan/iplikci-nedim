@@ -23,6 +23,10 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
   - [Defter kuralları](domain/ledger.md): "Hangi kart ödendi" tek yerde yanıtlanır; kartın bankasına, ekstresinin
     istediği tutarda yapılan aktarma o kartın ödemesidir; dökümü gelmeden bozdurulan döviz iki kez sayılmaz. Bu üçü ve
     öngörünün son kuralları, her hareketi bilinen evlerle yapılan son gözden geçirmede çıktı.
+  - Defter kuralları, "İşlem türleri": karşı tarafın adını yazan satır transferdir, notundaki "faiz" ya da "kart
+    ödemesi" bankanın sözü sayılmaz ([Garanti'nin satırları](domain/bank-formats.md)). Yorum kuralları: kesilmiş ama
+    gelmemiş ekstreye yapılan ödeme kartta alacak değildir. İkisi 2026-12-15'te bulunmuştu; yeni sayfalar tam bu
+    rakamlarla açılıyor.
   - Geri almak yalnızca o değişikliği geri alır (F15 ve F25; `take_back`, `/api/transactions/take-back`).
   - README yeni arayüzü anlatır; resimleri demonun kendi gününde çekilir. [Geliştirici rehberi](gelistirme.md) iki
     arayüzü ve resimlerin düzenini söyler.

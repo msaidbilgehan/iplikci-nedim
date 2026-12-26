@@ -59,6 +59,12 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 
 ### Düzeltilenler
 
+- Transfere yazdığınız not artık bankanın sözü sanılmaz. Kendi hesaplarınız arasında "faize yatırma" notuyla
+  gönderdiğiniz para, çıktığı hesapta faiz gideri, girdiği hesapta faiz geliri sayılıyordu; notunda "kredi kartı
+  ödemesi", "masraf" ya da "iptal" geçenler de yanlış türe giriyordu. Hesap dökümleriniz güncellemeden sonra bir kez
+  yeniden okunur; o ayların geliri, gideri ve "Faiz ödemeyi bırakın" tutarı değişebilir.
+- Kartınızın ekstresi kesilmiş ama daha gelmemişken yaptığınız ödeme "kartta alacağınız" diye paranıza eklenmez. O
+  ekstreye sayılır ve kartın sayfasında öyle yazar.
 - Bozdurduğunuz döviz, döviz hesabınızın dökümü gelmeden de o hesabın bakiyesinden düşer. O döküm gelene kadar aynı
   para hem döviz hem TL olarak sayılıyordu (kuru yazan Garanti ve Vakıfbank dökümlerinde).
 - Servisin cümleleri ("Düzenli ödemeler ekranında işaretleyin" gibi) bir ekranı adıyla göstermek yerine ne yapılacağını
