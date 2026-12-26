@@ -422,6 +422,7 @@ def card_payments(ds: Dataset, account: str, cards: Spread, start: date, end: da
                 account,
                 round_half_up(share),
                 f"ekstresi henüz yok: {months} kart ödemelerinin medyanından bu karta düşen pay",
+                card=card,
             )
             for day in _dues_to_come(ds, card, start, end)
         ]

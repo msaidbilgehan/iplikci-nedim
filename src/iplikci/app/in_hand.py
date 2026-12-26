@@ -228,7 +228,7 @@ def _told(ds: Dataset, rows: Iterable[Transaction]) -> list[Move]:
 
 def _expected(item: Due, asked: bool) -> Move:
     kind = {PaymentKind.INCOME: MoveKind.INCOME, PaymentKind.CARD_DUE: MoveKind.CARD}.get(item.kind, MoveKind.PAYMENT)
-    link = Link(Screen.SUBSCRIPTION, item.series) if item.series else Link(Screen.ACCOUNT, item.account)
+    link = Link(Screen.SUBSCRIPTION, item.series) if item.series else Link(Screen.ACCOUNT, item.card or item.account)
     return Move(
         day=item.day,
         kind=kind,

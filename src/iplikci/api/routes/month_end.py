@@ -132,6 +132,18 @@ class MonthEndShareOut(BaseModel):
     code: str  # a level's necessity code, İşlemler's filter (required, optional, unnecessary, unknown); "" otherwise
 
 
+class MonthEndLineOut(BaseModel):
+    """What the month spent in a category beside what it usually takes."""
+
+    name: str
+    slot: int  # its group's colour slot
+    amount: MoneyOut  # zero for a category the month has nothing in but usually would
+    usual: MoneyOut | None  # the median of the months the typical month is measured on; the running month's same days
+    count: int  # payments
+    largest: MoneyOut | None  # the largest payment, and whom it went to
+    largest_title: str
+
+
 class MonthEndRegularOut(BaseModel):
     """A regular payment this month: paid, or expected and not seen yet."""
 
@@ -157,6 +169,7 @@ class MonthEndDetailOut(BaseModel):
     groups: list[MonthEndShareOut]
     levels: list[MonthEndShareOut]
     categories: list[MonthEndShareOut]  # the most spent first
+    lines: list[MonthEndLineOut]  # every category beside its usual amount, the most spent first
     merchants: list[MonthEndShareOut]
     regular: list[MonthEndRegularOut]
     big: list[RowOut]  # big one-off spending
@@ -292,6 +305,18 @@ def month_detail(request: Request, month: Month) -> MonthEndDetailOut:
         ],
         categories=[
             MonthEndShareOut(name=c, slot=slot, amount=money(v), count=n, code="") for c, slot, v, n in me.categories
+        ],
+        lines=[
+            MonthEndLineOut(
+                name=line.category,
+                slot=line.slot,
+                amount=money(line.amount),
+                usual=_optional(line.usual),
+                count=line.count,
+                largest=None if line.largest is None else money(line.largest[1]),
+                largest_title="" if line.largest is None else line.largest[0],
+            )
+            for line in me.lines
         ],
         merchants=[
             MonthEndShareOut(name=m, slot=slot, amount=money(v), count=n, code="") for m, slot, v, n in me.merchants

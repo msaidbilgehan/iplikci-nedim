@@ -638,3 +638,49 @@ def test_a_card_quiet_for_longer_than_the_active_days_drops_out_of_the_months_af
     assert by_label(february)["TEB Bonus •4321"].status == month_end.CLOSED  # quiet up to the cut of 18 March
     may = month(cat, date(2027, 7, 5), "2027-05", listed, *paid_off_card())
     assert "TEB Bonus •4321" not in by_label(may) and may.status == month_end.CLOSED
+
+
+# --- what a month spent beside what it usually does -------------------------------------------------
+
+
+def months_of_spending(*amounts: tuple[int, int, int]) -> list[ParseResult]:
+    """A checking account listed from June on: (month, day, lira) each a purchase at the market."""
+    found: list[ParseResult] = []
+    for m in range(6, 12):
+        start, end = date(2026, m, 1), month_end.last_day(f"2026-{m:02d}")
+        rows = [spend(date(2026, m, d), "MARKET ALISVERIS", Decimal(a), CHECKING) for n, d, a in amounts if n == m]
+        found.append(listing(start, end, *rows))
+    return found
+
+
+def test_a_months_categories_stand_beside_what_they_usually_take(cat):
+    spent = months_of_spending((6, 3, 100), (7, 3, 300), (8, 3, 200), (9, 3, 250), (10, 3, 700), (10, 20, 40))
+    me = month(cat, date(2026, 11, 5), "2026-10", *spent)
+    [line] = me.lines
+    assert (line.amount, line.usual, line.count) == (Decimal(740), Decimal(225), 2)
+    assert line.largest is not None
+    assert line.largest[1] == Decimal(700)
+
+
+def test_a_category_the_month_lacks_is_told_with_what_it_usually_takes(cat):
+    me = month(
+        cat, date(2026, 11, 5), "2026-10", *months_of_spending((6, 3, 100), (7, 3, 300), (8, 3, 200), (9, 3, 250))
+    )
+    [line] = me.lines
+    assert (line.amount, line.usual, line.count, line.largest) == (Decimal(0), Decimal(225), 0, None)
+
+
+def test_the_running_month_stands_beside_the_same_days_of_the_months_before(cat):
+    spent = months_of_spending(
+        (6, 3, 100), (6, 25, 900), (7, 3, 300), (7, 25, 900), (8, 3, 200), (8, 25, 900), (9, 3, 250), (9, 25, 900),
+        (10, 3, 260), (10, 25, 900), (11, 4, 500),
+    )  # fmt: skip
+    me = month(cat, date(2026, 11, 5), "2026-11", *spent)
+    [line] = me.lines
+    assert (line.amount, line.usual) == (Decimal(500), Decimal(250))
+
+
+def test_too_few_months_tell_no_usual_amount(cat):
+    me = month(cat, date(2026, 11, 5), "2026-07", *months_of_spending((6, 3, 100), (7, 3, 300)))
+    [line] = me.lines
+    assert (line.amount, line.usual) == (Decimal(300), None)

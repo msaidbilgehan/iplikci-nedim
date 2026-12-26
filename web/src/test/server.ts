@@ -1102,6 +1102,7 @@ export const NOW: Now = {
     by_day: tl(980000),
     months: ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10"],
     covered: 0.6,
+    comparable: true,
     note: "Kasım 2026 sürüyor: rakamlar bugüne kadar gelen belgelerden. Tipik ay: Mayıs 2026 – Ekim 2026 arasındaki 6 tam ayın medyanı.",
   },
   upcoming: [
@@ -3654,6 +3655,27 @@ function regular(
   };
 }
 
+/** A month's category beside its usual amount, with whom its largest payment went to; amounts in kuruş. */
+function monthLine(
+  name: string,
+  slot: number,
+  amount: number,
+  usual: number | null,
+  count: number,
+  largestTitle = "",
+  largest = 0,
+): MonthEndDetail["lines"][number] {
+  return {
+    name,
+    slot,
+    amount: tl(amount),
+    usual: usual === null ? null : tl(usual),
+    count,
+    largest: largestTitle ? tl(largest) : null,
+    largest_title: largestTitle,
+  };
+}
+
 /** A month in full, October by default: a list closes it, a card waits for its statement, a brokerage never holds
  * it. */
 export function monthEndDetail(
@@ -3742,6 +3764,16 @@ export function monthEndDetail(
         code: "",
       },
       { name: "Banka ücretleri", slot: 8, amount: tl(800), count: 1, code: "" },
+    ],
+    // Every category beside its usual amount: the rent as always, the market above it, no pharmacy this month.
+    lines: [
+      monthLine("Kira", 3, 1500000, 1500000, 1, "Örnek Ev Sahibi", 1500000),
+      monthLine("Market", 1, 399000, 250000, 2, "Örnek Market", 215000),
+      monthLine("Faturalar", 3, 105000, 98000, 2, "Örnek Enerji", 60000),
+      monthLine("Kafe", 1, 18000, 30000, 2, "Örnek Kahve", 9000),
+      monthLine("Dijital Abonelikler", 4, 9999, 9999, 1, "Örnek Müzik", 9999),
+      monthLine("Banka ücretleri", 8, 800, 0, 1, "Örnek Banka", 800),
+      monthLine("Eczane", 6, 0, 24000, 0),
     ],
     merchants: [
       {

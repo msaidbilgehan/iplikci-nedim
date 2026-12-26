@@ -462,6 +462,18 @@ _FIGURES: tuple[tuple[str, str, frozenset[TransactionKind]], ...] = (
 _WENT = {figure: went for figure, went, _ in _FIGURES}
 
 
+@dataclass(frozen=True, slots=True)
+class CategoryLine:
+    """What a month spent in a category beside what it usually takes, and the largest payment behind it."""
+
+    category: str
+    slot: int  # its group's colour slot
+    amount: Decimal  # zero for a category the month has nothing in but usually would
+    usual: Decimal | None  # its median over the months of the typical month; None with too few of them
+    count: int  # the payments; a split one's parts are one
+    largest: tuple[str, Decimal] | None  # whom the largest one went to and what of it is this category's
+
+
 @dataclass
 class MonthEnd:
     month: str
@@ -487,6 +499,9 @@ class MonthEnd:
     # What the documents an ended month waits for usually hold; None for any other month, and when too few complete
     # months before it tell.
     rest: Rest | None = None
+    # Every category of the month beside its usual amount, the most spent first. The running month is set beside the
+    # same days of the months before it.
+    lines: list[CategoryLine] = field(default_factory=list[CategoryLine])
 
     @property
     def nearly_complete(self) -> bool:
@@ -735,6 +750,42 @@ class _Shared:
             found.append(Rest(figure, typical, typical / (own + typical) if typical else ZERO, fewest))
         return max(found, key=lambda r: r.share)  # the spending first among equals
 
+    def lines(self, month: str, prior: list[str]) -> list[CategoryLine]:
+        """The month's categories beside what they take in a usual one: the median of the complete months before it,
+        months without a payment among them, so a purchase of once a year is no part of what is usual."""
+        running = month >= month_of(self.today)
+        until = self.today.day if running else last_day(month).day
+
+        def spent(m: str) -> dict[str, list[Transaction]]:
+            found: dict[str, list[Transaction]] = defaultdict(list)
+            for t in self.by_month.get(m, []):
+                if t.kind in DEFAULT_EXPENSE_KINDS and (not running or t.date.day <= until):
+                    found[t.category].append(t)
+            return found
+
+        own = spent(month)
+        before = [spent(m) for m in prior] if len(prior) >= _BEFORE_LEAST else []
+        found: list[CategoryLine] = []
+        for category in {*own, *(c for m in before for c in m)}:
+            rows = own.get(category, [])
+            amount = sum((t.amount for t in rows), ZERO)
+            usual = median(sum((t.amount for t in m.get(category, [])), ZERO) for m in before) if before else None
+            if amount < 1 and (usual or ZERO) < 1:
+                continue  # nothing, or a refund alone
+            group = next(t.group for m in (own, *before) for t in m.get(category, []))
+            top = max(rows, key=lambda t: t.amount, default=None)
+            found.append(
+                CategoryLine(
+                    category,
+                    group_slot(self.ds.groups, group),
+                    max(amount, ZERO),
+                    usual,
+                    len({t.split_of or id(t) for t in rows}),
+                    None if top is None else (top.merchant or top.description, top.amount),
+                )
+            )
+        return sorted(found, key=lambda line: (-line.amount, -(line.usual or ZERO), line.category))
+
     # -- the report -------------------------------------------------------------------------------
     def month_end(self, month: str) -> MonthEnd:
         ds, ins = self.ds, self.ins
@@ -808,6 +859,7 @@ class _Shared:
             income_note=self.income_note(month, totals, accounts, status),
             debt_end=debt_at(ds, last_day(month)) if status != RUNNING else None,
             rest=self.rest(month, accounts) if status == WAITING else None,
+            lines=self.lines(month, prior),
         )
 
     def income_note(self, month: str, totals: Totals, accounts: list[AccountClose], status: MonthStatus) -> str:

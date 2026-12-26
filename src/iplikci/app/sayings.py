@@ -29,7 +29,7 @@ from ..domain.codes import MonthStatus
 from ..feed.news import NEWS_DAYS, REPRICED_DAYS, repriced
 from ..insights import month_name, month_of, pct, year_suffix
 from .analysis import Analysis
-from .dashboard import COMPARABLE, NEAR, AlertKind, AlertLevel, Closing, Dashboard
+from .dashboard import NEAR, AlertKind, AlertLevel, Closing, Dashboard
 
 THIN = Decimal("0.1")  # less than this share of the income left: little (the Pano's verdict, dashboard/Overview)
 BEST_OF = 3  # a month is the best only among at least this many closed months
@@ -352,7 +352,7 @@ def _comparable(board: Dashboard) -> Decimal | None:
     """This month against the typical month's same days, under the dashboard's conditions: three complete months, and
     the month's days so far mostly covered by documents."""
     p = board.month.pace
-    if p.by_day is None or not p.by_day or p.covered < COMPARABLE:
+    if not p.by_day or not p.comparable:
         return None
     return p.spent / p.by_day - 1
 

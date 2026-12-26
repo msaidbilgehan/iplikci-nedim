@@ -1447,6 +1447,7 @@ export interface MonthEndDetailOut {
   groups: MonthEndShareOut[];
   levels: MonthEndShareOut[];
   categories: MonthEndShareOut[];
+  lines: MonthEndLineOut[];
   merchants: MonthEndShareOut[];
   regular: MonthEndRegularOut[];
   big: RowOut[];
@@ -1458,6 +1459,17 @@ export interface MonthEndDetailOut {
   previous_month: string;
   next_month: string;
   export: ExportKind;
+}
+
+/** What the month spent in a category beside what it usually takes. */
+export interface MonthEndLineOut {
+  name: string;
+  slot: number;
+  amount: MoneyOut;
+  usual: MoneyOut | null;
+  count: number;
+  largest: MoneyOut | null;
+  largest_title: string;
 }
 
 export interface MonthEndListOut {
@@ -1792,6 +1804,7 @@ export interface PaceOut {
   by_day: MoneyOut | null;
   months: string[];
   covered: number;
+  comparable: boolean;
   note: string;
 }
 

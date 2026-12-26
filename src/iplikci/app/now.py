@@ -58,6 +58,7 @@ __all__ = [
 ]
 
 UPCOMING_DAYS = 14  # the days "Yaklaşanlar" looks at, today the first (F05)
+COMPARABLE = 0.5  # the month so far is compared with the typical month once documents cover this share of its days
 # Why a gold account has no TL value: NBP's price was not fetched yet, or the settings name no NBP (ADR-0026).
 NO_GOLD_PRICE = "altın fiyatı henüz alınmadı"
 ZERO = Decimal(0)
@@ -187,6 +188,12 @@ class Pace:
     months: tuple[str, ...]  # those complete months
     covered: float  # the share of the month's days so far the accounts' documents cover
     note: str
+
+    @property
+    def comparable(self) -> bool:
+        """Whether the month so far may be set beside the typical month's same days: with most of its documents still to
+        come a comparison would mislead."""
+        return self.by_day is not None and self.covered >= COMPARABLE
 
 
 @dataclass(frozen=True, slots=True)

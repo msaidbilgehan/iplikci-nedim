@@ -183,6 +183,7 @@ class PaceOut(BaseModel):
     by_day: MoneyOut | None  # the median of the same months' spending up to the same day of the month
     months: list[str]  # those complete months
     covered: float  # the share of the month's days so far the accounts' documents cover, 0..1
+    comparable: bool  # whether that is enough to set the month beside the typical one's same days
     note: str  # what the numbers rest on, in Turkish
 
 
@@ -198,6 +199,7 @@ def pace_out(found: Pace) -> PaceOut:
         by_day=None if found.by_day is None else money(found.by_day),
         months=list(found.months),
         covered=found.covered,
+        comparable=found.comparable,
         note=found.note,
     )
 
