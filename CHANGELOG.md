@@ -58,6 +58,9 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   söyler.
 - Kendi içinde dönen bir para akışının (bir hesaptan çıkıp dönen) grafiği boş kalıyordu; şimdi tablosu doğrudan açılır.
 - Ekstresi hiç gelmemiş, yalnızca ödeme dekontundan bilinen bir kartın sayfası açılmıyordu.
+- Yalnızca kart ekstresi eklenmişken İplikçi Nedim "borçlarınız paranızdan fazla" diyordu. Hesaplarda ne olduğu
+  bilinmeden bunu artık söylemez.
+- Çok dosyalı bir klasör eklenince liste yeni belgelerle başlar; daha önce eklenmişler arkada kalır.
 
 ## [1.2.8] — 2026-12-25 — Biten ay bitmiş görünür
 
