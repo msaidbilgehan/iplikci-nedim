@@ -37,7 +37,7 @@ from ..domain.models import TRY, Security, Statement
 from ..domain.money import round_half_up
 from ..domain.text import fold
 from ..forecast import IN_FULL, earned, paid_in
-from ..insights import FULL, complete_months, month_of, payments_after, shift
+from ..insights import FULL, card_stands, complete_months, month_of, shift
 from ..upcoming import Due, Installment, installment_items, installments_left
 from . import now, outlook
 from .analysis import Analysis
@@ -340,7 +340,8 @@ def card_page(a: Analysis, account: str, today: date) -> CardPage:
             if after is not None:
                 paid = paid_in(after)
             else:
-                paid = sum((t.amount for t in payments_after(ds, account, s.cut_date)), ZERO)
+                stands = card_stands(ds, s)
+                paid = stands.paid - stands.ahead  # what was paid past it since the next cut is the next one's
             open_ = after is None and (s.due_date is None or today <= s.due_date)
             status = _paid_status(s.total, s.minimum_payment, paid, open_)
         start, end = periods.get(id(s), (s.cut_date, s.cut_date))

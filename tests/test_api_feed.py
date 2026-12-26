@@ -391,6 +391,18 @@ def test_a_card_paid_past_its_debt_holds_the_users_money_and_owes_nothing(ws):
     )
 
 
+def test_a_payment_before_the_next_statement_comes_is_no_money_the_card_holds(ws):
+    card_in_credit(ws)
+    # The next statement was cut on the 4th; the bank has not mailed it when the user pays it the day after.
+    moves = [Move(date(2026, 12, 5), "KRE.KART BORC ODEME 1234", Decimal(-5000))]
+    period = (date(2026, 12, 1), date(2026, 12, 6))
+    add(ws, "aralik.xls", garanti.account_xls(moves, opening=Decimal("37379.60"), period=period))
+    background.refresh(ws, date(2026, 12, 6))
+    [card] = client_for(ws).get("/api/feed/now", headers=bearer()).json()["cards"]
+    assert (card["paid"], card["debt"], card["credit"], card["ahead"]) == (tl(600000), tl(0), tl(263480), tl(500000))
+    assert "; 5.000,00 TL 04.12.2026 kesimli, henüz gelmemiş ekstre için sayıldı; kartta 2.634,80 TL " in card["note"]
+
+
 def _monthly_list(months: range, until: date) -> bytes:
     """A TEB list from the first day of the first month to until: two shopping trips a month, 100 TL on the 5th and
     300 TL on the 20th, and 150 TL on the 5th of until's month."""

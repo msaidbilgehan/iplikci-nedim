@@ -24,6 +24,7 @@ from ..forecast import STALE_DAYS, Forecast
 from ..fx.book import to_tl
 from ..insights import (
     balance_rate,
+    card_stands,
     complete_months,
     drawn_note,
     month_name,
@@ -165,9 +166,10 @@ class Card:
     paid: Decimal  # paid on the card since the cut
     debt: Decimal | None  # a credit card's: the balance less what was paid since, never below zero
     # A credit card's: the user's money the card holds, never below zero: a statement closed in credit ("Dönem
-    # Alacağınız") and what was paid since beyond what it asked. It is an asset, as an account's balance is; the
-    # purchases after the cut take from it when the next statement comes, as they add to a debt.
+    # Alacağınız") and what was paid beyond what it asked before the next cut. It is an asset, as an account's balance
+    # is; the purchases after the cut take from it when the next statement comes, as they add to a debt.
     credit: Decimal | None
+    ahead: Decimal  # paid after the next cut, past what this one asked: for a statement not in hand yet
     last: Period  # the newest statement's period
     current: Period  # the period the card is in now: rows dated after the cut, as far as notices tell
     certainty: Certainty  # provisional when a payment since the cut or a row of the period is
@@ -380,8 +382,8 @@ def _card(ds: Dataset, account: str, statements: list[Statement]) -> Card:
     type_ = ds.accounts[account].type
     credit = type_ == AccountType.CREDIT_CARD
     paying = payments_after(ds, account, newest.cut_date) if credit else []
+    stands = card_stands(ds, newest) if credit and newest.total is not None else None
     paid = sum((t.amount for t in paying), ZERO)
-    left = newest.total - paid if credit and newest.total is not None else None
     later = [t for t in ds.transactions if t.account == account and t.date > newest.cut_date]
     made = len({t.split_of or id(t) for t in later})  # payments: a split row's parts are one
     # A quiet card's statements of its skipped cuts are not waited for: the period now runs from the last of them.
@@ -397,8 +399,10 @@ def _card(ds: Dataset, account: str, statements: list[Statement]) -> Card:
         note += f"; {month_end.quiet_said(quiet)}"
     if paid:
         note += f"; sonra {_amount(paid, TRY)} ödendi" + (" (geçici)" if any(t.provisional for t in paying) else "")
-    if left is not None and left < 0:
-        note += f"; kartta {_amount(-left, TRY)} alacağınız var, sonraki harcamalardan düşülür"
+    if stands is not None and stands.ahead > 0:
+        note += f"; {_amount(stands.ahead, TRY)} {_day(stands.next_cut)} kesimli, henüz gelmemiş ekstre için sayıldı"
+    if stands is not None and stands.credit > 0:
+        note += f"; kartta {_amount(stands.credit, TRY)} alacağınız var, sonraki harcamalardan düşülür"
     if later:
         note += f"; bu dönemden şimdiye dek {made} işlem biliniyor, tamamı ekstreyle gelir"
     else:
@@ -413,8 +417,9 @@ def _card(ds: Dataset, account: str, statements: list[Statement]) -> Card:
         minimum=newest.minimum_payment,
         limit=newest.credit_limit,
         paid=paid,
-        debt=None if left is None else max(ZERO, left),
-        credit=None if left is None else max(ZERO, -left),
+        debt=None if stands is None else stands.debt,
+        credit=None if stands is None else stands.credit,
+        ahead=ZERO if stands is None else stands.ahead,
         last=Period(start, end, _spent(newest.transactions), len(newest.transactions)),
         current=current,
         certainty=Certainty.PROVISIONAL if provisional else Certainty.CONFIRMED,

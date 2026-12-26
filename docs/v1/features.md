@@ -591,6 +591,8 @@ G8 · Çekirdek (enflasyon V1+)
   - Ekstresi alacaklı kesilen ya da borcundan fazla ödenen kartın alacağı varlıktır: net varlıkta, Hesaplar'ın kart
     grubunda ve Döviz'de varlık sayılır; Şu an ve hesap sayfası "kartta alacağınız …" der (kalan borç sıfır).
     Kesimden sonraki harcamalar sonraki ekstreyle gelir ve alacaktan düşer.
+  - Sonraki kesimden sonra, o ekstre gelmeden yapılan ödeme alacak sayılmaz (1.3.0): gelmemiş ekstrenin ödemesidir,
+    ekranlar bunu yazar.
 - **Aşama 8'de uygulanan (2026-11-03)**
   - Kurlar TCMB'den her gün 16:30'da; geçmişleri verinin kapsadığı günler için bir kez. TCMB'ye ulaşılamayan günler
     ECB'nin referans kurlarıyla (Frankfurter üzerinden) dolar. Ağ yokken belgelerdeki kurlar kullanılır (test edilir).

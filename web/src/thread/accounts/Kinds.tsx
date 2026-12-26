@@ -66,7 +66,7 @@ function Card({ card, today }: { card: CardPage; today: string }) {
 /** How the newest statement stands: its last day while it is owed, or that it is paid. */
 function Newest({ card, today }: { card: NowCard; today: string }) {
   const { t } = useTranslation("balances");
-  const { total, due, minimum, paid, debt, credit, current } = card;
+  const { total, due, minimum, paid, debt, credit, ahead, current } = card;
   const cut = dayName(card.cut, today);
   const isOwed = isSome(debt);
   const title = isSome(credit)
@@ -93,7 +93,8 @@ function Newest({ card, today }: { card: NowCard; today: string }) {
   const said = [
     statement,
     isOwed && isSome(paid) ? t("card.partly", { paid: exact(paid) }) : "",
-    isSome(credit) && isSome(paid) ? t("card.over") : "",
+    isSome(credit) && paid.minor > ahead.minor ? t("card.over") : "",
+    isSome(ahead) ? t("card.ahead", { amount: exact(ahead), cut: dayName(current.end, today) }) : "",
     isSome(current.spent) ? t("card.since", { amount: whole(current.spent) }) : "",
     current.end >= today ? t("card.next", { day: onDay(current.end, today) }) : "",
   ];

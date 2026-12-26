@@ -10,6 +10,7 @@ from iplikci.analysis import PROVISIONAL, Dataset, ReceiptLine, drawn, sent_afte
 from iplikci.domain.codes import AccountType, Necessity, SeriesPeriod, TransactionKind
 from iplikci.domain.models import Account, Security, Statement, Transaction
 from iplikci.insights import (
+    card_stands,
     complete_months,
     debt_at,
     find_periodic,
@@ -604,6 +605,35 @@ def test_holdings_value_foreign_currency_and_subtract_card_payments_after_the_cu
     assert by_kind["kmh"].amount == pytest.approx(Decimal("-21000.75"))
     # Before its first statement a card counts with that statement's opening balance (50).
     assert debt_at(ds, date(2026, 9, 30)) == pytest.approx(Decimal(19000) + Decimal(50))
+
+
+@pytest.mark.parametrize(
+    "total, before, after, debt, credit, ahead",
+    [
+        # Paid in full, then paid again after the next cut: that payment is for the statement on its way.
+        (1000, 1000, 800, 0, 0, 800),
+        # What was left of this statement is paid first, the rest is the next one's.
+        (1000, 400, 800, 0, 0, 200),
+        (1000, 0, 400, 600, 0, 0),
+        # More than it asked before the next cut, and a statement closed in credit: the card holds the user's money.
+        (1000, 1500, 0, 0, 500, 0),
+        (-200, 300, 500, 0, 500, 500),
+    ],
+)
+def test_a_payment_after_the_next_cut_is_for_the_statement_not_in_hand(total, before, after, debt, credit, ahead):
+    statement = Statement(
+        "card", date(2026, 10, 10), "TRY", "ekim.pdf", None, Decimal(total), next_cut=date(2026, 11, 10)
+    )
+    paid = [
+        tx(day, "Kart ödemesi", Decimal(amount), kind=TransactionKind.CARD_PAYMENT, account="cash", fingerprint=name)
+        for day, amount, name in ((date(2026, 11, 10), before, "once"), (date(2026, 11, 11), after, "sonra"))
+        if amount
+    ]
+    ds = dataset(paid, [statement])
+    stands = card_stands(ds, statement)
+    assert (stands.debt, stands.credit, stands.ahead) == (debt, credit, ahead)
+    [held] = [h for h in holdings(ds) if h.kind == "kart"]
+    assert held.value == credit - debt
 
 
 def test_receipts_paying_out_more_than_an_account_holds_leave_it_at_zero_and_never_make_an_overdraft_debt():

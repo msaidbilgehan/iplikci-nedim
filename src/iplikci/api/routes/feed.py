@@ -137,9 +137,11 @@ class NowCardOut(BaseModel):
     limit: MoneyOut | None  # the card's limit, when it prints one
     paid: MoneyOut  # paid on the card since the cut
     debt: MoneyOut | None  # a credit card's: the balance less what was paid since, never below zero
-    # A credit card's: the user's money it holds, never below zero (a statement in credit, or more paid since than it
-    # asked); an asset, as a balance is. Null for a debit card.
+    # A credit card's: the user's money it holds, never below zero (a statement in credit, or more paid before the next
+    # cut than it asked); an asset, as a balance is. Null for a debit card.
     credit: MoneyOut | None
+    # Paid after the next cut (current.end), past what this statement asked: for the statement made then, not in hand yet.
+    ahead: MoneyOut
     last: CardPeriodOut  # the newest statement's period
     current: CardPeriodOut  # the period the card is in now: rows after the cut, as far as notices tell
     certainty: Certainty  # provisional when a payment since the cut or a row of the period is
@@ -270,6 +272,7 @@ def card_out(c: now.Card, labels: dict[str, str]) -> NowCardOut:
         paid=money(c.paid),
         debt=None if c.debt is None else money(c.debt),
         credit=None if c.credit is None else money(c.credit),
+        ahead=money(c.ahead),
         last=_period(c.last),
         current=_period(c.current),
         certainty=c.certainty,

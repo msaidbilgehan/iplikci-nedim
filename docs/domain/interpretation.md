@@ -146,6 +146,10 @@ nedenleri arasında sayılmaz.
   Alacağınız") ya da borcundan fazla ödenen kart, alacağı kadar kullanıcının parasını tutar: bu alacak bir hesap
   bakiyesi gibi varlıktır (`now.Card.credit`); kalan borç sıfırdır. Kesimden sonraki harcamalar, borca eklendikleri
   gibi, sonraki ekstreyle alacaktan düşer.
+  - Sonraki kesimden sonra yapılan ödeme alacak değildir (`insights.card_stands`): o gün kesilen ekstre elde yoksa
+    para onun içindir ve ne istediği belgelerde yazmaz. Önce eldeki ekstreden kalan ödenir, artanı `ahead`'dir; kartın
+    notu "… kesimli, henüz gelmemiş ekstre için sayıldı" der. (v1.3.0'dan önce banka ekstreyi gönderene dek
+    kullanıcının parası sayılıyor, toplamlar o kadar yüksek çıkıyordu.)
 - **Döviz** (V1, [mimari §15](../v1/architecture.md#15-döviz))
   - Kur sağlayıcısının en yeni kuruyla (TCMB; ulaşılamadığı günlerde ECB): varlık döviz alış, borç (eksi bakiye) döviz
     satış kuruyla. Banka da dövizinizi alış kuruyla alır, borcunuzu satış kuruyla kapatır. Kurun günü ve kaynağı

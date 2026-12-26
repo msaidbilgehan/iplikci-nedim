@@ -295,6 +295,17 @@ describe("Hesaplar: one account", () => {
     expect(await screen.findByRole("heading", { name: "Ekstresi ödendi" })).toBeVisible();
   });
 
+  it("says that a payment after the next cut is for the statement that has not come", async () => {
+    const card = CARD_PAGE.card!;
+    const early = { ...card.statement!, debt: tl(0), paid: tl(1300000), ahead: tl(400000) };
+    shows(CARD, { ...CARD_PAGE, card: { ...card, statement: early } });
+    open(`/hesaplar/${CARD}`);
+    expect(await screen.findByRole("heading", { name: "Ekstresi ödendi" })).toBeVisible();
+    expect(
+      screen.getByText(/Sonradan ödediğiniz 4\.000,00\sTL, henüz gelmeyen 28 Kasım ekstresi için sayıldı\./),
+    ).toBeVisible();
+  });
+
   it("tells what a currency is worth and with which rate, and what gold brought", async () => {
     const { unmount } = open(`/hesaplar/${EURO}`);
     expect(await screen.findByRole("heading", { name: /^Bugün 18\.500\sTL eder$/ })).toBeVisible();

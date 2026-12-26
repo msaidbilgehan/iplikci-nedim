@@ -56,7 +56,7 @@ from .domain.codes import (
     TransactionKind,
 )
 from .domain.labels import MONTHS, RATE_SOURCE, SAVING_PART, format_amount, format_rate
-from .domain.models import GOLD, TRY, Account, DeclaredIncome, Transaction
+from .domain.models import GOLD, TRY, Account, DeclaredIncome, Statement, Transaction
 from .domain.money import CENT, round_half_up, to_decimal
 from .domain.text import fold
 
@@ -1152,6 +1152,37 @@ def paid_after(ds: Dataset, card: str, cut: date) -> Decimal:
     return sum((t.amount for t in payments_after(ds, card, cut)), ZERO)
 
 
+@dataclass(frozen=True)
+class CardStands:
+    """How a credit card's newest statement stands with what was paid since its cut."""
+
+    paid: Decimal  # since the cut
+    debt: Decimal  # what the statement still asks, never below zero
+    # The user's money the card holds, never below zero: the statement closed in credit, or more than it asked was paid
+    # before the next cut.
+    credit: Decimal
+    # Paid after the next cut and past what this statement asked: for the statement made then, which is not in hand yet.
+    # No document tells what that one asks, so it is no money the card holds.
+    ahead: Decimal
+    next_cut: date
+
+
+def card_stands(ds: Dataset, s: Statement) -> CardStands:
+    """How a card's newest statement stands (CardStands). A payment is counted by its day: until v1.3.0 one made after
+    the next cut, before its statement had come, was the user's money on the card, and the totals were that much too
+    high until the bank mailed it."""
+    cut = s.cut_after(1).day
+    paid, late = paid_after(ds, s.account, s.cut_date), paid_after(ds, s.account, cut)
+    before = (s.total or ZERO) - (paid - late)  # what it asked at the next cut; below zero, the card held money
+    return CardStands(
+        paid=paid,
+        debt=max(before - late, ZERO),
+        credit=max(-before, ZERO),
+        ahead=max(late - max(before, ZERO), ZERO),
+        next_cut=cut,
+    )
+
+
 def _waiting(ds: Dataset) -> dict[str, list[ReceiptLine]]:
     """Receipt rows no statement shows yet, per account."""
     out: dict[str, list[ReceiptLine]] = defaultdict(list)
@@ -1312,14 +1343,17 @@ def holdings(ds: Dataset) -> list[Holding]:
         if account in ds.closed:
             continue  # the user closed it: it holds nothing any more
         if not s.is_account:
-            paid = paid_after(ds, account, s.cut_date)
-            # Below zero, the card holds the user's money: a statement in credit, or paid beyond what it asked. That
-            # is an asset, as an account's balance is (app.now.Card.credit).
-            owed = s.total - paid
-            note = f"{_day(s.cut_date)} ekstresi {tl(s.total)}" + (f"; sonra {tl(paid)} ödendi" if paid >= 1 else "")
-            if owed < 0:
-                note += f"; kartta {tl(-owed)} alacağınız var"
-            h = Holding(a.label, "kart", TRY, -owed, -owed, s.cut_date, note)
+            # In credit, the card holds the user's money: an asset, as an account's balance is (app.now.Card.credit).
+            stands = card_stands(ds, s)
+            held = stands.credit - stands.debt
+            note = f"{_day(s.cut_date)} ekstresi {tl(s.total)}"
+            if stands.paid >= 1:
+                note += f"; sonra {tl(stands.paid)} ödendi"
+            if stands.ahead >= 1:
+                note += f"; {tl(stands.ahead)} {_day(stands.next_cut)} kesimli, henüz gelmemiş ekstre için"
+            if stands.credit > 0:
+                note += f"; kartta {tl(stands.credit)} alacağınız var"
+            h = Holding(a.label, "kart", TRY, held, held, s.cut_date, note)
         elif a.type == AccountType.BROKERAGE:
             h = _stocks(a.label, s)
         elif a.type == AccountType.GOLD:

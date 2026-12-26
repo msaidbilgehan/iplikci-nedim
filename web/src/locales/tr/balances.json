@@ -151,6 +151,7 @@
     "statementCredit": "{{cut}} ekstresi {{total}} alacakla kapandı.",
     "partly": "{{paid}} ödediniz.",
     "over": "Ödediğiniz, borçtan fazla. Sonraki harcamalardan düşülür.",
+    "ahead": "Sonradan ödediğiniz {{amount}}, henüz gelmeyen {{cut}} ekstresi için sayıldı.",
     "since": "Kesimden sonra {{amount}} daha harcadınız; sonraki ekstreye girer.",
     "next": "Sonraki ekstre {{day}} kesilir.",
     "limit": "Limitin {{share}} dolu",
