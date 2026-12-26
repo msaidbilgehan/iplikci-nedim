@@ -28,8 +28,8 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   tarayıcı eklentisindeki bağlantılar iki arayüzde de doğru sayfayı açar.
 - İlk açılışta kurulum sihirbazı gelmez; İplikçi Nedim yalnızca bir belge ister, sonra adınızı sorar. Geri kalanı
   (e-posta, bildirimler, Telegram, Claude) Ayarlar'dadır; sihirbaz da Ayarlar → İlk kurulum'dan açılır.
-- **Öngörü artık hiçbir ödemeyi atlamaz, hiçbirini iki kez saymaz.** Bu, iki arayüzde de ve Claude'un yanıtlarında da
-  böyledir; öngörünüz ve "eksiye düşüyor" uyarılarınız bu yüzden değişebilir.
+- **Öngörü, belgelerinizin söylediği hiçbir ödemeyi atlamaz ve hiçbirini iki kez saymaz.** Bu, iki arayüzde de ve
+  Claude'un yanıtlarında da böyledir; öngörünüz ve "eksiye düşüyor" uyarılarınız bu yüzden değişebilir.
   - Kart ödemeleri, kartların beklenen son ödeme günlerinde düşer. Önceden bir ayın kart ödemeleri günlere eşit
     yayılıyordu; bakiye her gün biraz azalıyor, büyük ödemenin hangi gün geleceği görünmüyordu. Her kartın tutarı kendi
     son ekstrelerinden gelir, o dönem için ödediğiniz kısım yeniden beklenmez.
