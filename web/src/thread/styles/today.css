@@ -1,0 +1,207 @@
+/* Bugün: the headline, Nedim, the wish; and the first day, a single strand from the button to Nedim's face. */
+.today .say h1 {
+  font-size: 3.5rem;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+}
+.nedim {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  max-width: 15rem;
+  color: var(--on);
+  line-height: 1.35;
+}
+.nedim .face {
+  width: 4.25rem;
+  height: 6.15rem;
+  background: var(--on);
+}
+@media (max-height: 47.99em), (max-width: 81.99em) {
+  .today .say {
+    gap: 0.375rem;
+  }
+  .today .say h1 {
+    font-size: 3rem;
+  }
+  .nedim {
+    gap: 0.625rem;
+  }
+  .nedim .face {
+    width: 3.5rem;
+    height: 5rem;
+  }
+}
+.waiting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.75rem 0.25rem 1rem;
+  border-radius: var(--corner);
+  background: var(--on);
+  color: #0a4643;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+/* "Bir şey alsam yeter mi?" */
+.wish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.625rem 0.75rem;
+}
+.wish label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+}
+.wish :is(input, select) {
+  min-height: 2.5rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid #7fb0a9;
+  border-radius: var(--corner);
+  background: var(--field-up);
+  color: var(--on);
+  font-size: 0.9375rem;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.wish select {
+  padding-inline-end: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23cfe3dc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.625rem center;
+  background-repeat: no-repeat;
+}
+.wish option {
+  background: #fff;
+  color: #10211f;
+}
+.wish .on-field-link {
+  min-height: 2.5rem;
+}
+.wish p {
+  flex-basis: 100%;
+}
+.wish p:empty {
+  display: none;
+}
+
+/* The first day. */
+.start {
+  display: grid;
+  align-items: center;
+  min-height: max(30rem, calc(100dvh - 16.5rem));
+  overflow: hidden;
+}
+.start-say {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 3rem var(--side-gap);
+}
+.start-say h1 {
+  max-width: 44rem;
+  font-size: 3.5rem;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+}
+.start-say p {
+  max-width: 34rem;
+  font-size: 1.125rem;
+}
+.start-hand {
+  position: relative;
+  margin-top: 1rem;
+}
+.start-hand svg {
+  position: absolute;
+  bottom: calc(50% - 2px);
+  left: 100%;
+  max-width: none;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3;
+  pointer-events: none;
+}
+/* The strand comes in at the chin or the crown and turns into the drawing's own line. */
+.start-hand .face {
+  position: absolute;
+  pointer-events: none;
+}
+.start-hand .by-chin {
+  bottom: calc(50% - 2.5px);
+  background: linear-gradient(to top, var(--gold) 4%, var(--on) 34%);
+}
+.start-hand .by-crown {
+  top: calc(50% - 1.5px);
+  background: linear-gradient(to bottom, var(--gold) 4%, var(--on) 40%);
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5rem;
+  padding-top: 0.75rem;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  gap: 0.875rem;
+}
+
+@media (hover: hover) {
+  .nedim:hover {
+    color: var(--on);
+  }
+}
+@media (max-width: 52.49em) {
+  .today .say h1 {
+    font-size: 2.125rem;
+  }
+  .steps {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+  .start {
+    min-height: 0;
+  }
+}
+@media (max-width: 37.49em) {
+  .start-say {
+    padding: 2rem 1rem 6rem;
+  }
+  .start-say h1 {
+    font-size: 2.25rem;
+  }
+  .wish label:first-child input {
+    width: 5.25rem;
+  }
+  .wish select {
+    padding-inline: 0.625rem 1.75rem;
+    background-position: right 0.375rem center;
+  }
+}
+@media (max-width: 26em) {
+  .today .say h1 {
+    font-size: calc(0.9rem + 4.2vw);
+  }
+}
+@media (pointer: coarse) {
+  .wish :is(input, select, .on-field-link) {
+    height: 46px;
+  }
+}
+@media (forced-colors: active) {
+  .nedim .face,
+  .start-hand .face {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .start-hand svg {
+    stroke: CanvasText;
+  }
+}

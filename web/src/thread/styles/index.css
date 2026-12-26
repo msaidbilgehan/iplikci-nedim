@@ -1,0 +1,13 @@
+/* The thread's look (ADR-0027). The rules it follows are on one page: docs/tasarim.md. Its classes stand outside every
+   cascade layer, so they win over the utilities the shared parts bring (index.css of the app comes first); what only
+   sets the ground for elements is in the base layer, so a part's own utilities win over it. */
+@import "./tokens.css";
+@import "./base.css";
+@import "./frame.css";
+@import "./parts.css";
+@import "./strands.css";
+@import "./today.css";
+@import "./list.css";
+@import "./places.css";
+@import "./shared.css";
+@import "./print.css";

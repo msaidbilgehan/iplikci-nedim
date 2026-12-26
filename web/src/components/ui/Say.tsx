@@ -25,6 +25,7 @@ export function Say({ children, next }: SayProps) {
   return (
     <Simple>
       <div
+        data-part="say"
         className={cn(
           "mb-4 flex flex-col items-start gap-1 rounded-lg px-3.5 py-2.5",
           "bg-teal-50 text-teal-950 dark:bg-teal-950/60 dark:text-teal-50",

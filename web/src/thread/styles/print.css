@@ -1,0 +1,34 @@
+/* On paper: dark strands on white, without the bars. */
+@media print {
+  :root[data-look="thread"],
+  :root[data-look="thread"].dark {
+    color-scheme: light;
+    --field: #ffffff;
+    --field-up: #e8efec;
+    --field-line: #a9bbb6;
+    --on: #10211f;
+    --on-2: #465956;
+    --strand: #5c7a75;
+    --gold: #94650a;
+    --lack: #ad3018;
+    --paper: #ffffff;
+    --ink: #10211f;
+    --ink-2: #465956;
+    --hairline: #ccd5d2;
+  }
+  .bar,
+  .tabs,
+  .message,
+  .strip-news,
+  .skip,
+  .buttons,
+  .day-pick {
+    display: none;
+  }
+  .paper {
+    padding-block: 1rem;
+  }
+  section {
+    break-inside: avoid;
+  }
+}

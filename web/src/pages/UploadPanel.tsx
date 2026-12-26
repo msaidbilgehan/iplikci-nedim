@@ -1,38 +1,19 @@
-// Adding documents by hand (F02): the files go up into a batch the service keeps aside, the plan shows what would
-// happen to each, and only the plan the user confirms is applied. A file that changed since the plan makes the
-// service refuse; the plan is then made again and shown. A folder comes whole, chosen or dropped, its hidden files
-// (.DS_Store and the like) left out; what each file is the service reads from its content, never its name (K24).
+// Adding documents by hand (F02) as a card: the box to drop them on, the plan of what would happen to each, and what
+// was done with the plan the user confirmed. The steps themselves are hooks/useUpload's.
 
-import { useQueryClient } from "@tanstack/react-query";
 import { type DragEvent, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ApiError, api } from "../api/client";
-import { keys } from "../api/queries";
-import type { Applied, Plan, Uploaded } from "../api/types";
+import type { Plan, Uploaded } from "../api/types";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import { UploadIcon } from "../components/ui/Icons";
 import { AddressStep } from "../components/ui/Say";
 import { Table, Td, Th } from "../components/ui/Table";
+import { fromList, type UploadStep, useUpload } from "../hooks/useUpload";
 import { cn } from "../lib/cn";
 import { formatPeriod } from "../lib/format";
-
-/** A file to send, with its place in the folder it came in (or its name alone). */
-interface Picked {
-  file: File;
-  path: string;
-}
-
-type Step =
-  | { kind: "idle" }
-  | { kind: "uploading"; done: number; total: number }
-  | { kind: "reading"; total: number } // the service reads every file to tell what it is: a folder takes a while
-  | { kind: "planned"; batch: string; plan: Plan; refused: Uploaded[]; renewed: boolean }
-  | { kind: "applying"; batch: string; plan: Plan; refused: Uploaded[] }
-  | { kind: "applied"; applied: Applied; refused: Uploaded[] }
-  | { kind: "failed"; message: string };
 
 interface UploadPanelProps {
   title?: string; // the card's title where the screen's own already says "Belge ekle"
@@ -40,74 +21,17 @@ interface UploadPanelProps {
 
 export function UploadPanel({ title }: UploadPanelProps) {
   const { t } = useTranslation("documents");
-  const { t: tc } = useTranslation();
-  const [step, setStep] = useState<Step>({ kind: "idle" });
   const [over, setOver] = useState(false);
   const files = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
-  const client = useQueryClient();
-  const messageOf = (error: unknown) => (error instanceof Error ? error.message : tc("unexpected"));
-
-  async function send(picked: Picked[]) {
-    const chosen = picked.filter(({ path }) => !path.split("/").some((part) => part.startsWith(".")));
-    if (chosen.length === 0) {
-      if (picked.length > 0) {
-        setStep({ kind: "failed", message: t("upload.empty") });
-      }
-      return;
-    }
-    try {
-      setStep({ kind: "uploading", done: 0, total: chosen.length });
-      const { batch, refused } = await uploadAll(chosen, (done) =>
-        setStep({ kind: "uploading", done, total: chosen.length }),
-      );
-      setStep({ kind: "reading", total: chosen.length - refused.length });
-      const plan = await api.post<Plan>("/api/inbox/plan", { upload: batch });
-      setStep({ kind: "planned", batch, plan, refused, renewed: false });
-    } catch (error) {
-      setStep({ kind: "failed", message: messageOf(error) });
-    }
-  }
-
-  async function apply(batch: string, plan: Plan, refused: Uploaded[]) {
-    setStep({ kind: "applying", batch, plan, refused });
-    try {
-      const applied = await api.post<Applied>("/api/inbox/apply", { plan_id: plan.plan_id });
-      setStep({ kind: "applied", applied, refused });
-      void client.invalidateQueries({ queryKey: keys.allDocuments });
-      void client.invalidateQueries({ queryKey: keys.system });
-    } catch (error) {
-      if (error instanceof ApiError && error.code === "plan_stale") {
-        try {
-          const again = await api.post<Plan>("/api/inbox/plan", { upload: batch });
-          setStep({ kind: "planned", batch, plan: again, refused, renewed: true });
-        } catch (renewing) {
-          setStep({ kind: "failed", message: messageOf(renewing) });
-        }
-        return;
-      }
-      setStep({ kind: "failed", message: messageOf(error) });
-    }
-  }
+  const { step, isBusy, send, drop, apply, reset } = useUpload();
 
   function dropped(event: DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setOver(false);
-    // A dropped folder is an entry, not a file: its files are read from it. The entries are taken while the event
-    // lasts; the browser empties the dropped items after it.
-    const entries = Array.from(event.dataTransfer.items ?? [])
-      .map((item) => item.webkitGetAsEntry?.() ?? null)
-      .filter((entry): entry is FileSystemEntry => entry !== null);
-    if (entries.length === 0) {
-      void send(fromList(event.dataTransfer.files));
-      return;
-    }
-    void filesOf(entries)
-      .then(send)
-      .catch((error: unknown) => setStep({ kind: "failed", message: messageOf(error) }));
+    drop(event.dataTransfer);
   }
 
-  const busy = step.kind === "uploading" || step.kind === "reading" || step.kind === "applying";
   return (
     <Card title={title ?? t("upload.title")}>
       <div className="flex flex-col gap-3">
@@ -128,10 +52,10 @@ export function UploadPanel({ title }: UploadPanelProps) {
           <UploadIcon className="size-6 shrink-0 text-zinc-500" />
           <p className="flex-1 text-sm">{t("upload.text")}</p>
           <div className="flex shrink-0 flex-wrap justify-center gap-2">
-            <Button variant="secondary" onClick={() => files.current?.click()} disabled={busy}>
+            <Button variant="secondary" onClick={() => files.current?.click()} disabled={isBusy}>
               {t("upload.files")}
             </Button>
-            <Button variant="secondary" onClick={() => folder.current?.click()} disabled={busy}>
+            <Button variant="secondary" onClick={() => folder.current?.click()} disabled={isBusy}>
               {t("upload.folder")}
             </Button>
           </div>
@@ -155,7 +79,7 @@ export function UploadPanel({ title }: UploadPanelProps) {
             onChange={(e) => void send(fromList(e.target.files))}
           />
         </div>
-        <StepView step={step} onApply={apply} onReset={() => setStep({ kind: "idle" })} />
+        <StepView step={step} onApply={apply} onReset={reset} />
       </div>
     </Card>
   );
@@ -166,7 +90,7 @@ function StepView({
   onApply,
   onReset,
 }: {
-  step: Step;
+  step: UploadStep;
   onApply: (batch: string, plan: Plan, refused: Uploaded[]) => Promise<void>;
   onReset: () => void;
 }) {
@@ -323,69 +247,4 @@ function Refused({ refused }: { refused: Uploaded[] }) {
       </ul>
     </Alert>
   );
-}
-
-/** The files a file picker gave, each with its place in the folder chosen (the browser keeps it beside the file). */
-function fromList(list: FileList | null): Picked[] {
-  return Array.from(list ?? []).map((file) => ({ file, path: file.webkitRelativePath || file.name }));
-}
-
-/** Every file in the dropped entries, the folders' files with their places in them. */
-async function filesOf(entries: FileSystemEntry[]): Promise<Picked[]> {
-  const found: Picked[] = [];
-  for (const entry of entries) {
-    await collect(entry, found);
-  }
-  return found;
-}
-
-async function collect(entry: FileSystemEntry, found: Picked[]): Promise<void> {
-  if (isFileEntry(entry)) {
-    const file = await new Promise<File>((resolve, reject) => entry.file(resolve, reject));
-    found.push({ file, path: entry.fullPath.replace(/^\//, "") });
-    return;
-  }
-  if (!isFolderEntry(entry)) {
-    return;
-  }
-  const reader = entry.createReader();
-  // A folder's entries come a part at a time: read until a part is empty.
-  for (;;) {
-    const part = await new Promise<FileSystemEntry[]>((resolve, reject) => reader.readEntries(resolve, reject));
-    if (part.length === 0) {
-      return;
-    }
-    for (const child of part) {
-      await collect(child, found);
-    }
-  }
-}
-
-function isFileEntry(entry: FileSystemEntry): entry is FileSystemFileEntry {
-  return entry.isFile;
-}
-
-function isFolderEntry(entry: FileSystemEntry): entry is FileSystemDirectoryEntry {
-  return entry.isDirectory;
-}
-
-async function uploadAll(
-  chosen: Picked[],
-  progress: (done: number) => void,
-): Promise<{ batch: string; refused: Uploaded[] }> {
-  let batch = "";
-  const refused: Uploaded[] = [];
-  for (const [i, { file, path }] of chosen.entries()) {
-    const where = batch ? `/api/uploads?batch=${encodeURIComponent(batch)}` : "/api/uploads";
-    const result = await api.send<Uploaded>(where, file, {
-      "Content-Type": "application/octet-stream",
-      "X-Filename": encodeURIComponent(path),
-    });
-    batch = result.batch;
-    if (result.status === "reddedildi") {
-      refused.push(result);
-    }
-    progress(i + 1);
-  }
-  return { batch, refused };
 }

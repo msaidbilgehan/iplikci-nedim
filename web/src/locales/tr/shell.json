@@ -53,6 +53,10 @@
       "detailed": "Tablolar, ham rakamlar, hesapların nasıl yapıldığı ve menüde bütün ekranlar gruplarıyla."
     }
   },
+  "look": {
+    "label": "Arayüz",
+    "open": "Yeni arayüze geç"
+  },
   "notFound": {
     "title": "Böyle bir sayfa yok",
     "back": "Panoya dönün"

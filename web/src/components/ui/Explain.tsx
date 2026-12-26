@@ -20,7 +20,12 @@ export function Explain({ children, label, className }: ExplainProps) {
   const { view } = useView();
   return (
     // The view's key: switching to the detailed view opens it, back to the simple view folds it again.
-    <details key={view} open={view === "detailed"} className={cn("text-xs text-zinc-600 dark:text-zinc-300", className)}>
+    <details
+      key={view}
+      open={view === "detailed"}
+      data-part="explain"
+      className={cn("text-xs text-zinc-600 dark:text-zinc-300", className)}
+    >
       <summary
         className={cn(
           "inline-flex min-h-8 cursor-pointer items-center gap-1 rounded font-medium",

@@ -25,6 +25,7 @@ import {
   possessiveLocative,
 } from "./lib/turkish";
 import accounts from "./locales/tr/accounts.json";
+import add from "./locales/tr/add.json";
 import calendar from "./locales/tr/calendar.json";
 import charts from "./locales/tr/charts.json";
 import claude from "./locales/tr/claude.json";
@@ -33,6 +34,7 @@ import dashboard from "./locales/tr/dashboard.json";
 import documents from "./locales/tr/documents.json";
 import extension from "./locales/tr/extension.json";
 import feed from "./locales/tr/feed.json";
+import frame from "./locales/tr/frame.json";
 import fx from "./locales/tr/fx.json";
 import glossary from "./locales/tr/glossary.json";
 import insights from "./locales/tr/insights.json";
@@ -53,6 +55,8 @@ export const resources = {
   tr: {
     common,
     shell,
+    frame,
+    add,
     glossary,
     charts,
     feed,

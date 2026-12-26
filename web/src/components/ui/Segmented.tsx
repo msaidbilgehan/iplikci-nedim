@@ -22,7 +22,7 @@ interface SegmentedProps<T extends string> {
 export function Segmented<T extends string>({ legend, options, value, onChange, compact = false }: SegmentedProps<T>) {
   const name = useId();
   return (
-    <fieldset className="inline-flex rounded-md border border-zinc-300 bg-white p-0.5 dark:border-zinc-600 dark:bg-zinc-800">
+    <fieldset data-part="segmented" className="inline-flex rounded-md border border-zinc-300 bg-white p-0.5 dark:border-zinc-600 dark:bg-zinc-800">
       <legend className="sr-only">{legend}</legend>
       {options.map((option) => (
         <label

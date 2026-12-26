@@ -21,6 +21,7 @@ import { Failure, Loading } from "../components/QueryState";
 import { BackupEditor, BackupNow } from "../components/settings/BackupField";
 import { EvdsCard } from "../components/settings/EvdsKey";
 import { LINK, MailEditor } from "../components/settings/MailFields";
+import { NewLookCard } from "../components/settings/NewLookCard";
 import { BusinessNamesEditor, HINT, NamesEditor } from "../components/settings/NameList";
 import { SyncCard } from "../components/settings/SyncCard";
 import { UpdatesCard } from "../components/settings/UpdatesCard";
@@ -92,10 +93,12 @@ function Cards({ settings, onEnding }: { settings: Settings; onEnding: (ending: 
     </Card>
   );
   // One column in both views, read from top to bottom (the user's wish of 2026-11-23; two columns of cards that grew
-  // apart read as clutter): who the user is, how e-mail comes in, the program's updates, the backups and the sync
-  // folder beside them, the TÜFE key, the service itself and the other screens. The detailed view adds the raw values.
+  // apart read as clutter): the way to the new interface, who the user is, how e-mail comes in, the program's updates,
+  // the backups and the sync folder beside them, the TÜFE key, the service itself and the other screens. The detailed
+  // view adds the raw values.
   return (
     <div className="flex max-w-3xl flex-col gap-4">
+      <NewLookCard />
       {names}
       {mail}
       <UpdatesCard />

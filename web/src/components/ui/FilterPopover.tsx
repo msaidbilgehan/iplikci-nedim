@@ -81,6 +81,7 @@ export function FilterPopover({ label, options, selected, onChange }: FilterPopo
   return (
     <Popover.Root>
       <Popover.Trigger
+        data-part="filter"
         className={cn(
           "inline-flex min-h-11 items-center gap-2 rounded-md border px-3 text-sm",
           "border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50",
@@ -93,6 +94,7 @@ export function FilterPopover({ label, options, selected, onChange }: FilterPopo
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          data-part="float"
           aria-label={label}
           align="start"
           sideOffset={6}

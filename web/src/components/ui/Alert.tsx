@@ -30,6 +30,8 @@ export function Alert({ tone, title, children, live = false }: AlertProps) {
     <div
       role={tone === "critical" ? "alert" : "status"}
       aria-live={live ? "polite" : undefined}
+      data-part="alert"
+      data-tone={tone}
       className={cn("flex gap-3 rounded-md border p-3 text-sm", TONES[tone])}
     >
       {ICONS[tone]}

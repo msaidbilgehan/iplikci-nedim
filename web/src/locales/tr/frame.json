@@ -1,0 +1,55 @@
+{
+  "appName": "İplikçi Nedim",
+  "home": "İplikçi Nedim, Bugün",
+  "skip": "İçeriğe geç",
+  "placesLabel": "Yerler",
+  "places": {
+    "today": "Bugün",
+    "moves": "Hareketler",
+    "months": "Aylar",
+    "accounts": "Hesaplar",
+    "regular": "Düzenli",
+    "papers": "Belgeler",
+    "settings": "Ayarlar"
+  },
+  "search": "Ara",
+  "add": "Belge ekle",
+  "news": "Haberler",
+  "newsCount": "{{count}} yeni haber",
+  "more": "Belgeler ve ayarlar",
+  "cameIn": "geldi",
+  "message": {
+    "label": "Yapılan",
+    "undo": "Geri al",
+    "close": "Kapat"
+  },
+  "away": {
+    "title": "İplikçi Nedim arka planda çalışmıyor.",
+    "since": "Gördükleriniz saat {{time}} bilgisi.",
+    "text": "Uygulamalar’dan İplikçi Nedim’i açın, kaldığı yerden sürer.",
+    "retry": "Yeniden dene"
+  },
+  "out": {
+    "title": "Oturum kapandı.",
+    "text": "İplikçi Nedim uygulamasını ya da tarayıcınızdaki eklentinin “İplikçi Nedim’i aç” düğmesini kullanın; bu sayfa yeniden açılır."
+  },
+  "update": {
+    "ready": "Yeni sürüm hazır: {{version}}.",
+    "readyText": "Önce verilerinizin yedeği alınır, sonra birkaç saniyede yeni sürümle açılır.",
+    "failedText": "Kendiliğinden kurulamadı.",
+    "why": "Neden kurulamadığı",
+    "install": "Şimdi güncelle ({{size}})",
+    "notes": "Neler yeni?",
+    "refused": "Güncelleme başlatılamadı: {{error}}",
+    "installing": "{{version}} kuruluyor.",
+    "installingText": "Sayfa birkaç saniye bağlantısız kalabilir, sonra kendiliğinden yenilenir.",
+    "released": "Yeni sürüm çıktı: {{version}}.",
+    "byHandText": "Bu kopya elle kurulduğu için kendini güncelleyemez.",
+    "page": "Sürümün sayfasını aç",
+    "newTab": "(yeni sekmede açılır)"
+  },
+  "notFound": {
+    "title": "Böyle bir sayfa yok.",
+    "back": "Bugün’e dönün"
+  }
+}

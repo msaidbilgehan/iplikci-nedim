@@ -59,8 +59,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext value={value}>{children}</ThemeContext>;
 }
 
-export function ViewProvider({ children }: { children: ReactNode }) {
-  const [view, setChoice] = useState(readView);
+interface ViewProviderProps {
+  children: ReactNode;
+  fixed?: View; // the thread has no such choice: a part it takes over says which of its two views it shows
+}
+
+export function ViewProvider({ children, fixed }: ViewProviderProps) {
+  const [chosen, setChoice] = useState(readView);
+  const view = fixed ?? chosen;
   const setView = useCallback((next: View) => {
     saveView(next);
     setChoice(next);

@@ -20,6 +20,7 @@ export function Card({ title, action, className, level = 2, children }: CardProp
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <section
+      data-part="card"
       aria-labelledby={heading}
       className={cn(
         "min-w-0 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5 dark:border-zinc-800 dark:bg-zinc-900",

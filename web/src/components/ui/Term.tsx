@@ -48,6 +48,7 @@ export function Term({ id, children, className }: TermProps) {
       </Tooltip.Trigger>
       <Tooltip.Portal>
         <Tooltip.Content
+          data-part="float"
           side="top"
           sideOffset={6}
           collisionPadding={8}

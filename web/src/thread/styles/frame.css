@@ -1,0 +1,257 @@
+/* The head stands on the thread's ground, so the strands hang from it; on a phone the places stand at the bottom. */
+.skip {
+  position: absolute;
+  inset: 0.5rem auto auto 0.5rem;
+  z-index: 10;
+  padding: 0.75rem 1rem;
+  border-radius: var(--corner);
+  background: var(--paper);
+  color: var(--ink);
+}
+.skip:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2.25rem;
+  height: 3.75rem;
+  padding-inline: var(--side-gap);
+  background: var(--field);
+  color: var(--on);
+}
+.bar a {
+  text-decoration: none;
+}
+/* With too little room the name drops out, whole. */
+.brand {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 1.65rem;
+  height: 2.75rem;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.face {
+  display: block;
+  flex: none;
+  width: 1.65rem;
+  height: 2.4rem;
+  background: currentColor;
+  -webkit-mask: url("../assets/nedim.webp") center / contain no-repeat;
+  mask: url("../assets/nedim.webp") center / contain no-repeat;
+}
+.places {
+  display: flex;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.places a {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--corner);
+  color: var(--on-2);
+  white-space: nowrap;
+  transition:
+    color var(--quick),
+    background var(--quick);
+}
+.places a[aria-current] {
+  background: var(--field-up);
+  color: var(--on);
+  font-weight: 500;
+}
+.tools {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.on-field-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.875rem 0.25rem 0.625rem;
+  border-radius: var(--corner);
+  box-shadow: inset 0 0 0 1px var(--field-edge);
+  color: var(--on);
+  white-space: nowrap;
+  transition: background var(--quick);
+}
+.on-field-button.square {
+  width: 2.5rem;
+  padding: 0;
+  box-shadow: none;
+}
+.on-field-button[aria-current] {
+  background: var(--field-up);
+}
+/* How many news wait: a number on the bell. */
+.count {
+  position: absolute;
+  top: 0.125rem;
+  right: 0.125rem;
+  min-width: 1.125rem;
+  padding-inline: 0.25rem;
+  border-radius: 99px;
+  background: var(--on);
+  color: #0a4643;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.125rem;
+  text-align: center;
+}
+.on-field-link {
+  min-height: 1.75rem;
+  color: var(--on);
+  text-decoration: underline;
+  text-decoration-color: var(--field-edge);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+}
+.narrow-only {
+  display: none;
+}
+
+/* What the whole app has to say: the service cannot be reached, a new version waits. */
+.strip-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem var(--side-gap);
+  background: var(--mark);
+  color: var(--ink);
+}
+.strip-news p {
+  max-width: 60rem;
+}
+.strip-news .button {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.strip-news.calm-news {
+  background: var(--selected);
+}
+.strip-news details {
+  flex-basis: 100%;
+}
+.strip-news summary {
+  width: fit-content;
+  min-height: 1.75rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.tabs {
+  display: none;
+}
+
+@media (hover: hover) {
+  .places a:hover {
+    color: var(--on);
+  }
+  .on-field-button:hover {
+    background: var(--field-up);
+  }
+  .on-field-link:hover {
+    text-decoration-color: currentColor;
+  }
+}
+@media (max-width: 74.99em) {
+  .places a {
+    padding-inline: 0.5rem;
+  }
+  .brand span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 52.49em) {
+  .places,
+  .wide-only {
+    display: none;
+  }
+  .narrow-only {
+    display: block;
+  }
+  .brand span:last-child {
+    display: inline;
+  }
+  .tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    display: flex;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    box-shadow: 0 -1px 0 var(--hairline);
+  }
+  .tabs a {
+    display: grid;
+    flex: 1;
+    align-content: center;
+    justify-items: center;
+    gap: 2px;
+    min-width: 0;
+    min-height: 52px;
+    border-radius: var(--corner);
+    color: var(--ink-2);
+    font-size: min(0.75rem, 3.4vw);
+    text-decoration: none;
+  }
+  .tabs [aria-current] {
+    background: var(--selected);
+    color: var(--ink);
+    font-weight: 500;
+  }
+  /* What has the focus is never under the bar or the message. */
+  :root[data-look="thread"] {
+    scroll-padding-bottom: 5.5rem;
+  }
+  :root[data-look="thread"]:has(.message) {
+    scroll-padding-bottom: 13rem;
+  }
+}
+@media (pointer: coarse) {
+  .on-field-button,
+  .on-field-link,
+  .brand {
+    min-height: 44px;
+  }
+  .on-field-link {
+    display: inline-flex;
+    align-items: center;
+  }
+  .on-field-button.square {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  .face {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .places [aria-current],
+  .tabs [aria-current],
+  .on-field-button {
+    outline: 1px solid;
+  }
+}

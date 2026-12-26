@@ -54,6 +54,7 @@ export function ConfirmDialog({
         <RadixDialog.Content
           ref={inertBehind}
           role="alertdialog"
+          data-part="float"
           onOpenAutoFocus={(event) => {
             returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
             event.preventDefault();

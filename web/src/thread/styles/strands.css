@@ -1,0 +1,416 @@
+/* The thread itself: lying on a wide window, hanging on a narrow one, falling to where the money goes, and in bundles.
+   Solid is in a document, dashed is a guess, dotted red is money that is not there. */
+.strands {
+  fill: none;
+  stroke-width: 1;
+}
+.s-pass {
+  stroke: var(--strand);
+}
+.s-stay,
+.s-aside {
+  stroke: var(--gold);
+}
+.s-lack {
+  stroke: var(--lack);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+}
+.s-guess {
+  opacity: 0.8;
+  stroke-dasharray: 9 4;
+}
+.s-owed {
+  stroke: var(--strand);
+  stroke-dasharray: 3 3;
+}
+.unit {
+  font-size: 0.8125rem;
+}
+.unit i {
+  font-style: normal;
+}
+.unit .guess {
+  color: var(--on);
+}
+
+/* --- lying --- */
+.lying {
+  position: relative;
+  overflow: hidden;
+}
+.lying > svg {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+}
+.lying b {
+  display: block;
+  color: var(--on);
+  font-size: 0.9375rem;
+  line-height: 1.1875rem;
+}
+.lying-say {
+  position: absolute;
+  top: 0.375rem;
+  z-index: 2;
+  pointer-events: none;
+}
+.lying-say > * {
+  width: fit-content;
+  pointer-events: auto;
+}
+.lying-aside {
+  position: absolute;
+  top: 0.5rem;
+  right: 1rem;
+  z-index: 2;
+}
+.day-word,
+.join,
+.pull {
+  position: absolute;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+  line-height: 1.0625rem;
+  white-space: nowrap;
+}
+.join.before b {
+  font-size: 0.8125rem;
+}
+.pull {
+  z-index: 1;
+  padding: 0;
+  background: var(--field);
+  text-decoration: none;
+}
+.pull small {
+  display: block;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+.lying .pull.lack b {
+  color: var(--lack);
+}
+.pull.wished b {
+  text-decoration: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.day-line {
+  position: absolute;
+  width: 1px;
+  background: var(--on);
+  opacity: 0.5;
+}
+.day-word {
+  z-index: 1;
+  padding-inline: 0.75rem 0.375rem;
+  background: var(--field);
+  pointer-events: none;
+}
+.lying .day-word b {
+  font-size: 1.125rem;
+  line-height: 1.375rem;
+}
+.day-word.flip {
+  padding-inline: 0 0.75rem;
+  text-align: end;
+  transform: translateX(-100%);
+}
+.day-pick {
+  position: absolute;
+  height: 28px;
+  margin: 0;
+  background: none;
+  pointer-events: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.day-pick::-webkit-slider-runnable-track {
+  height: 28px;
+  background: none;
+}
+.day-pick::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--on) 0 6px, var(--field) 6.5px 8.5px, transparent 9px);
+  cursor: ew-resize;
+  pointer-events: auto;
+  -webkit-appearance: none;
+}
+.day-pick::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--on) 0 6px, var(--field) 6.5px 8.5px, transparent 9px);
+  cursor: ew-resize;
+  pointer-events: auto;
+}
+:root[data-look="thread"] .day-pick:focus-visible {
+  outline: none;
+}
+.day-pick:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.day-pick:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--gold);
+}
+.days {
+  position: absolute;
+  inset: auto 0 0.25rem;
+  height: 1.75rem;
+  list-style: none;
+}
+.days li {
+  position: absolute;
+  padding-inline-start: 0.375rem;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+.days .now {
+  color: var(--on);
+  font-weight: 500;
+}
+.lying .unit {
+  position: absolute;
+  bottom: 0.5rem;
+  left: 1rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+/* --- falling to where it goes: a month's spending, what every month is bound to --- */
+.falls {
+  position: relative;
+  overflow: hidden;
+}
+.falls > svg {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+}
+.falls b {
+  display: block;
+  color: var(--on);
+  font-size: 0.9375rem;
+  line-height: 1.1875rem;
+}
+.falls b.gold {
+  color: var(--gold);
+}
+.falls-say {
+  position: absolute;
+  inset: 0.75rem var(--side-gap) auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 2rem 3rem;
+}
+.falls-say .say {
+  max-width: 40rem;
+}
+.regular .say {
+  max-width: 60rem;
+}
+.falls-begin,
+.falls-end {
+  position: absolute;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+  line-height: 1.0625rem;
+}
+.falls-begin {
+  left: 1rem;
+}
+.falls-end {
+  right: var(--side-gap);
+  text-align: end;
+}
+.falls .falls-end b {
+  font-size: 1.125rem;
+  line-height: 1.375rem;
+}
+.falls-list {
+  list-style: none;
+}
+.falls-list li {
+  position: absolute;
+}
+.falls-list .pull {
+  position: static;
+  display: block;
+}
+.falls .unit {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 1rem;
+}
+
+/* --- hanging, on a phone --- */
+.hanging {
+  position: relative;
+  padding: 0.75rem 1rem 1.25rem 108px;
+  overflow: hidden;
+}
+.hanging > svg {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+}
+.hanging .say h1 {
+  font-size: 2.125rem;
+  line-height: 1.05;
+}
+.hang-say {
+  position: relative;
+  padding-bottom: 1.5rem;
+}
+.hang-rows {
+  position: relative;
+  max-width: 34rem;
+  list-style: none;
+}
+.hang-rows li {
+  min-height: 3.5rem;
+  padding-block: 0.5rem;
+}
+.hang-rows :is(a, button) {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  text-decoration: none;
+}
+.hang-rows span {
+  display: block;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+}
+.hang-rows b {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+.hang-rows i {
+  font-style: normal;
+  font-weight: 400;
+}
+.hang-now b {
+  font-size: 1.125rem;
+}
+.hang-rows .lack i {
+  color: var(--lack);
+}
+.hang-pour {
+  position: relative;
+}
+.hang-pour em {
+  position: absolute;
+  top: 3.75rem;
+}
+.hang-left {
+  position: relative;
+  max-width: 34rem;
+  padding: 0.75rem 0 3.75rem;
+  color: var(--on-2);
+  font-size: 0.8125rem;
+}
+.hang-left b {
+  display: block;
+  color: var(--on);
+  font-size: 1.125rem;
+}
+.hang-left b.gold {
+  color: var(--gold);
+}
+.hanging .unit {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0.375rem 1rem 0.75rem;
+  background: var(--field);
+}
+
+/* --- bundles side by side: how much is where --- */
+.fringe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  border-top: 1px solid var(--strand);
+  list-style: none;
+}
+.fringe li {
+  flex: none;
+}
+.fringe :is(a, span) {
+  display: block;
+  padding-bottom: 0.5rem;
+  border-radius: 0 0 var(--corner) var(--corner);
+  color: var(--on-2);
+  font-size: 0.8125rem;
+  line-height: 1.0625rem;
+  text-decoration: none;
+}
+.fringe svg {
+  max-width: none;
+  margin-bottom: 0.5rem;
+  fill: none;
+  stroke-width: 1;
+}
+.fringe b {
+  display: block;
+  color: var(--on);
+  font-size: 0.9375rem;
+  line-height: 1.1875rem;
+  white-space: nowrap;
+}
+.fringe [aria-current] {
+  color: var(--on);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+.fringe .first:not(:first-child) {
+  margin-inline-start: 1.5rem;
+}
+
+@media (hover: hover) {
+  .pull:is(a, button):hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .fringe a:hover {
+    color: var(--on);
+  }
+}
+@media (max-width: 26em) {
+  .hanging .say h1 {
+    font-size: calc(0.9rem + 4.2vw);
+  }
+}
+@media (forced-colors: active) {
+  .day-line {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .day-pick::-webkit-slider-thumb {
+    forced-color-adjust: none;
+    background: radial-gradient(circle, CanvasText 0 6px, Canvas 6.5px 8.5px, transparent 9px);
+  }
+  .s-pass,
+  .s-owed,
+  .s-lack {
+    stroke: CanvasText;
+  }
+  .s-stay,
+  .s-aside {
+    stroke: Highlight;
+  }
+}

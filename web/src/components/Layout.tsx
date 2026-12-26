@@ -12,11 +12,12 @@ import { Link, NavLink, Outlet, useLocation, useNavigationType } from "react-rou
 import { useUnreadNotifications } from "../api/queries";
 import { useEventStream } from "../hooks/useEventStream";
 import { cn } from "../lib/cn";
-import type { Theme, View } from "../lib/preferences";
+import { openLook, type Theme, type View } from "../lib/preferences";
 import { builtGroups, everydayScreens, MENU, otherGroups, type Screen, type ScreenGroup, SETUP } from "./navigation";
 import { useTheme, useView } from "./Preferences";
 import { UpdateBanner } from "./UpdateBanner";
 import { useFirstRun } from "./setup/useFirstRun";
+import { Button } from "./ui/Button";
 import { BellIcon, ChevronDownIcon, CloseIcon, MenuIcon, MonitorIcon, MoonIcon, SunIcon } from "./ui/Icons";
 import { Segmented } from "./ui/Segmented";
 
@@ -300,7 +301,10 @@ const THEME_ICONS: Record<Theme, ReactNode> = {
   system: <MonitorIcon />,
 };
 
-/** The view and the theme in one small panel: the header keeps room, the chosen view stays named on the button. */
+/**
+ * The view, the theme and the way to the new interface in one small panel: the header keeps room, the chosen view stays
+ * named on the button.
+ */
 function DisplayMenu() {
   const { t } = useTranslation("shell");
   const { view, setView } = useView();
@@ -340,6 +344,12 @@ function DisplayMenu() {
           <div className="flex flex-col gap-2">
             <p className="font-medium">{t("theme.label")}</p>
             <Segmented legend={t("theme.label")} options={themes} value={theme} onChange={setTheme} />
+          </div>
+          <div className="flex flex-col gap-2">
+            <p className="font-medium">{t("look.label")}</p>
+            <Button variant="secondary" onClick={() => openLook("thread")}>
+              {t("look.open")}
+            </Button>
           </div>
         </Popover.Content>
       </Popover.Portal>

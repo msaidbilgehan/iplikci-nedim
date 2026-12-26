@@ -13,7 +13,7 @@ interface PageHeaderProps {
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   const { t } = useTranslation("shell");
   return (
-    <div className="flex flex-wrap items-end justify-between gap-3">
+    <div data-part="page-header" className="flex flex-wrap items-end justify-between gap-3">
       <title>{`${title} · ${t("appName")}`}</title>
       <div className="min-w-0">
         <h1 className="text-2xl font-semibold">{title}</h1>

@@ -29,6 +29,8 @@ export function Badge({ tone, children }: { tone: Tone; children: ReactNode }) {
   const { className, icon } = TONES[tone];
   return (
     <span
+      data-part="badge"
+      data-tone={tone}
       className={cn(
         "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
         className,

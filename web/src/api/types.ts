@@ -43,6 +43,7 @@ import type {
   CommitmentIn,
   ConnectionOut,
   CorrectionIn,
+  Counted,
   CoverageOut,
   CoverOut,
   CurrencyShareOut,
@@ -95,11 +96,13 @@ import type {
   FxSpreadOut,
   FxSpreadRowOut,
   GroupOut,
+  HandMoveOut,
   HabitOut,
   HabitStatus,
   HoldingOut,
   HoldingsOut,
   ImapOut,
+  InHandOut,
   InsightsOut,
   InstallmentOut,
   InvoiceOut,
@@ -129,6 +132,7 @@ import type {
   MonthStatus,
   MonthTableOut,
   MonthTotalsOut,
+  MoveKind,
   NameIn,
   Necessity,
   NetWorthOut,
@@ -158,6 +162,9 @@ import type {
   PeriodOut,
   PlanOut,
   PrintedOut,
+  QuestionKind,
+  QuestionOut,
+  QuestionsOut,
   QueuedOut,
   RateDaysOut,
   RateSource,
@@ -201,6 +208,7 @@ import type {
   TelegramPairingOut,
   TelegramTokenOut,
   TilesOut,
+  TlShortOut,
   TodoAction,
   TodoKind,
   TodoOut,
@@ -407,6 +415,17 @@ export type NetWorth = NetWorthOut;
 // Money that came into an account which no document tells yet: the totals take it off (the net worth's, Hesaplar's).
 export type Untold = UntoldOut;
 export type Saying = SayingOut;
+
+// The thread (F23): the money in hand day by day from the last main income to a little past the next one, what comes in
+// and goes out on the way, and the least that is left. The questions (F24): what waits for the user, each asked until
+// it is answered.
+export type InHand = InHandOut;
+export type HandMove = HandMoveOut;
+export type TlShort = TlShortOut; // the TL accounts run short, and what of the foreign currency would cover it
+export type Questions = QuestionsOut;
+export type Question = QuestionOut;
+export type { Counted, MoveKind, QuestionKind };
+
 // Döviz (F12, its Phase 6 part): the net worth in TL and the other units, every asset and debt, the currencies' shares
 // and the rates the documents print.
 export type Holdings = HoldingsOut;

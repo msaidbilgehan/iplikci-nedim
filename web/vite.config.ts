@@ -25,7 +25,7 @@ const pwa = VitePWA({
     scope: "/",
     display: "standalone",
     background_color: "#ffffff",
-    theme_color: "#0f766e",
+    theme_color: "#0a4643",
     icons: [
       { src: "/pwa-192x192.png", sizes: "192x192", type: "image/png" },
       { src: "/pwa-512x512.png", sizes: "512x512", type: "image/png" },
@@ -33,7 +33,7 @@ const pwa = VitePWA({
     ],
   },
   workbox: {
-    globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+    globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2}"],
     navigateFallback: "/index.html",
     // Addresses that are no page of the app: the API, the login link and the health check go to the service.
     navigateFallbackDenylist: [/^\/api\//, /^\/giris/, /^\/healthz/],

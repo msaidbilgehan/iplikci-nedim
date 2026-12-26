@@ -5,9 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Settings } from "../api/types";
 import { GIVE_UP_MS, POLL_MS } from "../components/settings/ServiceLife";
+import { openLook } from "../lib/preferences";
 import { renderScreen } from "../test/render";
 import { EVDS_KEPT, EVDS_NONE, serviceState, SETUP, server, settings } from "../test/server";
 import SettingsPage from "./SettingsPage";
+
+// Choosing the other interface loads the page afresh, which a test's window cannot (lib/preferences.test.ts has it).
+vi.mock(import("../lib/preferences"), async (original) => ({ ...(await original()), openLook: vi.fn() }));
 
 afterEach(() => {
   localStorage.clear();
@@ -74,7 +78,7 @@ describe("SettingsPage", () => {
     serve();
     const evds = "Enflasyondan arındırma (EVDS)";
     const sync = "Eşitleme ve yedek";
-    const order = ["Adlar", "E-posta", "Güncellemeler", "Yedekler", sync, evds, "Servis", "Diğer ayarlar"];
+    const order = ["Yeni arayüz", "Adlar", "E-posta", "Güncellemeler", "Yedekler", sync, evds, "Servis", "Diğer ayarlar"];
     const shown = async () => {
       await card("Diğer ayarlar");
       return screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
@@ -85,6 +89,14 @@ describe("SettingsPage", () => {
     localStorage.setItem("iplikci.view", "detailed");
     renderScreen(<SettingsPage />, { path: "/ayarlar" });
     expect(await shown()).toEqual([...order, "Ayarların değerleri"]);
+  });
+
+  it("leads to the new interface, which this browser then remembers", async () => {
+    serve();
+    const user = userEvent.setup();
+    renderScreen(<SettingsPage />, { path: "/ayarlar" });
+    await user.click(within(await card("Yeni arayüz")).getByRole("button", { name: "Yeni arayüze geç" }));
+    expect(openLook).toHaveBeenCalledWith("thread");
   });
 
   it("asks for a backup now and says when the last one was taken", async () => {

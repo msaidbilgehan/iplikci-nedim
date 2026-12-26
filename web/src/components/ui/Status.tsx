@@ -28,7 +28,7 @@ interface StatusProps {
 export function Status({ tone, children }: StatusProps) {
   const { fill, icon } = MARKS[tone];
   return (
-    <span className="inline-flex items-center gap-1.5 text-sm">
+    <span data-part="status" data-tone={tone} className="inline-flex items-center gap-1.5 text-sm">
       <span aria-hidden="true" className={cn("inline-grid size-[1.125rem] shrink-0 place-items-center rounded-full", fill)}>
         {icon}
       </span>

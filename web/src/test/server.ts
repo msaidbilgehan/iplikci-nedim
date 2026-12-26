@@ -858,6 +858,7 @@ export const FORECAST: Forecast = {
       negative: DAYS[18]!,
       spend: { monthly: tl(3000), months: SUBSCRIPTIONS.window, after: null },
       cards: null,
+      card_dues: [],
       interest: null,
       items: CALENDAR.items.slice(2),
       days: DAYS,

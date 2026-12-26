@@ -50,6 +50,11 @@
       "no": "Hayır"
     }
   },
+  "look": {
+    "title": "Yeni arayüz",
+    "text": "İplikçi Nedim'in yeni arayüzünde her ekran bir cümleyle başlar ve paranız bir ip gibi görünür. Verileriniz ikisinde de aynıdır; buraya yeni arayüzün Ayarlar'ından dönebilirsiniz.",
+    "open": "Yeni arayüze geç"
+  },
   "backup": {
     "label": "Günlük yedekler kaç gün saklansın",
     "save": "Kaydet",

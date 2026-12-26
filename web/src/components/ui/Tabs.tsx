@@ -22,6 +22,8 @@ export function TabList({ look = "line", className, ...rest }: TabListProps) {
   return (
     <LookContext value={look}>
       <RadixTabs.List
+        data-part="tabs"
+        data-look-of={look}
         className={cn(
           look === "line"
             ? "flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-700"
@@ -38,6 +40,7 @@ export function Tab({ className, ...rest }: ComponentPropsWithoutRef<typeof Radi
   const look = useContext(LookContext);
   return (
     <RadixTabs.Trigger
+      data-part="tab"
       className={cn(
         "inline-flex items-center justify-center text-sm font-medium",
         FOCUS,

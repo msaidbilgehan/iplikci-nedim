@@ -29,6 +29,7 @@ import type {
   Closed,
   Closing,
   Correction,
+  Counted,
   Coverage,
   Dashboard,
   DocumentDetail,
@@ -47,6 +48,7 @@ import type {
   Forecast,
   Holdings,
   ImapSetUp,
+  InHand,
   Insights,
   Invoices,
   Labels,
@@ -66,6 +68,7 @@ import type {
   OtherSenders,
   PageLines,
   Pairing,
+  Questions,
   Queued,
   RatesQueued,
   Removed,
@@ -1101,6 +1104,29 @@ export function useMonthEnd(month: string, enabled = true) {
     queryKey: [...monthEndKey, month],
     queryFn: () => api.get<MonthEndDetail>(`/api/month-end/${month}`),
     enabled,
+  });
+}
+
+// --- the thread and the questions (F23, F24) ------------------------------------------------------------------------
+
+// Under the dashboard's key too: whatever moves the dashboard moves the money in hand and what waits for the user.
+const inHandKey = (counted: Counted) => [...keys.dashboard, "in-hand", counted] as const;
+const questionsKey = [...keys.dashboard, "questions"] as const;
+
+/** The money in hand day by day until the next main income: every account's, or the TL accounts' alone. */
+export function useInHand(counted: Counted) {
+  return useQuery({
+    queryKey: inHandKey(counted),
+    queryFn: () => api.get<InHand>(`/api/in-hand?counted=${counted}`),
+    placeholderData: keepPreviousData, // the other count's thread stays until this one's arrives
+  });
+}
+
+/** What waits for the user, the most pressing first; an answered one is settled through useIgnoreTodo. */
+export function useQuestions() {
+  return useQuery({
+    queryKey: questionsKey,
+    queryFn: () => api.get<Questions>("/api/questions"),
   });
 }
 

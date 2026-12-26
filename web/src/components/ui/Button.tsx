@@ -36,6 +36,8 @@ export function Button({ variant = "primary", className, type = "button", ...res
   return (
     <button
       type={type}
+      data-part="button"
+      data-variant={variant}
       className={cn(buttonClass(variant), "disabled:cursor-not-allowed disabled:opacity-60", className)}
       {...rest}
     />

@@ -46,6 +46,7 @@ export function SidePanel({ open, onClose, title, description, initialFocus, chi
         <div aria-hidden="true" className="fixed inset-0 z-40 bg-zinc-950/50" />
         <RadixDialog.Content
           ref={inertBehind}
+          data-part="side-panel"
           {...(description ? {} : { "aria-describedby": undefined })}
           onOpenAutoFocus={(event) => {
             returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;

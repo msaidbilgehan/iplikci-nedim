@@ -2,8 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { stubSystemScheme } from "../test/media";
 import {
+  applyLook,
   applyTheme,
   isDark,
+  openLook,
+  readLook,
   readTheme,
   readView,
   saveTheme,
@@ -17,12 +20,25 @@ describe("preferences", () => {
   afterEach(() => {
     localStorage.clear();
     html.className = "";
+    delete html.dataset.look;
     vi.unstubAllGlobals();
   });
 
   it("starts with the system's theme and the simple view", () => {
     expect(readTheme()).toBe("system");
     expect(readView()).toBe("simple");
+  });
+
+  it("opens the thread until the older interface is chosen, and remembers which", () => {
+    expect(readLook()).toBe("thread");
+    const reload = vi.fn();
+    openLook("classic", reload);
+    expect(reload).toHaveBeenCalledOnce();
+    expect(readLook()).toBe("classic");
+    applyLook(readLook());
+    expect(html.dataset.look).toBe("classic");
+    localStorage.setItem("iplikci.interface", "başka");
+    expect(readLook()).toBe("thread");
   });
 
   it("remembers the choices in the browser", () => {

@@ -1,0 +1,193 @@
+/* Colours by what they mean, sizes, corners and motion; light and dark each chosen, not flipped. The dark one follows
+   the class the theme puts on <html> (lib/preferences.ts). */
+@font-face {
+  font-family: Rubik;
+  src: url("../assets/rubik.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: block;
+}
+
+:root[data-look="thread"] {
+  /* The ground the thread lies on. Gold is what stays with the user, and nothing else. */
+  --field: #0a4643;
+  --field-up: #135853;
+  --field-line: #2f716b;
+  --field-edge: #6fa59e;
+  --on: #eef4ef;
+  --on-2: #abcdc7;
+  --strand: #cfe3dc;
+  --gold: #ffc640;
+  --lack: #ffab95;
+  /* Paper, where the lists are. */
+  --paper: #ffffff;
+  --side: #f3f7f5;
+  --hover: #edf3f1;
+  --selected: #dfeae7;
+  --hairline: #dde6e3;
+  --edge: #758884;
+  --ink: #10211f;
+  --ink-2: #465956;
+  --gold-ink: #94650a;
+  --bad: #ad3018;
+  --mark: #ffe6a3;
+  --main: #0a4643;
+  --on-main: #ffffff;
+  --focus: #0a4643;
+  --float: 0 12px 40px rgb(6 32 30 / 0.18), 0 0 0 1px rgb(6 32 30 / 0.08);
+  --corner: 10px;
+  --corner-big: 16px;
+  --quick: 120ms cubic-bezier(0.2, 0, 0, 1);
+  --move: 220ms cubic-bezier(0.2, 0, 0, 1);
+  --side-gap: 2.5rem;
+}
+:root[data-look="thread"].dark {
+  --field: #0b3b38;
+  --field-up: #14504b;
+  --field-line: #2a655f;
+  --field-edge: #6fa59e;
+  --on: #e6efea;
+  --on-2: #a3c4be;
+  --strand: #bcd4cc;
+  --gold: #f5bd3c;
+  --lack: #ffa58e;
+  --paper: #0f1716;
+  --side: #162120;
+  --hover: #1b2826;
+  --selected: #23342f;
+  --hairline: #26332f;
+  --edge: #72857f;
+  --ink: #e5eeeb;
+  --ink-2: #a7b8b4;
+  --gold-ink: #eab64a;
+  --bad: #ff9a85;
+  --mark: #5d4a12;
+  --main: #d8e9e3;
+  --on-main: #0c2a28;
+  --focus: #d8e9e3;
+  --float: 0 16px 48px rgb(0 0 0 / 0.6), 0 0 0 1px #33443f;
+}
+@media (max-width: 74.99em) {
+  :root[data-look="thread"] {
+    --side-gap: 1.5rem;
+  }
+}
+@media (max-width: 37.49em) {
+  :root[data-look="thread"] {
+    --side-gap: 1rem;
+  }
+}
+
+/* The parts shared with the older interface take these colours through Tailwind's own names: its greys are the
+   paper's, its teal the main action, its red and amber what is wrong or marked, and what is good is quiet. */
+:root[data-look="thread"] {
+  --font-sans: Rubik, system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.45;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.35;
+  --text-xl: 1.125rem;
+  --text-xl--line-height: 1.35;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.25;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 10px;
+  --radius-xl: 16px;
+  --color-white: #ffffff;
+  --color-zinc-50: #f3f7f5;
+  --color-zinc-100: #edf3f1;
+  --color-zinc-200: #dde6e3;
+  --color-zinc-300: #758884;
+  --color-zinc-400: #758884;
+  --color-zinc-500: #586b67;
+  --color-zinc-600: #465956;
+  --color-zinc-700: #35474a;
+  --color-zinc-800: #1f312e;
+  --color-zinc-900: #10211f;
+  --color-zinc-950: #0a1614;
+  --color-teal-50: #f3f7f5;
+  --color-teal-100: #dfeae7;
+  --color-teal-200: #c9dad5;
+  --color-teal-300: #a9c0ba;
+  --color-teal-400: #6fa59e;
+  --color-teal-600: #0a4643;
+  --color-teal-700: #0a4643;
+  --color-teal-800: #135853;
+  --color-teal-900: #0a4643;
+  --color-teal-950: #10211f;
+  --color-emerald-50: #f3f7f5;
+  --color-emerald-300: #dde6e3;
+  --color-emerald-600: #758884;
+  --color-emerald-700: #10211f;
+  --color-emerald-800: #465956;
+  --color-emerald-900: #10211f;
+  --color-amber-50: #fff5da;
+  --color-amber-300: #d9b65c;
+  --color-amber-600: #94650a;
+  --color-amber-900: #4a3503;
+  --color-amber-950: #3a2a03;
+  --color-red-50: #fdf1ed;
+  --color-red-300: #dd9c8a;
+  --color-red-600: #ad3018;
+  --color-red-700: #ad3018;
+  --color-red-800: #96270f;
+  --color-red-900: #7c2110;
+  --chart-good: #10211f;
+  --chart-bad: #ad3018;
+  --chart-accent: #0a4643;
+  --chart-ink: #10211f;
+  --chart-ink-2: #465956;
+  --chart-grid: #dde6e3;
+  --chart-axis: #a9b9b4;
+}
+:root[data-look="thread"].dark {
+  --color-zinc-50: #f0f6f4;
+  --color-zinc-100: #e5eeeb;
+  --color-zinc-200: #cfdbd7;
+  --color-zinc-300: #b9c8c4;
+  --color-zinc-400: #a7b8b4;
+  --color-zinc-500: #72857f;
+  --color-zinc-600: #72857f;
+  --color-zinc-700: #2f3e3a;
+  --color-zinc-800: #1f2d2a;
+  --color-zinc-900: #0f1716;
+  --color-zinc-950: #0c1312;
+  --color-teal-50: #e5eeeb;
+  --color-teal-100: #e5eeeb;
+  --color-teal-200: #d8e9e3;
+  --color-teal-300: #c3dcd4;
+  --color-teal-400: #d8e9e3;
+  --color-teal-600: #d8e9e3;
+  --color-teal-800: #33544e;
+  --color-teal-900: #1d3934;
+  --color-teal-950: #162b28;
+  --color-emerald-100: #e5eeeb;
+  --color-emerald-200: #cfdbd7;
+  --color-emerald-400: #e5eeeb;
+  --color-emerald-800: #33443f;
+  --color-emerald-950: #162120;
+  --color-amber-100: #f3e3b5;
+  --color-amber-200: #f0d98f;
+  --color-amber-800: #6b5518;
+  --color-amber-950: #2b2410;
+  --color-red-100: #ffd8cf;
+  --color-red-200: #ffc3b5;
+  --color-red-300: #ffb3a2;
+  --color-red-400: #ff9a85;
+  --color-red-800: #7a3a2b;
+  --color-red-950: #2e1812;
+  --chart-good: #e5eeeb;
+  --chart-bad: #ff9a85;
+  --chart-accent: #d8e9e3;
+  --chart-ink: #e5eeeb;
+  --chart-ink-2: #a7b8b4;
+  --chart-grid: #26332f;
+  --chart-axis: #4a5c57;
+}
