@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from iplikci import month_end
-from iplikci.analysis import build
+from iplikci.analysis import build, own_sides
 from iplikci.app import sayings, transactions
 from iplikci.app.dashboard import Closing
 from iplikci.app.links import Link, Screen
@@ -115,9 +115,10 @@ def test_money_moved_between_own_accounts_stands_once_with_what_it_adds_to_the_s
         side("within", "in-stocks", "5000", DEPOSIT),
         side("in-stocks", "within", "-5000", STOCKS),
     ]
-    a = SimpleNamespace(
-        dataset=SimpleNamespace(transactions=ledger, receipts=[], accounts=ACCOUNTS, split={}), aliases={}
+    ds = SimpleNamespace(
+        transactions=ledger, receipts=[], accounts=ACCOUNTS, split={}, sides=own_sides(ledger, ACCOUNTS)
     )
+    a = SimpleNamespace(dataset=ds, aliases={})
     once = {r.fingerprint: r for r in transactions.select(a, transactions.Filter(once=True))}  # type: ignore[arg-type]
     assert {name: (r.saving_part, r.saving) for name, r in once.items()} == {
         "to-deposit": (SavingPart.DEPOSIT, Decimal(30000)),

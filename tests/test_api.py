@@ -466,14 +466,15 @@ def test_the_forecast_runs_each_bank_account_day_by_day_as_an_estimate(demo_clie
     assert len(teb_account["days"]) == 60 and teb_account["negative"] is None
     # 1–14 November are counted too: the salary of the 1st and the payments up to the 12th the list does not reach.
     assert teb_account["lowest"] == {"day": "2026-11-30", "balance": tl(19214963)}
-    assert teb_account["end_balance"] == tl(23005262)
+    assert teb_account["end_balance"] == tl(22962512)
     assert teb_account["notes"][1] == (
         "01.11.2026–14.11.2026 arası için belgelerin henüz göstermediği beklenenler de sayıldı: 6 kalem "
         "(+22.100,01 TL) ve seri dışı çıkışlardan 3,73 TL."
     )
     assert teb_account["spend"] == {"monthly": tl(800), "months": found_months(), "after": None}  # the FAST fee
-    # The TEB card is paid from this account: the median of its payments, on its next statement's due day.
-    assert teb_account["cards"] == {"monthly": tl(116550), "months": found_months(), "after": "2026-11-22"}
+    # The TEB card is paid from this account: in a typical month this much, and on its next statement's due day what
+    # the card's own five statements show paid (it was opened in May: a month of the six has no payment).
+    assert teb_account["cards"] == {"monthly": tl(116550), "months": found_months(), "after": None}
     # The other banks' cards are paid from accounts no list shows: what they ask is counted here all the same, now
     # as their statements say and next at what those show paid.
     dues = [(i["day"], i["title"], i["amount"]) for i in teb_account["items"] if i["kind"] == "card_due"]
@@ -484,7 +485,7 @@ def test_the_forecast_runs_each_bank_account_day_by_day_as_an_estimate(demo_clie
         ("2026-11-22", "QNB Mastercard •1357", tl(139699)),
     ]
     assert [(i["day"], i["title"], i["amount"]) for i in teb_account["card_dues"]] == [
-        ("2026-12-15", "TEB Bonus •4321", tl(116550)),
+        ("2026-12-15", "TEB Bonus •4321", tl(159300)),
         ("2026-12-17", "İş Bankası Maximum •9753", tl(109120)),
         ("2026-12-20", "Garanti Bonus •2468", tl(122899)),
         ("2026-12-22", "QNB Mastercard •1357", tl(77999)),
