@@ -431,7 +431,6 @@
   font-size: 12px;
   stroke: none;
 }
-.loan,
 .course {
   margin-block: 0.5rem;
   fill: none;
@@ -527,7 +526,6 @@
   }
   .past,
   .course,
-  .loan,
   .year-line {
     stroke: CanvasText;
   }

@@ -391,6 +391,7 @@ test("sorular.png: bitirilen bir abonelik yine para çekince sorulur", async ({ 
   await opened(page, "/");
   await page.getByRole("button", { name: /^Bitirdiğiniz Netflix yine para çekti/ }).click();
   await settled(page);
+  await page.mouse.move(2, 2); // off the question, which darkens under it
   const asked = page.getByRole("region", { name: /^Sizden beklenen/ });
   await asked.scrollIntoViewIfNeeded();
   await photograph(page, "sorular.png", asked);

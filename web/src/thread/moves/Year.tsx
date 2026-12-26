@@ -34,7 +34,7 @@ export function Year({ found, isNarrowed, asked, params, onGo }: YearProps) {
   const most = Math.max(100_000, ...amounts);
   // By the root of the amount: beside a salary all else would be a dot.
   const long = (minor: number): number => Math.max(LEAST, Math.sqrt(Math.abs(minor) / most) * (tall - 2));
-  const at = (day: string): number => Math.round((daysBetween(first, day) / length) * width * 2) / 2 + 0.5;
+  const at = (day: string): number => Math.round((daysBetween(first, day) / length) * width) + 0.5;
   const up = (x: number, minor: number): string => `M${x} ${tall}V${tall - long(minor)}`;
   const down = (x: number, minor: number): string => `M${x} ${tall}V${tall + long(minor)}`;
   const passing: string[] = [];

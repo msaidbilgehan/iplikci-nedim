@@ -170,8 +170,18 @@ function leave(shape: Shape, stop: Stop, lines: Line[]): Drawn[] {
   return drawn;
 }
 
+/** A shape and its stops on whole pixels, where a line can be sharp. */
+function onPixels(shape: Shape, stops: readonly Stop[]): [Shape, Stop[]] {
+  const whole = Math.round;
+  return [
+    { ...shape, edge: whole(shape.edge), begin: whole(shape.begin), from: whole(shape.from) },
+    stops.map((stop) => ({ ...stop, at: whole(stop.at), reach: whole(stop.reach) })),
+  ];
+}
+
 /** The thread's lines through its stops, in their order along it. */
-export function weave(shape: Shape, stops: readonly Stop[]): Strand[] {
+export function weave(wanted: Shape, places: readonly Stop[]): Strand[] {
+  const [shape, stops] = onPixels(wanted, places);
   const { pitch, edge, hanging = false } = shape;
   const tone = (index: number): Tone => (index < shape.stay ? "stay" : "pass");
   const lines: Line[] = Array.from({ length: shape.start }, (_, index) => ({

@@ -56,6 +56,14 @@ describe("weave", () => {
     expect(strands.filter((strand) => points(strand.d).at(-1)?.[0] === 500)).toHaveLength(0); // nothing goes on
   });
 
+  it("lies on whole pixels, wherever a day falls", () => {
+    const strands = weave({ ...SHAPE, edge: 99.6, now: 0 }, [
+      { at: 123.37, take: 3, reach: 280.9, guess: true },
+      { at: 300.5, bring: 2, reach: 0, guess: true },
+    ]);
+    expect(strands.flatMap((strand) => points(strand.d).flat()).filter((place) => !Number.isInteger(place))).toEqual([]);
+  });
+
   it("never takes more strands than there are", () => {
     const strands = weave(SHAPE, [{ at: 100, take: 50, reach: 300 }]);
     expect(new Set(strands.map((strand) => strand.order)).size).toBe(10);

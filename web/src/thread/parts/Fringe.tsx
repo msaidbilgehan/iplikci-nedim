@@ -25,6 +25,8 @@ interface FringeProps {
   children: (unit: string, isWhole: boolean) => ReactNode; // the legend, given a strand's worth and whether all is drawn
 }
 
+/** The class each tone has in strands.css. */
+const LOOKS: Readonly<Record<Bundle["tone"], string>> = { pass: "s-pass", stay: "s-stay", owed: "s-owed" };
 const WORDS = 13; // the names' size in pixels
 const NARROWEST = 120;
 const LINES = 0.45; // a long name stands on two lines and a little
@@ -50,7 +52,7 @@ export function Fringe({ bundles, tall, children }: FringeProps) {
             <>
               <svg width={count * pitch} height={tall} aria-hidden="true">
                 <path
-                  className={`s-${bundle.tone}`}
+                  className={LOOKS[bundle.tone]}
                   d={Array.from({ length: count }, (_, i) => `M${i * pitch + 0.5} 0V${tall}`).join("")}
                 />
               </svg>
