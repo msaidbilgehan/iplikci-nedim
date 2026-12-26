@@ -18,7 +18,7 @@ import { useGiveBack } from "../parts/hooks";
 import { Line } from "../parts/Line";
 import { say } from "../parts/message";
 import { Past } from "../parts/Past";
-import { Waiting } from "../parts/Waiting";
+import { isNowhere, Waiting } from "../parts/Waiting";
 import { Counted } from "./Counted";
 import { Extras } from "./Extras";
 import { isOwn, nameOf } from "./names";
@@ -36,7 +36,7 @@ export function Detail({ fingerprint, params, today }: DetailProps) {
   const detail = useTransaction(fingerprint);
   const found = detail.data;
   if (!found) {
-    return detail.isError ? <p className="calm">{t("row.gone")}</p> : <Waiting query={detail} />;
+    return isNowhere(detail.error) ? <p className="calm">{t("row.gone")}</p> : <Waiting query={detail} />;
   }
   const { row, why, parts, printed, told } = found;
   const to = (other: Row): string => `?${withRow(params, other.fingerprint).toString()}`;

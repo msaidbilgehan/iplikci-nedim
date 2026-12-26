@@ -5,7 +5,6 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 
-import { ApiError } from "../../api/client";
 import { useAccount, useCloseAccount, useLabels, useRename } from "../../api/queries";
 import type { AccountItem, AccountPage, Series } from "../../api/types";
 import { labelOf } from "../../lib/labels";
@@ -23,7 +22,7 @@ import { Line } from "../parts/Line";
 import { Menu } from "../parts/Menu";
 import { say } from "../parts/message";
 import { Title } from "../parts/Title";
-import { Waiting } from "../parts/Waiting";
+import { isNowhere, Waiting } from "../parts/Waiting";
 import { movesOf } from "./address";
 import { Course } from "./Course";
 import { Kind } from "./Kinds";
@@ -31,7 +30,6 @@ import { Kind } from "./Kinds";
 const LAST = 5; // movements; the rest is a press away
 const NAME_MOST = 60; // accounts.rename
 const LONGEST = 30; // the letters of a movement's name beside the list; the movement has it whole
-const NOT_FOUND = 404;
 
 const wrong = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -45,8 +43,7 @@ export function One({ id, today }: OneProps) {
   const page = useAccount(id, 0);
   const found = page.data?.account.account.id === id ? page.data : undefined; // not the one chosen before
   if (!found) {
-    const isGone = page.error instanceof ApiError && page.error.status === NOT_FOUND;
-    return isGone ? <p className="calm">{t("one.gone")}</p> : <Waiting query={page} />;
+    return isNowhere(page.error) ? <p className="calm">{t("one.gone")}</p> : <Waiting query={page} />;
   }
   return (
     <article className="move">

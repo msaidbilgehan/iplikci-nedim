@@ -14,6 +14,9 @@ interface WaitingProps {
 /** Whether the frame's own strip tells this error: the service is away, or the session ended. */
 export const isFrames = (error: unknown): boolean => error instanceof ApiError && (error.status === 0 || error.signedOut);
 
+/** The service knows no such thing: it is gone, or the address was never one. */
+export const isNowhere = (error: unknown): boolean => error instanceof ApiError && error.isFinal && !error.signedOut;
+
 export function Waiting({ query, lines = 4 }: WaitingProps) {
   const { t } = useTranslation();
   if (query.isError && !isFrames(query.error)) {

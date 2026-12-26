@@ -21,6 +21,7 @@ test("bir şey almadan önce yetip yetmediğine bakılır", async ({ page }) => 
 
 test("içeriğe klavyeyle geçilir ve yerler sırayla gelir", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await loaded(page);
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "İçeriğe geç" })).toBeFocused();

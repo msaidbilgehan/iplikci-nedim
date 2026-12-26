@@ -204,19 +204,16 @@ function Words({ fall, today }: WordsProps) {
   const { step, lack } = fall;
   const className = ["pull", step.isWished ? "wished" : "", lack > 0 ? "lack" : ""].filter(Boolean).join(" ");
   const place = { left: fall.left, top: fall.top };
+  // The eye reads the name as far as there is room; the ear hears it whole, with its day.
   const words = (
     <>
-      {fall.title} <b>{whole(tl(-step.amount))}</b>
+      <span aria-hidden="true">{fall.title}</span>
+      <span className="sr">{step.title}</span> <b>{whole(tl(-step.amount))}</b>
+      <span className="sr">, {dayFull(step.day, today)}</span>
     </>
   );
   return step.to ? (
-    <Link
-      to={step.to}
-      tabIndex={-1}
-      className={className}
-      style={place}
-      aria-label={`${step.title} ${whole(tl(-step.amount))}, ${dayFull(step.day, today)}`}
-    >
+    <Link to={step.to} tabIndex={-1} className={className} style={place}>
       {words}
     </Link>
   ) : (

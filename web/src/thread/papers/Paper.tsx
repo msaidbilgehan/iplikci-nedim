@@ -5,7 +5,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
-import { ApiError } from "../../api/client";
 import { useDocumentDetail, useLabels, useRemoveDocument, useReparse } from "../../api/queries";
 import type { DocumentDetail, DocumentRow } from "../../api/types";
 import { PAGE, ROW } from "../../components/documents/query";
@@ -21,18 +20,16 @@ import { Menu } from "../parts/Menu";
 import { say } from "../parts/message";
 import { Sheet } from "../parts/Sheet";
 import { Title } from "../parts/Title";
-import { Waiting } from "../parts/Waiting";
+import { isNowhere, Waiting } from "../parts/Waiting";
 import { wayOf } from "./Arrived";
 import { paperName } from "./names";
 
-const NOT_FOUND = 404;
 const LIST = "/belgeler";
 
 export default function Paper() {
   const { t } = useTranslation("papers");
   const { id = "" } = useParams();
   const detail = useDocumentDetail(id);
-  const isGone = detail.error instanceof ApiError && detail.error.status === NOT_FOUND;
   return (
     <div className="paper">
       <p className="back">
@@ -43,7 +40,7 @@ export default function Paper() {
       </p>
       {detail.data ? (
         <One found={detail.data} />
-      ) : isGone ? (
+      ) : isNowhere(detail.error) ? (
         <p className="calm">{t("paper.gone")}</p>
       ) : (
         <Waiting query={detail} />
