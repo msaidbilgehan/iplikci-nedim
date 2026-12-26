@@ -56,6 +56,13 @@ class DeclaredIncomeOut(BaseModel):
     day: int  # of the month
 
 
+class PlaceOut(BaseModel):
+    """A place or a person the user said what counts as."""
+
+    merchant: str
+    category: str
+
+
 class CategoryRulesOut(BaseModel):
     content: str  # the user's rule file as it is (YAML, Turkish keys); "" before the first change
     categories: list[CategoryOut]
@@ -63,6 +70,7 @@ class CategoryRulesOut(BaseModel):
     income: list[DeclaredIncomeOut]  # by payer
     merchant_necessity: list[MerchantNecessityOut]
     history: list[str]  # the rule file's earlier versions, newest first
+    places: list[PlaceOut]  # the places and people the user's file names, in its order
 
 
 class WriteRulesIn(BaseModel):
@@ -241,6 +249,7 @@ def category_rules(request: Request) -> CategoryRulesOut:
         ],
         merchant_necessity=[MerchantNecessityOut(merchant=m, necessity=n) for m, n in found.merchant_necessity.items()],
         history=found.history,
+        places=[PlaceOut(merchant=merchant, category=category) for merchant, category in found.places],
     )
 
 

@@ -1,6 +1,12 @@
-import { type ReactNode, useId } from "react";
+import { createContext, type ReactNode, useContext, useId } from "react";
 
 import { cn } from "../../lib/cn";
+
+/**
+ * How a card stands in what holds it: a section of a page, one of several in a line of the thread's Settings (its
+ * heading a level lower), or the only thing in such a line, which has said its name already.
+ */
+export const CardPlace = createContext<"page" | "among" | "alone">("page");
 
 interface CardProps {
   title: string;
@@ -17,7 +23,16 @@ interface CardProps {
  */
 export function Card({ title, action, className, level = 2, children }: CardProps) {
   const heading = useId();
-  const Heading = level === 2 ? "h2" : "h3";
+  const place = useContext(CardPlace);
+  const Heading = place === "among" ? "h4" : level === 2 ? "h2" : "h3";
+  if (place === "alone") {
+    return (
+      <section data-part="card" aria-label={title} className={className}>
+        {action ? <div className="mb-3">{action}</div> : null}
+        {children}
+      </section>
+    );
+  }
   return (
     <section
       data-part="card"

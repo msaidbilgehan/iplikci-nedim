@@ -2859,6 +2859,7 @@ export const CATEGORY_RULES: CategoryRules = {
   merchant_necessity: [],
   history: [],
   income: [],
+  places: [],
 };
 
 /** A document's place with no page, line, sheet or row: a receipt or a notice found as a whole. */
@@ -3910,6 +3911,7 @@ export const OWN_RULES: CategoryRules = {
     "personal 2026-10-20 08.30.00.yaml",
   ],
   income: [],
+  places: [{ merchant: "Örnek Market", category: "Market" }],
 };
 
 /** A change's preview: three market rows become café rows, and the file gains the merchant. */

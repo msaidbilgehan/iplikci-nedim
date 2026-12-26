@@ -4,8 +4,9 @@
 
 import { lastWord } from "../../lib/turkish";
 
-/** By the form with a thin vowel: e (to), i (whom), de (at), den (from), in (whose), le (with), si (its). */
-export type Ending = "e" | "i" | "de" | "den" | "in" | "le" | "si";
+/** By the form with a thin vowel: e (to), i (whom), de (at), den (from), in (whose), le (with), si (its),
+ * sinde (in so many of them). */
+export type Ending = "e" | "i" | "de" | "den" | "in" | "le" | "si" | "sinde";
 
 const VOWEL = /[aâeıiîoöuûü]/;
 /** Names said with a thin last vowel although it is written thick. */
@@ -54,6 +55,8 @@ export function ending(of: string | number, kind: Ending): string {
       return `${endsInVowel ? "y" : ""}${narrow}`;
     case "si":
       return `${endsInVowel ? "s" : ""}${narrow}`;
+    case "sinde":
+      return `${endsInVowel ? "s" : ""}${narrow}nd${wide}`;
     case "in":
       return `${endsInVowel ? "n" : ""}${narrow}n`;
     case "le":

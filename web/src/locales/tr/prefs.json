@@ -1,0 +1,227 @@
+{
+  "title": "Ayarlar",
+  "groups": {
+    "you": "Siz ve bankalarınız",
+    "news": "Haber verme",
+    "rules": "Ne, ne sayılıyor",
+    "data": "Verileriniz",
+    "program": "Program"
+  },
+  "names": {
+    "ad": "Adınız",
+    "eposta": "E-posta",
+    "telegram": "Telegram",
+    "gonderen": "Fatura gönderenler",
+    "bildirim": "Bildirimler",
+    "uyari": "Ne zaman haber verilsin",
+    "gonderilen": "Gönderilenler",
+    "kurallar": "Kurallar",
+    "tufe": "Enflasyon",
+    "yedek": "Yedek",
+    "esitleme": "Başka bilgisayar",
+    "claude": "Claude",
+    "dosya": "Dosya olarak al",
+    "arayuz": "Arayüz",
+    "gorunum": "Görünüm",
+    "surum": "Güncelleme",
+    "durum": "Durumu",
+    "kurulum": "İlk kurulum"
+  },
+  "now": {
+    "waiting": "…",
+    "noName": "Henüz yazılmadı",
+    "mailOff": "Bağlı değil",
+    "mailStopped": "Durdu, düzeltilmesi gerekiyor",
+    "mailBridge": "Tarayıcı eklentisi getiriyor, son bakış {{when}}",
+    "mailBridgeNew": "Tarayıcı eklentisi bağlı",
+    "mailImap": "Kendiliğinden geliyor, son bakış {{when}}",
+    "mailImapNew": "Bağlı",
+    "telegramOff": "Kurulu değil",
+    "telegramStopped": "Bağlantısı koptu",
+    "telegramHalf": "Botunuz kayıtlı, sohbetiniz daha eşleşmedi",
+    "telegramOn": "Haber veriyor",
+    "telegramDocuments": "Haber veriyor, gönderdiğiniz belgeleri de alıyor",
+    "telegramOnlyDocuments": "Gönderdiğiniz belgeleri alıyor, haber vermiyor",
+    "telegramSilent": "Bağlı, haber vermiyor",
+    "senders_one": "{{count}} adres dinleniyor",
+    "senders_other": "{{count}} adres dinleniyor",
+    "sendersNone": "Yalnız bankalar dinleniyor",
+    "channelsNone": "Yalnız burada, çan simgesinde",
+    "channels": "{{channels}}",
+    "quiet": "{{channels}}, {{hours}} arası sessiz",
+    "alerts": "{{all}} durumdan {{on}}",
+    "alertsAll_one": "{{count}} durumda",
+    "alertsAll_other": "{{count}} durumda",
+    "alertsNone": "Hiçbir durumda",
+    "sent": "Son bildirimler ve gidemeyenler",
+    "rulesNone": "Hazır kurallar geçerli",
+    "rules_one": "{{count}} yer için siz söylediniz",
+    "rules_other": "{{count}} yer için siz söylediniz",
+    "evdsOff": "Harcamalarınız enflasyondan arındırılmıyor",
+    "evdsOn": "Açık, en yeni ay {{month}}",
+    "evdsOnNew": "Açık",
+    "backup": "Her gece alınıyor, sonuncusu {{when}}",
+    "backupNone": "Henüz alınmadı",
+    "syncOff": "Yalnız bu bilgisayarda",
+    "syncOn": "{{service}} klasörünüzle eşit",
+    "syncProblem": "{{service}} klasörüyle eşitlenemiyor",
+    "folder": "Seçtiğiniz",
+    "memories_one": "Hafızasında {{count}} not",
+    "memories_other": "Hafızasında {{count}} not",
+    "memoriesNone": "Paranıza dair sorularınıza buradan bakabilir",
+    "files": "Rapor, Excel ve CSV",
+    "thread": "Bu, yeni arayüz. Verileriniz ikisinde de aynıdır.",
+    "themeSystem": "Bilgisayarınız nasılsa öyle",
+    "themeLight": "Hep açık",
+    "themeDark": "Hep koyu",
+    "updateNew": "{{version}}, {{next}} çıktı",
+    "updateInstalling": "{{next}} kuruluyor",
+    "updateAuto": "{{version}}, yenisi çıkınca kendisi kurulur",
+    "updateAsk": "{{version}}, yenisi çıkınca sorulur",
+    "updateOff": "{{version}}, yenisine bakılmıyor",
+    "updateManual": "{{version}}, yenisi çıkınca haber verilir",
+    "well_one": "Her şey yolunda, {{count}} gündür açık",
+    "well_other": "Her şey yolunda, {{count}} gündür açık",
+    "wellToday": "Her şey yolunda, bugün başladı",
+    "troubleMail": "E-postaya bakılamıyor",
+    "troubleBridge": "Tarayıcı eklentisi bir süredir görünmüyor",
+    "troubleJobs": "Yapamadığı bir iş var",
+    "troubleBackup": "Gece yedeği alınamadı",
+    "troubleReader": "Bir bankanın belgesi eksiksiz okunamıyor",
+    "setup": "Baştan sona adım adım",
+    "troubleSync": "Öteki bilgisayarlarla eşitlenemiyor"
+  },
+  "when": {
+    "today": "bugün {{time}}"
+  },
+  "you": {
+    "names": "Bankalar adınızı nasıl yazıyorsa öyle yazın. Kendi hesaplarınız arasında gidip gelen para bu adla tanınır, harcama sayılmaz.",
+    "companies": "Şirketleriniz",
+    "companiesText": "Bu adlara kesilmiş belgeler alınmaz, hiçbir yerde görünmez."
+  },
+  "mail": {
+    "extension": "Eklentiyi kur ya da eşleştir",
+    "messages": "Hangi iletiler okundu?"
+  },
+  "rules": {
+    "text": "Bir harekette “Değiştir” deyip tür seçince kural kendiliğinden yazılır. Türlerin tamamı, biten ödemeler ve kural dosyası kendi sayfasında.",
+    "open": "Kurallar sayfasını aç"
+  },
+  "claude": {
+    "text": "Claude Code ya da Claude Desktop, verilerinize buradan bakabilir ve sorularınızı yanıtlar. Adları ve hesap numaralarını gizleyebilirsiniz.",
+    "open": "Bağlantı, gizleme ve hafıza"
+  },
+  "look": {
+    "back": "Eski arayüze dön",
+    "legend": "Sayfalar hangi renkte açılsın?",
+    "system": "Bilgisayar nasılsa",
+    "light": "Açık",
+    "dark": "Koyu"
+  },
+  "health": {
+    "more": "Bütün ayrıntılar"
+  },
+  "setup": {
+    "text": "Adınız, e-postanız, bildirimler ve Claude, sırayla yeniden sorulur. Yaptıklarınız durur.",
+    "open": "Kurulumu aç"
+  },
+  "notSaved": "Kaydedilemedi: {{why}}",
+  "channels": {
+    "box": "Haberler hep buraya da düşer, çan simgesinde durur.",
+    "openBox": "Haberleri aç",
+    "desktop": "Bilgisayarda göster",
+    "telegram": "Telegram’dan yolla",
+    "email": "E-posta adresime yolla",
+    "setUp": "Telegram’ı kur",
+    "no_bot": "Kurulu değil",
+    "not_paired": "Botunuz kayıtlı, sohbetiniz daha eşleşmedi",
+    "token_lost": "Bağlantısı koptu, yeniden kurulması gerekiyor",
+    "detail": "Ne kadarı yazsın?",
+    "levels": {
+      "full": "Hepsi: kim, ne kadar",
+      "summary": "Özeti, ad vermeden",
+      "minimal": "Yalnız haber olduğu"
+    },
+    "test": "Dene",
+    "tested": "Deneme gönderildi: {{name}}.",
+    "quiet": "Geceleri sessiz olsun",
+    "quietHint": "Bu saatlerde gelenler bekler, sabah tek özetle gelir",
+    "from": "Başlangıç",
+    "to": "Bitiş",
+    "same": "Başlangıçla bitiş aynı olamaz."
+  },
+  "alerts": {
+    "add": "Yeni uyarı",
+    "none": "Hiç uyarı yok; hiçbir durumda haber gelmez.",
+    "menu": "{{name}}: değiştir ya da kaldır",
+    "edit": "Değiştir",
+    "drop": "Kaldır",
+    "dropped": "“{{name}}” kalktı.",
+    "note": "Notunuz: {{note}}",
+    "only": "yalnız {{channels}}",
+    "boxOnly": "yalnız çan simgesinde",
+    "atNight": "gece de gelir",
+    "problem": "Uyarı dosyanız okunamadı ({{why}}). Şimdilik hazır uyarılar geçerli; burada bir şey değiştirirseniz dosyanızın yerine bu liste yazılır."
+  },
+  "events": {
+    "document": {
+      "received": "Yeni bir belge gelince",
+      "processed": "Bir belge okununca",
+      "unprocessed": "Gelen bir dosya tanınmayınca",
+      "unreadable": "Bir belge okunamayınca"
+    },
+    "transaction": {
+      "created": "Yeni bir hareket görününce",
+      "confirmed": "Dekontla bilinen bir hareket ekstrede de çıkınca",
+      "large": "Alıştığınızdan çok büyük bir harcama olunca"
+    },
+    "evidence": {
+      "unmatched": "Dekontu olan bir hareket ekstrede çıkmayınca"
+    },
+    "invoice": {
+      "matched": "Bir faturanın ödemesi bulununca",
+      "pending": "Bir faturanın ödemesi henüz görünmeyince",
+      "unmatched": "Bir faturanın ödemesi hiç bulunamayınca"
+    },
+    "payment": {
+      "due_soon": "Kart, kredi ya da kira gibi bir ödemenin günü yaklaşınca"
+    },
+    "expected_payment": {
+      "missing": "Düzenli bir ödeme gününde görünmeyince"
+    },
+    "balance": {
+      "forecast_negative": "Elinizdeki para önümüzdeki günlere yetmeyecekse"
+    },
+    "subscription": {
+      "price_changed": "Düzenli bir ödeme pahalanınca ya da ucuzlayınca",
+      "paid_after_cancel": "Bitti dediğiniz bir ödeme yine çekilince"
+    },
+    "income": {
+      "received": "Düzenli bir geliriniz gelince",
+      "late": "Düzenli bir geliriniz gününde gelmeyince"
+    },
+    "month": {
+      "ended": "Bir ay bitince, ilk rakamlarıyla",
+      "closed": "Bir ayın bütün belgeleri gelince",
+      "needs_check": "Bir ayın belgeleri birbirini tutmayınca"
+    },
+    "parser": {
+      "format_alarm": "Bir bankanın belgesi artık okunamayınca"
+    },
+    "mail": {
+      "auth_failed": "E-postanıza girilemeyince",
+      "bridge_alarm": "Tarayıcı eklentisi Gmail’i okuyamayınca",
+      "bridge_silent": "Tarayıcı eklentisinden uzun süre ses çıkmayınca"
+    },
+    "backup": {
+      "failed": "Gece yedeği alınamayınca"
+    },
+    "sync": {
+      "failed": "Öteki bilgisayarlarla eşitleme durunca"
+    },
+    "bridge": {
+      "paired": "Bir tarayıcı eklentisi bağlanınca",
+      "revoked": "Bir eklentinin bağlantısı kesilince"
+    }
+  }
+}

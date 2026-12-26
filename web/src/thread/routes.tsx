@@ -17,6 +17,7 @@ const Accounts = lazy(() => import("./accounts/Accounts"));
 const Regular = lazy(() => import("./regular/Regular"));
 const Papers = lazy(() => import("./papers/Papers"));
 const Paper = lazy(() => import("./papers/Paper"));
+const Settings = lazy(() => import("./settings/Settings"));
 
 const FeedPage = lazy(() => import("../pages/FeedPage"));
 const SystemPage = lazy(() => import("../pages/SystemPage"));
@@ -31,7 +32,6 @@ const ClaudePage = lazy(() => import("../pages/ClaudePage"));
 const RulesPage = lazy(() => import("../pages/RulesPage"));
 const TodoPage = lazy(() => import("../pages/TodoPage"));
 const SetupPage = lazy(() => import("../pages/SetupPage"));
-const SettingsPage = lazy(() => import("../pages/SettingsPage"));
 
 const placeOf = (key: PlaceKey): Place => PLACES.find((place) => place.key === key) ?? SETTINGS;
 
@@ -66,7 +66,7 @@ export const routes: RouteObject[] = [
       kept("kurallar", "settings", <RulesPage />),
       kept("yapilacaklar", "today", <TodoPage />),
       kept("kurulum", "settings", <SetupPage />),
-      kept("ayarlar", "settings", <SettingsPage />),
+      { path: "ayarlar", element: <Settings /> },
       { path: "*", element: <NotFound /> },
     ],
   },

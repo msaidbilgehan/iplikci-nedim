@@ -86,6 +86,7 @@ class RulesView:
     income: list[DeclaredIncome]  # the income the user's rules say comes every month (`_düzenli_gelir`), by payer
     merchant_necessity: dict[str, Necessity]  # merchant as written -> its own level
     history: list[str]  # the rule file's earlier versions, newest first
+    places: list[tuple[str, str]]  # the places and people the user's file names, each with its category, as written
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +182,7 @@ def read(ws: Workspace) -> RulesView:
         income=sorted(rules.income.values(), key=lambda i: fold(i.merchant)),
         merchant_necessity={written.get(m, m): level for m, level in rules.merchant_necessity.items()},
         history=history,
+        places=list(dict.fromkeys((r.merchant, r.category) for r in layers[0].named)),
     )
 
 

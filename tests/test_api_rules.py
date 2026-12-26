@@ -53,6 +53,13 @@ def test_the_rules_come_with_their_groups_colours_and_the_users_own_file(client,
     assert next(c for c in found["categories"] if c["group"] == "Diğer")["slot"] == 0  # "Diğer" is grey
 
 
+def test_the_places_the_users_own_file_names_come_with_what_they_count_as(client):
+    named = {"merchant": COFFEE["merchant"], "category": COFFEE["category"]}
+    assert named not in client.get("/api/rules/categories", headers=bearer()).json()["places"]
+    signed_in(client).put("/api/rules/categories", json=COFFEE, headers=OWN_PAGE)
+    assert named in client.get("/api/rules/categories", headers=bearer()).json()["places"]
+
+
 def test_a_preview_says_which_rows_a_change_moves_and_writes_nothing(client, demo_ws):
     before = demo_ws.rules.read_text(encoding="utf-8")
     found = client.post("/api/rules/categories/preview", json=COFFEE, headers=bearer()).json()

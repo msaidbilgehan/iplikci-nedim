@@ -435,7 +435,7 @@ function BackupCard({ status }: { status: SystemStatus }) {
   );
 }
 
-function ExportsCard() {
+export function ExportsCard() {
   const { t } = useTranslation("system");
   const exports = useExports();
   const again = useExportsAgain();
