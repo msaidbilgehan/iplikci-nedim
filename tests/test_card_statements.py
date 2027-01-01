@@ -15,7 +15,7 @@ from iplikci.fakes.files import scan_pdf
 from iplikci.parsers import contract
 from iplikci.parsers.common import BUSINESS_REASON, is_business
 from iplikci.parsers.contract import Document
-from iplikci.parsers.pdf import open_pdf, page_text, recognized
+from iplikci.parsers.pdf import ocr_lines, open_pdf, page_text, recognized
 
 K = TransactionKind
 
@@ -257,6 +257,46 @@ def test_a_teb_statement_read_with_ocr_keeps_every_row_whatever_marks_ocr_reads_
         ("TEKNOSA ORNEK AVM", "8/9", ""),
         ("ornek.com", "", "25,75 EUR"),
     ]
+
+
+def ocr_read(monkeypatch, runs):
+    """The statement the reader makes of the runs OCR found on a page."""
+    monkeypatch.setattr(parsers, "ocr_available", lambda: True)
+    monkeypatch.setattr(contract.SourceDocument, "ocr_pages", property(lambda self: [ocr_lines(runs, 1)]))
+    return only(read(scan_pdf()))
+
+
+def test_a_scanned_row_is_read_whole_however_tall_ocr_draws_one_of_its_boxes(monkeypatch):
+    # macOS 27.3.1 drew the box of a purchase abroad 4.7 points above the others of its row: the row's date stood on a
+    # line of its own, the row was lost and a statement that had verified no longer did.
+    runs = teb.scanned_runs()
+    for run in runs:
+        if run.text.startswith("ornek.com"):
+            run.top -= 4.7
+        elif run.text.startswith("MIGROS"):
+            run.bottom += 4.7
+    s = ocr_read(monkeypatch, runs)
+    assert (s.verified, len(s.transactions)) == (True, 7)
+    assert [t.original for t in s.transactions[1:4]] == ["", "", "25,75 EUR"]
+
+
+def test_a_scanned_statement_is_read_whatever_letters_ocr_takes_for_the_banks(monkeypatch):
+    # The same page at another resolution: the dots of a label lost, the comma before a whole amount's dash read as a
+    # full stop or a semicolon, a letter of the foreign amount's note as another.
+    misread = {
+        "Dönem Borcu": "Donem Borcu",
+        "Hesap Kesim Tarihi": "Hesap Kesım Tarihi",
+        "ÖNCEKİ DÖNEM HESAP ÖZETİ BORCU": "ONCEKI DONEM HESAP OZETI BORCU",
+        "TL.1.500,-": "TL.1.500.-",
+        "TL.3.250,-": "TL.3.250;-",
+    }
+    runs = teb.scanned_runs()
+    for run in runs:
+        run.text = misread.get(run.text, run.text).replace("Yurt dışı", "Yurtdış1").replace("tutarı", "tutarI")
+    s = ocr_read(monkeypatch, runs)
+    assert (s.cut_date, s.previous, s.verified) == (date(2026, 10, 5), Decimal(3250), True)
+    abroad, whole = s.transactions[3:5]
+    assert (abroad.description, abroad.original, whole.amount) == ("ornek.com", "25,75 EUR", Decimal(1500))
 
 
 def test_ocr_writes_the_turkish_letter_for_the_look_alike_vision_may_give():

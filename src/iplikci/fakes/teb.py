@@ -8,7 +8,7 @@ from decimal import Decimal
 
 from ..domain.labels import format_amount
 from ..domain.money import round_half_up
-from ..parsers.pdf import Line, Word
+from ..parsers.pdf import Line, Word, ocr_lines
 from . import HOLDER, CardRow, CardTerms, Move, Specimen, charged, with_balances
 from .files import CHAR, Run, text_pdf
 
@@ -171,6 +171,10 @@ def _amount(value: Decimal) -> str:
     return ("-" if value < 0 else "") + "TL." + printed
 
 
+# The distance between two rows of a scanned statement and the height of a text run's box, in points.
+_SCAN_ROW, _SCAN_BOX = 11.6, 7.5
+
+
 def scanned_statement(
     cards: Sequence[Sequence[CardRow]] = BONUS_CARDS,
     cut: date = date(2026, 10, 5),
@@ -180,9 +184,22 @@ def scanned_statement(
     icons: Sequence[str] = (")))",),
     specks: Sequence[int] = (),
 ) -> list[list[Line]]:
-    """What OCR reads off a TEB Bonus statement delivered as page images: every text run a word of its own,
-    usually a table cell. The box of terms on the left shares its lines with the heading and the address on the right,
-    and OCR reads the Ö of "Ödeme" as an O there; the cash advance limit shares a line with a rate.
+    """What the reader gets of a TEB Bonus statement delivered as page images: the runs OCR found, as lines."""
+    return [ocr_lines(scanned_runs(cards, cut, previous, last4, terms, icons, specks), 1)]
+
+
+def scanned_runs(
+    cards: Sequence[Sequence[CardRow]] = BONUS_CARDS,
+    cut: date = date(2026, 10, 5),
+    previous: Decimal = Decimal(3250),
+    last4: str = "1234",
+    terms: CardTerms = BONUS_TERMS,
+    icons: Sequence[str] = (")))",),
+    specks: Sequence[int] = (),
+) -> list[Word]:
+    """What OCR reads off a TEB Bonus statement delivered as page images: every text run a word of its own with its
+    box, usually a table cell. The box of terms on the left shares its lines with the heading and the address on the
+    right, and OCR reads the Ö of "Ödeme" as an O there; the cash advance limit shares a line with a rate.
 
     The purchases from the second row on were contactless, one for each of icons, the way OCR read the icon after the
     text (")))", "»))", "»)", "1))"). OCR read a speck after the amount of the rows specks numbers as a full stop."""
@@ -205,7 +222,7 @@ def scanned_statement(
         ]
     cells += [
         ["Sıra", "Tarih", "Açıklama", "Tutar", "Bonus"],
-        ["ÖNCEKİ DÖNEM BORCU", _amount(previous)],
+        ["ÖNCEKİ DÖNEM HESAP ÖZETİ BORCU", _amount(previous)],
     ]
     n = 0
     contactless = iter(icons)
@@ -218,14 +235,13 @@ def scanned_statement(
             text = f"{row.text} {icon}" if icon else row.text
             amount = _amount(row.amount) + ("." if n in specks else "")
             cells.append([str(n), f"{row.day:%d/%m/%Y}", text, amount, "0,00"])
-    lines: list[Line] = []
+    runs: list[Word] = []
     for i, line in enumerate(cells):
-        top, x, words = 60.0 + 14 * i, 40.0, list[Word]()
+        top, x = 60.0 + _SCAN_ROW * i, 40.0
         for cell in line:
-            words.append(Word(cell, x, x + len(cell) * CHAR, top, top + 9))
+            runs.append(Word(cell, x, x + len(cell) * CHAR, top, top + _SCAN_BOX))
             x += len(cell) * CHAR + 20
-        lines.append(Line(top, words, 1))
-    return [lines]
+    return runs
 
 
 # A month on the CEPTETEB account: salary, rent sent with its fee, a purchase.

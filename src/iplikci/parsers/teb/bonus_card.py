@@ -15,10 +15,11 @@ from ._card import card_account
 
 ID = "teb.bonus_card"
 
-# "12/11 FİNDEKS ... (9/8. Taksit)" and "ornek.com ... (Yurt dışı işlem tutarı EUR.12,34)"
+# "12/11 FİNDEKS ... (9/8. Taksit)" and "ornek.com ... (Yurt dışı işlem tutarı EUR.12,34)". OCR takes letters of the
+# foreign amount's note for others ("Yurtdış1", "tutarI"): its first word and the amount that ends it name it.
 _ORIGINAL_DATE = re.compile(r"^\d{2}/\d{2}\s+")
 _INSTALLMENT = re.compile(r"\((\d{1,2})/(\d{1,2})\.\s*taksit\)", re.IGNORECASE)
-_FOREIGN = re.compile(r"\(Yurt\s*dışı\s*işlem\s*tutarı\s*([A-Z]{3})\.([\d.]+,(?:\d{1,2}|-))\)", re.IGNORECASE)
+_FOREIGN = re.compile(r"\(Yurt[^()]*?([A-Z]{3})\.([\d.]+,(?:\d{1,2}|-))\)", re.IGNORECASE)
 _CARD = re.compile(r"KARTNUMARASI:?(\d{6,8})\*{4,6}(\d{4})")
 # This statement's due date; as with "Sonraki Hesap Kesim Tarihi", a date after "Sonraki" is the next statement's.
 # The box under the heading prints it and the heading again ("SON ÖDEME TARİHİ: 23/10/2026"); OCR may read its Ö as O.
@@ -32,9 +33,9 @@ _NEXT_CUT = re.compile(r"SONRAKIHESAPKESIMTARIHI:?(\d{2}/\d{2}/\d{4})")
 # not the card's.
 _MINIMUM = re.compile(r"MINIMUMODEMETUTARI:?(TL\.?[\d.]+,(?:\d{1,2}|-))")
 _LIMIT = re.compile(r"KARTLIMITI:?(TL\.?[\d.]+,(?:\d{1,2}|-))")
-# A row's amount cell as OCR reads it ("TL.1.139,-", "-TL.43.271,-"). OCR may read a speck after it as a full stop or a
-# comma ("TL.950,40."); the row is still the bank's.
-_OCR_AMOUNT = re.compile(r"(-?TL\.?[\d.]+,(?:\d{1,2}|-))[.,]?")
+# An amount as OCR reads it ("TL.1.139,40", "-TL.43.271,-"), its spaces left out. OCR may take the comma before a whole
+# amount's dash for a full stop or a semicolon ("TL.500.-"); the dash says what it is.
+_OCR_AMOUNT = re.compile(r"(-?TL\.?[\d.]*\d)(?:,(\d{1,2})|[,.;](-))")
 # Marks after a row's text, as OCR reads them; a closing parenthesis is the icon's or the text's own.
 _MARKS = re.compile(r"[^\w)]+$")
 
@@ -134,14 +135,19 @@ def _parse_section(lines: list[Line], h: int, stmt: Statement, account: Account,
 # --- statements delivered as page images, read with OCR -------------------------
 
 
+def _ocr_amount(m: re.Match[str] | None) -> Decimal | None:
+    return parse_tr_amount(f"{m[1]},{m[2] or m[3]}") if m else None
+
+
 def _tl(text: str) -> Decimal | None:
-    m = re.search(r"-?TL\.?\s*[\d.]+,(?:\d{1,2}|-)", text.replace(" ", ""))
-    return parse_tr_amount(m[0]) if m else None
+    """The first amount on a line."""
+    return _ocr_amount(_OCR_AMOUNT.search(text.replace(" ", "")))
 
 
 def _cell_amount(text: str) -> Decimal | None:
-    m = _OCR_AMOUNT.fullmatch(text.replace(" ", ""))
-    return parse_tr_amount(m[1]) if m else None
+    """The amount that is all a cell holds. OCR may read a speck after it as a full stop or a comma ("TL.950,40."); the
+    row is still the bank's."""
+    return _ocr_amount(_OCR_AMOUNT.fullmatch(text.replace(" ", "").rstrip(".,")))
 
 
 def _without_icon(desc: str) -> str:
@@ -156,12 +162,14 @@ def _without_icon(desc: str) -> str:
 
 
 def _parse_ocr(doc: SourceDocument, pages: list[list[Line]]) -> ParseResult:
-    """Each OCR "word" is one table cell: [sıra] [tarih] [açıklama] [tutar] [kalan taksit] [bonus]."""
+    """Each OCR "word" is one table cell: [sıra] [tarih] [açıklama] [tutar] [kalan taksit] [bonus]. The labels are
+    looked for folded: OCR may read them without their dots ("Son Odeme Tarihi", "ONCEKI DONEM")."""
     lines = [line for page in pages for line in page]
     text = "\n".join(line.text for line in lines)
     card = re.search(r"\d{6}\*{6}(\d{4})", text)
-    cut = next((re.search(r"\d{2}/\d{2}/\d{4}", ln.text) for ln in lines if "Hesap Kesim" in ln.text), None)
-    total = next((_tl(ln.text) for ln in lines if "Dönem Borcu" in ln.text), None)
+    cuts = (ln.text for ln in lines if "HESAP KESIM" in ln.folded and "SONRAKI" not in ln.folded)
+    cut = next((re.search(r"\d{2}/\d{2}/\d{4}", line) for line in cuts), None)
+    total = next((_tl(ln.text) for ln in lines if "DONEM BORCU" in ln.folded), None)
     if not (card and cut):
         raise ValueError("OCR: kart numarası / hesap kesim tarihi okunamadı")
     account = card_account(card[1])
@@ -182,8 +190,10 @@ def _parse_ocr(doc: SourceDocument, pages: list[list[Line]]) -> ParseResult:
         next_cut=next_cut(cut_date, (parse_dmy(d) for d in _NEXT_CUT.findall(sq))),
     )
     for line in lines:
-        if "ÖNCEKİ DÖNEM" in line.text.upper():
-            stmt.previous = _tl(line.text) or Decimal(0)
+        if "ONCEKI DONEM" in line.folded:
+            # The table's first row; the summary's and the bonus box's headings begin with the same words.
+            printed = _tl(line.text)
+            stmt.previous = stmt.previous if printed is None else printed
             continue
         date_i = next((i for i, w in enumerate(line.words) if re.fullmatch(r"\d{2}/\d{2}/\d{4}", w.text)), None)
         if date_i is None or date_i > 1:
@@ -200,7 +210,7 @@ def _parse_ocr(doc: SourceDocument, pages: list[list[Line]]) -> ParseResult:
 
 class BonusCard:
     id = ID
-    version = 7
+    version = 8
     bank = "TEB"
     name = "TEB Bonus kart ekstresi"
     document_type = DocumentKind.CARD_STATEMENT

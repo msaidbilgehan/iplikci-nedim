@@ -8,6 +8,7 @@ that 0,04 sits in the reward-points column and 289,90 in the amount column.
 import io
 import re
 from bisect import bisect_right
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -60,16 +61,26 @@ def page_text(page: Any) -> str:  # page: a pdfplumber.Page
     return page.extract_text(x_tolerance=1.5) or ""
 
 
-def _group_lines(words: list[Word], y_tolerance: float, page: int | None = None) -> list[Line]:
-    lines: list[Line] = []
-    for w in sorted(words, key=lambda w: w.top):
-        if lines and w.top - lines[-1].top <= y_tolerance:
-            lines[-1].words.append(w)
+def _top(word: Word) -> float:
+    return word.top
+
+
+def _middle(word: Word) -> float:
+    return (word.top + (word.top if word.bottom is None else word.bottom)) / 2
+
+
+def _group_lines(
+    words: list[Word], y_tolerance: float, page: int | None = None, at: Callable[[Word], float] = _top
+) -> list[Line]:
+    """The words as lines, from the top: a word whose height on the page (at) is within y_tolerance of the line's
+    first word is on that line."""
+    grouped: list[list[Word]] = []
+    for w in sorted(words, key=at):
+        if grouped and at(w) - at(grouped[-1][0]) <= y_tolerance:
+            grouped[-1].append(w)
         else:
-            lines.append(Line(w.top, [w], page))
-    for line in lines:
-        line.words.sort(key=lambda w: w.x0)
-    return lines
+            grouped.append([w])
+    return [Line(min(w.top for w in line), sorted(line, key=lambda w: w.x0), page) for line in grouped]
 
 
 def page_lines(page: Any, x_tolerance: float = 1.0, y_tolerance: float = 2.0) -> list[Line]:
@@ -103,7 +114,15 @@ def ocr_available() -> bool:
     return True
 
 
-def ocr_page_lines(data: bytes, page_index: int, y_tolerance: float = 4.0) -> list[Line]:
+def ocr_lines(runs: list[Word], page: int, y_tolerance: float = 4.0) -> list[Line]:
+    """The text runs OCR found on a page (1-based) as the lines they are printed on, told by the middles of their boxes.
+    Vision draws a box as tall as it likes, 6 to 13 points for the same print, and every macOS version draws them its
+    own way: on one row of a statement a box's top stood 4.7 points above the others', while the middles of a row's
+    boxes were within 1.3 points and the rows more than 10 apart."""
+    return _group_lines(runs, y_tolerance, page, _middle)
+
+
+def ocr_page_lines(data: bytes, page_index: int) -> list[Line]:
     """Recognize text on a rendered page. Each Word is one recognized text run
     (usually a table cell), with coordinates in PDF points like page_lines()."""
     import pypdfium2 as pdfium
@@ -136,7 +155,7 @@ def ocr_page_lines(data: bytes, page_index: int, y_tolerance: float = 4.0) -> li
                 (1 - box.origin.y) * height,
             )
         )
-    return _group_lines(words, y_tolerance, page_index + 1)
+    return ocr_lines(words, page_index + 1)
 
 
 def label_values(lines: list[Line]) -> dict[str, str]:

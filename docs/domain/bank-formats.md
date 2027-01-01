@@ -302,7 +302,18 @@ Borcunuzun Tahsilatı")
   bazı uzun satırları hiç döndürmez; o süreç adıyla okunan ekstre birden doğrulanmaz olur. Görülen örnekte `python`
   adlı süreçler (uv'nin sanal ortamı, uv tool kopyası) yabancı para tutarlı dört satırı kaybetti, aynı Python'un
   `python3` adıyla çalışan kopyası hepsini okudu. Önbellek Çöp'e taşınınca macOS onu yeniden kurar ve satırlar geri
-  gelir. Doğrulanmış bir OCR ekstresi kod değişmeden doğrulanmaz olursa önce buna bakılır.
+  gelir. Doğrulanmış bir OCR ekstresi kod değişmeden doğrulanmaz olursa önce buna ve macOS'un sürümüne bakılır.
+- **macOS güncellemesi okuyuşu değiştirir (2027-01-01):** her macOS sürümünün metin modeli ayrıdır. Aynı sayfada
+  metinler birkaç harf ve nokta farkıyla, hücre kutuları da başka yükseklikte gelebilir.
+  - Satırlar hücrelerin dikey ortasına göre kurulur (`parsers.pdf.ocr_lines`), üst kenarına göre değil. macOS 27.3.1'de
+    bir satırın açıklama hücresinin üst kenarı tarihinkinden 4,7 punto yukarıdaydı; o güne dek üst kenarı 4 punto
+    içinde kalan hücreler bir satır sayıldığından satır ikiye bölündü, ekstre doğrulanmadı. Üç gerçek ekstrenin beş
+    çözünürlükte ölçülen değerleri: bir satırın hücre ortaları en çok 1,3 punto ayrılır, satırların arası en az 10,4
+    puntodur.
+  - Etiketler noktasız harflerle de aranır ("ONCEKI DONEM", "Donem Borcu"). Küsuratsız tutarın çizgisinden önceki
+    virgül nokta ya da noktalı virgül okunabilir ("TL.500.-", "TL.500;-"). Yabancı tutarın notu ilk kelimesi ve sonundaki
+    tutarla tanınır ("(Yurtdış1 işlem tutarI EUR.25,75)"). Bunlar aynı sayfaların başka çözünürlüklerinde görüldü;
+    okuyucunun 8. sürümünden beri böyle okunur.
 - `(9/8. Taksit)` "9 taksitten 8'incisi" demektir.
 - `(Yurt dışı işlem tutarı EUR.25,75)` orijinal tutardır. Sayfa resmi olarak gelen ekstre bunu bitişik yazar
   ("Yurtdışı").
