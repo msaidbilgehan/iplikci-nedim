@@ -1535,6 +1535,7 @@ export function systemStatus(
       size: 10 * 1024 * 1024,
       rehearsal: "",
       rehearsal_ok: null,
+      rehearsal_problems: [],
     },
     rates: {
       providers: ["tcmb", "frankfurter"],

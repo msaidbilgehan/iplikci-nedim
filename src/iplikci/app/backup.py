@@ -13,7 +13,11 @@ of a document (the vault keeps the originals; a removed document went to the sys
 
 A restore puts a backup's database, settings and rules back and copies back the originals the archive lacks; in
 place, it first backs up what is there, so it can be undone. Once a month the newest backup is restored into a
-temporary folder and checked the way `iplikci dogrula --arsiv` and `--yeniden-kur` check the data folder.
+temporary folder and checked the way `iplikci dogrula --arsiv` and `--yeniden-kur` check the data folder. The first
+check says whether the backup is whole. The second reads every document again: what comes out differently there says
+that the readers, or the system's text recognition, changed since the documents were read, never that the backup is
+damaged. While the last rehearsal did not pass, a new backup replaces the damaged originals of the store and is
+rehearsed at once.
 """
 
 import hashlib
@@ -37,6 +41,7 @@ from ..settings import config
 from ..settings.paths import Layout, write_private
 from ..storage import audit, documents
 from ..storage import db as database
+from ..storage.events import Event
 from ..vault.store import Vault, VaultError
 from . import checks, rebuild
 from .workspace import Workspace, file_lock
@@ -96,12 +101,15 @@ class Restored:
 class Rehearsal:
     backup: str
     at: str
-    problems: list[str] = field(default_factory=list[str])  # what the archive check found in the restored copy
+    # Why the backup cannot be restored, or what the archive check found in the restored copy.
+    problems: list[str] = field(default_factory=list[str])
     differences: list[str] = field(default_factory=list[str])  # what the rebuild check found
+    alarms: list[Event] = field(default_factory=list[Event])  # the readers' new format alarms there
 
     @property
     def ok(self) -> bool:
-        return not (self.problems or self.differences)
+        """Whether the backup is whole. What the rebuild check found speaks of the readers, not of the backup."""
+        return not self.problems
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +122,7 @@ class Health:
     size: int  # bytes all of them take, the store included
     rehearsal: str  # when the last rehearsal ran; "" if never
     rehearsal_ok: bool | None
+    rehearsal_problems: list[str]  # what it found wrong with the backup
 
 
 def folder(ws: Workspace) -> Path:
@@ -146,6 +155,8 @@ def take(ws: Workspace, reason: BackupReason = BackupReason.DAILY, now: datetime
     root = folder(ws)
     root.mkdir(parents=True, exist_ok=True)
     with file_lock(ws.run, _LOCK, timeout=600.0, busy="başka bir yedek alınıyor; biraz sonra yeniden deneyin"):
+        if not rehearsed_well(ws):
+            _mend(ws.vault, _store(root))
         final = _free_name(root, f"{PREFIX}{at.astimezone():%Y-%m-%d %H.%M.%S}")
         work = Path(tempfile.mkdtemp(prefix=_WORK, dir=root))
         try:
@@ -210,6 +221,16 @@ def _keep_originals(vault: Vault, store: Vault) -> tuple[tuple[str, ...], tuple[
             continue
         kept.append(sha256)
     return tuple(kept), tuple(damaged)
+
+
+def _mend(vault: Vault, store: Vault) -> None:
+    """Put the archive's sound original in the place of each one damaged in the store: a backup copies only what the
+    store lacks, so a damaged one would stay in every later backup. Without a sound one it is left as it is."""
+    for sha256 in store.verify().corrupt:
+        if vault.has(sha256) and _sha256(vault.path(sha256)) == sha256:
+            _delete(store.path(sha256))
+            store.adopt(vault.path(sha256), sha256)
+            log.info("a damaged original in the backups' store was replaced with the archive's")
 
 
 # --- reading them --------------------------------------------------------------------------------------
@@ -303,6 +324,7 @@ def health(ws: Workspace, now: datetime | None = None) -> Health:
         size=size,
         rehearsal=rehearsal.at if rehearsal else "",
         rehearsal_ok=rehearsal.ok if rehearsal else None,
+        rehearsal_problems=rehearsal.problems if rehearsal else [],
     )
 
 
@@ -421,7 +443,8 @@ def _originals_back(store: Vault, backup: Backup, vault: Vault) -> int:
 
 def rehearse(ws: Workspace, backup: Backup | None = None, today: date | None = None) -> Rehearsal:
     """Restore a backup (the newest by default) into a temporary folder and check it as `dogrula --arsiv` and
-    `--yeniden-kur` check the data folder; the result is kept for the System screen."""
+    `--yeniden-kur` check the data folder; the result is kept for the System screen. A copy that is not whole is not
+    read again: its documents are not all there."""
     chosen = backup or next(iter(every(ws)), None)
     if chosen is None:
         raise BackupError("henüz yedek yok")
@@ -434,13 +457,34 @@ def rehearse(ws: Workspace, backup: Backup | None = None, today: date | None = N
         else:
             # Built as is, not loaded: loading would make the copy's company names the running service's.
             copy = Workspace(Layout(restored.home), config.load(Layout(restored.home).settings))
-            archive = checks.archive(copy)
-            problems = [f"bozulmuş belge: {sha}" for sha in archive.integrity.corrupt]
-            problems += [f"arşivde olmayan belge: {sha}" for sha in archive.missing]
-            problems += [f"veritabanı: {text}" for text in archive.database]
-            result = Rehearsal(chosen.name, at, problems, rebuild.check(copy, today=today).differences)
+            problems = _not_whole(copy)
+            if problems:
+                result = Rehearsal(chosen.name, at, problems)
+            else:
+                again = rebuild.check(copy, today=today)
+                result = Rehearsal(chosen.name, at, [], again.differences, again.alarms)
+    if result.differences:
+        log.warning(
+            "the rehearsal read the documents again and %d things came out differently", len(result.differences)
+        )
     write_private(folder(ws) / LAST_REHEARSAL, json.dumps(asdict(result), ensure_ascii=False, indent=1))
     return result
+
+
+def _not_whole(copy: Workspace) -> list[str]:
+    """What the archive check finds damaged or missing in a restored copy, each document by its readable name."""
+    archive = checks.archive(copy)
+    with copy.db() as db:
+        names = {d.sha256: d.display_name or d.name for d in documents.every(db)}
+    problems = [f"bozulmuş belge: {names.get(sha, sha)}" for sha in archive.integrity.corrupt]
+    problems += [f"arşivde olmayan belge: {names.get(sha, sha)}" for sha in archive.missing]
+    return problems + [f"veritabanı: {text}" for text in archive.database]
+
+
+def rehearsed_well(ws: Workspace) -> bool:
+    """Whether the last rehearsal passed; True when there was none yet."""
+    last = _last_rehearsal(folder(ws))
+    return last is None or last.ok
 
 
 def _last_rehearsal(root: Path) -> Rehearsal | None:

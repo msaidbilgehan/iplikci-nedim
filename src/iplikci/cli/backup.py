@@ -37,7 +37,7 @@ def backup_command(argv: list[str]) -> int:
         "prova",
         help="bir yedeğin geri yüklenebildiğini denetle",
         description="Bir yedeği (verilmezse en yenisini) geçici bir klasöre geri yükler ve dogrula --arsiv ile "
-        "--yeniden-kur denetimlerinden geçirir. Sorun bulursa 1 ile biter.",
+        "--yeniden-kur denetimlerinden geçirir. Yedekte sorun ya da belgeler baştan okununca fark bulursa 1 ile biter.",
     )
     rehearse.add_argument("yedek", nargs="?", help="yedeğin adı ya da klasörünün yolu (varsayılan: en yenisi)")
     args = parser.parse_args(argv)
@@ -109,7 +109,14 @@ def _backup_rehearse(ws: Workspace, chosen: backup.Backup | None) -> int:
     for line in result.differences:
         print(f"  ! yeniden kurulunca: {line}")
     if not result.ok:
-        print(f"\n{len(result.problems) + len(result.differences)} sorun var (!).", file=sys.stderr)
+        print(f"\nYedek sağlam değil: {len(result.problems)} sorun var (!).", file=sys.stderr)
+        return 1
+    if result.differences:
+        print(
+            "\nYedek sağlam ve geri yükleniyor; ama belgeler baştan okununca veritabanı aynı çıkmadı "
+            f"({len(result.differences)} fark): okuyucular ya da sistemin metin tanıması değişmiş.",
+            file=sys.stderr,
+        )
         return 1
     print("Geri yükleme provası geçti: arşiv sağlam, veritabanı arşivden aynı kuruluyor.")
     return 0

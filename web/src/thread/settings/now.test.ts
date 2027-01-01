@@ -55,7 +55,7 @@ describe("how a line of Ayarlar is set", () => {
     expect(healthNow(system, none, TODAY, t)).toBe("Her şey yolunda, 1 gündür açık");
     expect(healthNow(system, none, "2026-11-01", t)).toBe("Her şey yolunda, bugün başladı");
     expect(healthNow(system, stopped("mail_stopped"), TODAY, t)).toBe("E-postaya bakılamıyor");
-    expect(healthNow(system, stopped("backup_failed"), TODAY, t)).toBe("Gece yedeği alınamadı");
+    expect(healthNow(system, stopped("backup_failed"), TODAY, t)).toBe("Yedeklerde bir sorun var");
     const alarm = { kind: "todo", todo: { kind: "format_alarm" } } as Question;
     expect(healthNow(system, { ...none, items: [alarm] }, TODAY, t)).toBe("Bir bankanın belgesi eksiksiz okunamıyor");
     expect(backupNow(system, TODAY, t)).toBe("Her gece alınıyor, sonuncusu 1 Kasım’da");

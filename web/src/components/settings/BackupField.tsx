@@ -12,6 +12,7 @@ import { formatTime } from "../../lib/format";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import { HINT } from "./NameList";
+import { RehearsalTrouble } from "./RehearsalTrouble";
 
 const FIELD = cn(
   "min-h-11 w-28 rounded-md border px-3 text-sm tabular-nums",
@@ -78,21 +79,25 @@ export function BackupEditor({ settings }: { settings: Settings }) {
   );
 }
 
-/** A backup asked for now: the service's worker takes it within seconds; when the last one was taken, beside it. */
+/** A backup asked for now: the service's worker takes it within seconds; when the last one was taken, beside it, and why
+ * it cannot be put back, when it cannot. */
 export function BackupNow() {
   const { t } = useTranslation("settings");
   const now = useBackupNow();
-  const last = useSystem().data?.backup.last;
+  const backup = useSystem().data?.backup;
   return (
     <div className="flex flex-col items-start gap-2 text-sm">
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="secondary" disabled={now.isPending} onClick={() => now.mutate()}>
           {now.isPending ? t("backup.asking") : t("backup.takeNow")}
         </Button>
-        {last !== undefined ? (
-          <span className={HINT}>{last ? t("backup.last", { time: formatTime(last) }) : t("backup.none")}</span>
+        {backup ? (
+          <span className={HINT}>
+            {backup.last ? t("backup.last", { time: formatTime(backup.last) }) : t("backup.none")}
+          </span>
         ) : null}
       </div>
+      {backup ? <RehearsalTrouble backup={backup} /> : null}
       {now.isSuccess ? <Alert tone="good" title={t("backup.asked")} live /> : null}
       {/* The same button asks again. */}
       {now.isError ? (

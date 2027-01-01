@@ -7,7 +7,7 @@ import type { AlertRule, NotifyPreferences, NotifySettings } from "../../api/typ
 import { openLook } from "../../lib/preferences";
 import { stubWindow } from "../../test/media";
 import { renderScreen } from "../../test/render";
-import { ALERT_RULES, CATEGORY_RULES, notifySettings, server, settings } from "../../test/server";
+import { ALERT_RULES, CATEGORY_RULES, notifySettings, server, settings, systemStatus } from "../../test/server";
 import { Message } from "../parts/message";
 import Settings from "./Settings";
 
@@ -114,6 +114,16 @@ describe("Ayarlar", () => {
     open("/ayarlar?acik=yedek");
     expect(await line(/^Yedek/)).toHaveAttribute("aria-expanded", "true");
     expect(await screen.findByLabelText("Günlük yedekler kaç gün saklansın")).toBeInTheDocument();
+  });
+
+  it("says beside the button for a new backup why the last one cannot be put back", async () => {
+    const status = systemStatus();
+    const backup = { ...status.backup, rehearsal_ok: false, rehearsal_problems: ["iplikci.db değişmiş"] };
+    server.use(http.get("/api/system", () => HttpResponse.json({ ...status, backup })));
+    open("/ayarlar?acik=yedek");
+    const trouble = await screen.findByRole("alert");
+    expect(within(trouble).getByText("Son yedek geri yüklenemiyor")).toBeInTheDocument();
+    expect(within(trouble).getByText("iplikci.db değişmiş")).toBeInTheDocument();
   });
 
   it("changes the colours the pages open in", async () => {

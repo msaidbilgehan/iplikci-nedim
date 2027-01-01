@@ -246,6 +246,7 @@ export interface BackupHealthOut {
   size: number;
   rehearsal: string;
   rehearsal_ok: boolean | null;
+  rehearsal_problems: string[];
 }
 
 export interface BackupOut {

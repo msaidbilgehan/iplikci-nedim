@@ -22,6 +22,14 @@ DIGEST_LINES = 20  # a digest names this many notifications; the rest it counts
 # A regular payment's new price is one event (subscription.price_changed) whichever way it went; its title and its
 # summary say which.
 PRICE_ROSE, PRICE_FELL = "Düzenli ödeme zammı", "Düzenli ödeme ucuzladı"
+# A backup.failed of the monthly rehearsal: the backup was made, but it cannot be put back whole. Until 1.3.1 a rehearsal
+# also failed when the backup was whole and only a document read again came out differently ("problems": 0).
+NOT_RESTORED = "Yedek geri yüklenemiyor"
+NOT_RESTORED_TEXT = (
+    "Son yedeğin geri yükleme denemesi geçmedi: yedekte bozuk ya da eksik dosya var. Yeni bir yedek alın; alınınca "
+    "deneme yinelenir."
+)
+READ_DIFFERENTLY = "Belge baştan farklı okundu"
 
 E = EventKind
 
@@ -40,12 +48,14 @@ def label(kind: str) -> str:
 
 
 def title(kind: str, d: Mapping[str, Any]) -> str:
-    """What a notification of an event is titled: the kind of event, and for a regular payment's new price whether it
-    rose or fell."""
+    """What a notification of an event is titled: the kind of event, for a regular payment's new price whether it
+    rose or fell, and for a backup whether it was not made or cannot be put back."""
     if kind == E.SUBSCRIPTION_PRICE_CHANGED:
         rose = _rose(d)
         if rose is not None:
             return PRICE_ROSE if rose else PRICE_FELL
+    if kind == E.BACKUP_FAILED and d.get("stage") == "rehearsal":
+        return READ_DIFFERENTLY if d.get("problems") == 0 else NOT_RESTORED
     return label(kind)
 
 
@@ -217,9 +227,16 @@ def _plain(kind: EventKind, target: str, d: Mapping[str, Any]) -> str:
     if kind is E.MONTH_NEEDS_CHECK:
         return f"{month} kontrol gerektiriyor: belgeleri birbirini tutmuyor."
     if kind is E.BACKUP_FAILED:
-        if d.get("stage") == "rehearsal":
-            return "Geri yükleme provası geçmedi; yedekler denetlenmeli."
-        return "Yedek alınamadı; İplikçi Nedim yeniden deneyecek."
+        if d.get("stage") != "rehearsal":
+            return "Yedek alınamadı; İplikçi Nedim yeniden deneyecek."
+        if d.get("problems") == 0:
+            return "Yedek sağlam. Denemede baştan okunan bir belge farklı okundu; kayıtlarınız değişmedi."
+        return NOT_RESTORED_TEXT
+    if kind is E.PARSER_FORMAT_ALARM and d.get("reread"):
+        return (
+            "Yedeğin aylık denemesinde baştan okunan bir belge ilk seferki gibi okunamadı. Yedek sağlam, kayıtlarınız "
+            "değişmedi; okuyucunun düzeltilmesi gerekiyor."
+        )
     return {
         E.PARSER_FORMAT_ALARM: "Bir belge tanındı ama okunamadı; bankanın biçimi değişmiş olabilir.",
         E.MAIL_AUTH_FAILED: "E-posta girişi reddedildi ve alım durdu; e-posta kurulumunu yenileyin.",

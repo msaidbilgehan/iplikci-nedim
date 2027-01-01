@@ -21,6 +21,7 @@ import type { Bridge, ExportKind, Labels, MailCoverage, RefusedMail, SystemStatu
 import { RatesStatusCard } from "../components/fx/RatesStatusCard";
 import { HistoryDue } from "../components/HistoryDue";
 import { Failure, Loading } from "../components/QueryState";
+import { RehearsalTrouble } from "../components/settings/RehearsalTrouble";
 import { Alert } from "../components/ui/Alert";
 import { Badge } from "../components/ui/Badge";
 import { Button } from "../components/ui/Button";
@@ -420,6 +421,7 @@ function BackupCard({ status }: { status: SystemStatus }) {
             [t("backup.rehearsal"), rehearsal],
           ]}
         />
+        <RehearsalTrouble backup={backup} />
         {now.isSuccess ? (
           <Alert tone="good" title={t("backup.askedTitle")} live>
             <p>{t("backup.askedText")}</p>

@@ -3,6 +3,7 @@ can be undone or into a new folder, the monthly rehearsal, and the jobs, API and
 
 import json
 import os
+from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -12,12 +13,16 @@ from fastapi.testclient import TestClient
 from iplikci import cli
 from iplikci.api.app import create_app
 from iplikci.api.context import Context
-from iplikci.app import annotate, background, backup, memory, rebuild
+from iplikci.app import annotate, background, backup, memory, reading, rebuild, todos
 from iplikci.app.analysis import analyze
+from iplikci.app.kinds import BACKUP_REHEARSAL
 from iplikci.app.workspace import Workspace
-from iplikci.domain.codes import Actor, BackupReason, DocumentStatus, MemoryKind, Necessity
+from iplikci.domain.codes import Actor, BackupReason, DetailLevel, DocumentStatus, MemoryKind, Necessity, TodoKind
+from iplikci.domain.models import ParseResult
 from iplikci.fakes import teb
 from iplikci.jobs import schedule
+from iplikci.notify import content
+from iplikci.parsers.contract import Document
 from iplikci.service import instance
 from iplikci.settings import config
 from iplikci.settings.config import SettingsError
@@ -185,7 +190,78 @@ def test_the_rehearsal_finds_a_damaged_original(kept):
     stored.write_bytes(b"bozuk")
     result = backup.rehearse(kept)
     assert not result.ok and "nesnesi bozulmuş" in result.problems[0]
-    assert backup.health(kept).rehearsal_ok is False
+    health = backup.health(kept)
+    assert health.rehearsal_ok is False and health.rehearsal_problems == result.problems
+
+
+def test_the_rehearsal_names_a_document_whose_original_is_lost(kept):
+    with kept.db() as database:
+        [doc] = documents.every(database)
+    path = kept.vault.path(doc.sha256)
+    os.chmod(path, 0o600)
+    path.unlink()
+    backup.take(kept, now=NOW)
+    result = backup.rehearse(kept)
+    assert result.problems == [f"arşivde olmayan belge: {doc.display_name}"]
+
+
+def rehearsals_asked(ws: Workspace) -> int:
+    with ws.db() as database:
+        sql = "SELECT count(*) FROM jobs WHERE kind = ? AND status = 'queued'"
+        return int(database.scalar(sql, (BACKUP_REHEARSAL,)) or 0)
+
+
+def test_a_new_backup_mends_what_the_rehearsal_found_and_is_rehearsed_at_once(kept):
+    # A backup copies only the originals its store lacks: a damaged one would stay in every later backup, and the
+    # failed rehearsal would be the last word until the next month's.
+    background.back_up(kept, BackupReason.DAILY)
+    assert background.rehearse(kept) and rehearsals_asked(kept) == 0
+    [made] = backup.every(kept)
+    [sha] = made.objects
+    stored = kept.layout.backups / "vault" / "objects" / sha[:2] / sha[2:4] / sha
+    os.chmod(stored, 0o600)
+    stored.write_bytes(b"bozuk")
+    assert not background.rehearse(kept)
+    with kept.db() as database:
+        [failed] = events.entries(database, "backup.failed")
+    assert failed.detail == {"stage": "rehearsal", "problems": 1}
+    background.back_up(kept, BackupReason.MANUAL)
+    assert stored.read_bytes() == kept.vault.read(sha) and rehearsals_asked(kept) == 1
+    assert background.rehearse(kept) and backup.health(kept).rehearsal_problems == []
+
+
+def test_a_document_that_reads_differently_now_is_its_readers_alarm_and_not_the_backups(kept, monkeypatch):
+    # macOS 27.3.1 read a scanned statement with one row less: the rehearsal failed and the user was told to check their
+    # backups, which were whole.
+    [statement] = add(kept, "ekstre.pdf", teb.bonus_statement()).stored
+    parse = reading.parse_document
+
+    def loses_a_row(doc: Document, names: Sequence[str]) -> ParseResult:
+        result = parse(doc, names)
+        if doc.sha256 == statement.sha256:
+            result.statements[0].transactions.pop()
+        return result
+
+    backup.take(kept, now=NOW)
+    monkeypatch.setattr(reading, "parse_document", loses_a_row)
+    for _ in range(2):  # the next month's rehearsal finds it again: told once
+        assert background.rehearse(kept)
+    health = backup.health(kept)
+    assert (health.rehearsal_ok, health.rehearsal_problems) == (True, [])
+    with kept.db() as database:
+        assert events.entries(database, "backup.failed") == []
+        [alarm] = events.entries(database, "parser.format_alarm")
+        assert (alarm.target, alarm.detail["parser"], alarm.detail["reread"]) == (
+            statement.sha256,
+            "teb.bonus_card",
+            True,
+        )
+        [kept_as_read] = [d for d in documents.every(database) if d.sha256 == statement.sha256]
+    assert kept_as_read.verified  # the user's rows are the first reading's
+    waiting = todos.items(kept, analyze(kept), NOW.date())
+    assert [t for t in waiting if t.kind is TodoKind.FORMAT_ALARM] == []  # and nothing waits for the user
+    said = content.render(alarm.kind, alarm.target, alarm.detail, DetailLevel.FULL)
+    assert said.title == "Okuyucu biçim alarmı" and "Yedek sağlam, kayıtlarınız değişmedi" in said.body
 
 
 def test_the_next_daily_backup_is_due_at_once_then_after_half_past_three():

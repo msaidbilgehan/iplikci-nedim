@@ -318,6 +318,7 @@ class BackupHealthOut(BaseModel):
     size: int
     rehearsal: str
     rehearsal_ok: bool | None
+    rehearsal_problems: list[str]  # what the last rehearsal found wrong with the backup, in words
 
 
 class RateDaysOut(BaseModel):

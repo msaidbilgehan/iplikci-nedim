@@ -195,7 +195,7 @@ def test_a_failed_backup_and_a_failed_rehearsal_are_answered_apart(ws, monkeypat
     link = Link(Screen.SYSTEM)
     failed = [
         dashboard.Alert(dashboard.AlertKind.BACKUP_FAILED, dashboard.AlertLevel.CRITICAL, title, "", 1, "", link)
-        for title in ("Yedek alınamadı", "Geri yükleme provası geçmedi")
+        for title in ("Yedek alınamadı", "Yedek geri yüklenemiyor")
     ]
     monkeypatch.setattr(dashboard, "alerts", lambda *_: dashboard.OpenAlerts(failed, "", link))
     today = date(2026, 10, 8)

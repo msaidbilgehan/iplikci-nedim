@@ -2,6 +2,7 @@
 the open alerts, the last seven months' closing, how fresh each account's documents are and the to-do count; every
 card with its one-sentence comment and where it leads."""
 
+import json
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -388,6 +389,23 @@ def test_a_stopped_mail_intake_and_a_failed_backup_are_critical_alerts(ws, mail)
         ("backup_failed", "critical"),
     ]
     assert found["say"] == "2 açık uyarı var, 2 tanesi kritik; ilki: E-posta alımı durdu."
+
+
+def test_a_failed_rehearsal_is_an_alert_only_when_the_backup_itself_is_damaged(ws):
+    add(ws, "ekstre.pdf", teb.bonus_statement())
+    backup.take(ws)
+    kept = ws.layout.backups / backup.LAST_REHEARSAL
+    # As 1.3.0 wrote it: the backup was whole, and a scanned statement read again had lost a row.
+    found = {"backup": "yedek 2026-11-01 03.30.00", "at": "2026-11-01T01:30:08+00:00", "problems": []}
+    kept.write_text(json.dumps(found | {"differences": ["işlemler: 1 işlem yalnızca gerçek veritabanında"]}))
+    assert "backup_failed" not in [a["kind"] for a in alerts(ws)]
+    kept.write_text(json.dumps(found | {"problems": ["iplikci.db değişmiş"], "differences": []}))
+    [broken] = [a for a in alerts(ws) if a["kind"] == "backup_failed"]
+    assert (broken["kind"], broken["level"], broken["title"]) == (
+        "backup_failed",
+        "critical",
+        "Yedek geri yüklenemiyor",
+    )
 
 
 def test_a_silent_browser_extension_is_an_alert_until_one_delivers_again(ws):

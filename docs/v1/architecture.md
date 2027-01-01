@@ -492,7 +492,7 @@ yazılır (ADR-0014), SSE ile arayüze iletilir ve bildirim kurallarına girer.
 | `month.ended`, `month.closed`, `month.needs_check` | ay bitti / kapandı / kontrol gerekli |
 | `deposit.maturity_soon` | vadeli hesabın vadesi yaklaşıyor |
 | `fx.threshold_crossed`, `budget.threshold` | kur eşiği; bütçe %80 / %100 (V1+) |
-| `parser.format_alarm`, `mail.auth_failed`, `mail.bridge_alarm`, `mail.bridge_silent`, `backup.failed`, `sync.failed` | sistem olayları: okuyucu biçim alarmı; e-posta girişi reddedildi; eklentinin bir katmanı Gmail'in sayfasını tanımadı; eklenti bir gündür görünmedi; yedek alınamadı; eşitleme altı saattir işini yapamıyor (günde bir) |
+| `parser.format_alarm`, `mail.auth_failed`, `mail.bridge_alarm`, `mail.bridge_silent`, `backup.failed`, `sync.failed` | sistem olayları: okuyucu biçim alarmı (`reread`: yalnızca yedeğin aylık provasında, belge baştan okununca); e-posta girişi reddedildi; eklentinin bir katmanı Gmail'in sayfasını tanımadı; eklenti bir gündür görünmedi; yedek alınamadı ya da geri yüklenemiyor (`stage`: `backup`, `rehearsal`); eşitleme altı saattir işini yapamıyor (günde bir) |
 | `bridge.paired`, `bridge.revoked` | tarayıcı eklentisi eşleşti / eşleşmesi iptal edildi (denetim kaydına da yazılır) |
 
 Aşama 5'in olaylarını her analizden sonra `feed/news.py` bulur. `target` bildirimin tekrar engelinin anahtarıdır,
@@ -905,7 +905,16 @@ Kullanıcı komutları Türkçedir; geliştirici komutları `dev` altında İngi
 - Arşiv nesneleri değişmediği için artımlı kopyalanır.
 - Yedekler `backups/` altına yazılır ve 14 gün saklanır. Diskte şifreleme FileVault'a, harici yedekte Time Machine'in
   şifreli yedeğine bırakılır. Uygulama düzeyinde şifreli dışa aktarma V1+ özelliğidir.
-- Geri yükleme ayda bir prova edilir (`iplikci dogrula --yeniden-kur` ile aynı denetimler).
+- Geri yükleme ayda bir prova edilir: en yeni yedek geçici bir klasöre geri yüklenir ve iki denetimden geçer.
+  - `iplikci dogrula --arsiv`'in denetimi yedeğin bütün olup olmadığını söyler: eksik ya da bozuk bir asıl, bozuk bir
+    veritabanı. Prova yalnızca bununla geçmez (`backup.failed`, `stage: rehearsal`).
+  - `--yeniden-kur`'un denetimi bütün belgeleri baştan okur. Orada çıkan fark yedeğin kusuru değildir: belge ilk
+    okunduğundan beri okuyucu ya da sistemin metin tanıması değişmiştir, geri yüklenen veritabanı da kayıtlı okumaları
+    taşır. Farklar `son-prova.json`'da ve günlükte durur. Bir belge artık ilk seferki gibi okunamıyorsa okuyucusunun
+    biçim alarmı yazılır (`parser.format_alarm`, `reread: true`): bir kez bildirilir, yapılacaklara girmez.
+  - Geçmeyen provadan sonra alınan ilk yedek, yedek deposundaki bozuk asılları arşivin sağlam asıllarıyla değiştirir ve
+    hemen prova edilir. 1.3.1'e dek iki denetim birdi: macOS 27.3.1'in bir satırı farklı okuması sağlam bir yedeği
+    "denetlenmeli" gösterdi.
 
 **Eşitleme** (ADR-0025, F22): eşitleme açıksa servis dakikada bir ve her analizden sonra bir tur yapar
 (`sync/watcher`, `app/sync.run_round`). Tur ötekilerin değişen durum dosyalarını okur, belgelerinin asıllarını

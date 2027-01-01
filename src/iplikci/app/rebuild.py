@@ -235,6 +235,7 @@ class Report:
     annotations: int
     differences: list[str]
     memories: int = 0  # Claude's notes
+    alarms: list[Event] = field(default_factory=list[Event])  # the readers' new ones (new_alarms)
 
     @property
     def ok(self) -> bool:
@@ -298,6 +299,14 @@ def notes_carried(kept: list[Memory], db: Database) -> list[str]:
     return [f"hafıza: {len(differ)} not yeniden kurulanda aynı değil"] if differ else []
 
 
+def new_alarms(db: Database, again: Database) -> list[Event]:
+    """The format alarms reading every document again raised in the rebuilt database that the real one's log does not
+    hold: documents the readers no longer read as they did, because the readers or the system's text recognition (OCR)
+    changed since."""
+    known = [(e.target, e.detail) for e in events.entries(db, reading.FORMAT_ALARM)]
+    return [e for e in events.entries(again, reading.FORMAT_ALARM) if (e.target, e.detail) not in known]
+
+
 def check(ws: Workspace, today: date | None = None, progress: reading.Progress | None = None) -> Report:
     """Dump the primary data, make the database again from it and the vault, and compare the two analyses."""
     today = today or date.today()
@@ -313,4 +322,5 @@ def check(ws: Workspace, today: date | None = None, progress: reading.Progress |
             differences = compare(live, again, documents.every(db), documents.every(other), today)
             differences += rates_carried(primary, other)
             differences += notes_carried(kept, other)
-    return Report(len(primary.documents), len(primary.annotations), differences, len(primary.memories))
+            alarms = new_alarms(db, other)
+    return Report(len(primary.documents), len(primary.annotations), differences, len(primary.memories), alarms)

@@ -30,6 +30,7 @@ from .kinds import (
     REFRESH,
     TELEGRAM_DOCUMENT,
 )
+from .reading import FORMAT_ALARM
 from .workspace import Busy, Workspace
 
 SNAPSHOT = "snapshot"
@@ -163,8 +164,9 @@ def purge(ws: Workspace, now: datetime | None = None) -> None:
 
 
 def back_up(ws: Workspace, reason: BackupReason) -> str:
-    """Make a backup and delete the expired ones; the backup's name. A backup that cannot be made is told once a
-    day (backup.failed) and tried again later."""
+    """Make a backup and delete the expired ones; the backup's name. While the last rehearsal did not pass, the new
+    backup is rehearsed next: what was wrong is over as soon as a backup passes, not a month later. A backup that cannot
+    be made is told once a day (backup.failed) and tried again later."""
     try:
         made = backup.take(ws, reason)
         backup.prune(ws)
@@ -172,6 +174,9 @@ def back_up(ws: Workspace, reason: BackupReason) -> str:
         with ws.db() as db:
             events.record(db, backup.FAILED, date.today().isoformat(), stage="backup", error=type(exc).__name__)
         raise
+    if not backup.rehearsed_well(ws):
+        with ws.db() as db:
+            jobs.add(db, BACKUP_REHEARSAL)
     return made.name
 
 
@@ -184,16 +189,14 @@ def request_backup(ws: Workspace) -> None:
 def rehearse(ws: Workspace) -> bool:
     """Rehearse restoring the newest backup; a rehearsal that fails is told once that month (backup.failed). With no
     backup yet the attempt fails and is retried a few times; the scheduler queues the day's backup before it, so a new
-    service rehearses the backup it has just made. Whether it passed."""
+    service rehearses the backup it has just made. Whether it passed.
+
+    A document that no longer reads as it did is its reader's format alarm, told once: the user's rows come from the
+    first reading and stay, but the bank's next document would be read the same way."""
     result = backup.rehearse(ws)
-    if not result.ok:
-        with ws.db() as db:
-            events.record(
-                db,
-                backup.FAILED,
-                result.at[:7],
-                stage="rehearsal",
-                problems=len(result.problems),
-                differences=len(result.differences),
-            )
+    with ws.db() as db:
+        if not result.ok:
+            events.record(db, backup.FAILED, result.at[:7], stage="rehearsal", problems=len(result.problems))
+        for alarm in result.alarms:
+            events.record(db, FORMAT_ALARM, alarm.target, **alarm.detail, reread=True)
     return result.ok

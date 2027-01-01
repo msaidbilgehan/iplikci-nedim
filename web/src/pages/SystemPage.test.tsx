@@ -240,6 +240,22 @@ describe("SystemPage", () => {
     expect(asked).toBe(1);
   });
 
+  it("names what the rehearsal found wrong with the backup, the first few of many", async () => {
+    const status = systemStatus();
+    const found = ["iplikci.db değişmiş", "bozulmuş belge: ab12", "bozulmuş belge: cd34", "bozulmuş belge: ef56"];
+    const backup = { ...status.backup, rehearsal: status.backup.last, rehearsal_ok: false, rehearsal_problems: found };
+    server.use(http.get("/api/system", () => HttpResponse.json({ ...status, backup })));
+    renderScreen(<SystemPage />);
+    const card = await screen.findByRole("region", { name: "Yedek" });
+    expect(within(card).getByText("Sorun buldu")).toBeInTheDocument();
+    const trouble = within(card).getByRole("alert");
+    expect(within(trouble).getByText(/^Yeni bir yedek alın/)).toBeInTheDocument();
+    expect(within(trouble).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+      ...found.slice(0, 3),
+      "ve 1 sorun daha",
+    ]);
+  });
+
   it("shows where the exchange rates stand: the providers, the newest bulletin, the days kept and missing", async () => {
     renderScreen(<SystemPage />);
     const card = await screen.findByRole("region", { name: "Döviz kurları" });

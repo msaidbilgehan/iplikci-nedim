@@ -28,7 +28,7 @@ from ..domain.labels import TODO_KIND, format_amount
 from ..domain.models import TRY
 from ..feed.news import TO_PAY, TOTAL, negative_detail
 from ..insights import month_of, months_in, pct
-from ..notify.content import forecast_negative
+from ..notify.content import NOT_RESTORED, NOT_RESTORED_TEXT, forecast_negative
 from ..report import CLOSING_MONTHS
 from ..storage import bridges, documents, events
 from ..storage.db import Database
@@ -408,9 +408,8 @@ def _backup(ws: Workspace, db: Database) -> list[Alert]:
         link = Link(Screen.SYSTEM)
         found.append(Alert(AlertKind.BACKUP_FAILED, AlertLevel.CRITICAL, "Yedek alınamadı", text, 1, "", link))
     if health.rehearsal_ok is False:
-        text = "Son yedeğin geri yükleme provası geçmedi; yedekler denetlenmeli."
-        title, link = "Geri yükleme provası geçmedi", Link(Screen.SYSTEM)
-        found.append(Alert(AlertKind.BACKUP_FAILED, AlertLevel.CRITICAL, title, text, 1, "", link))
+        link = Link(Screen.SYSTEM)
+        found.append(Alert(AlertKind.BACKUP_FAILED, AlertLevel.CRITICAL, NOT_RESTORED, NOT_RESTORED_TEXT, 1, "", link))
     return found
 
 

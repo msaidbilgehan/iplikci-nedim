@@ -286,11 +286,12 @@ def _unsplit(unsplit: list[Unsplit]) -> list[Todo]:
 
 
 def _alarms(db: Database) -> list[Todo]:
-    """Format alarms of the readers as they are now: an alarm an older version raised was answered by the new one."""
+    """Format alarms of the readers as they are now: an alarm an older version raised was answered by the new one, and
+    one only the rehearsal's second reading raised (background.rehearse) leaves the user's rows as they are."""
     raised: defaultdict[str, set[str]] = defaultdict(set)
     for row in db.rows(
         "SELECT target, json_extract(detail, '$.parser') AS parser, json_extract(detail, '$.version') AS version "
-        "FROM events WHERE kind = ?",
+        "FROM events WHERE kind = ? AND json_extract(detail, '$.reread') IS NULL",
         (FORMAT_ALARM,),
     ):
         reader = registry.find(str(row["parser"] or ""))

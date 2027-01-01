@@ -257,6 +257,19 @@ def test_the_totals_shortfall_says_why_and_that_the_foreign_currency_covers_it()
     )
 
 
+def test_a_backup_that_was_not_made_is_told_apart_from_one_that_cannot_be_put_back():
+    def said(**detail: object) -> Message:
+        return content.render(E.BACKUP_FAILED, "2027-01", detail, DetailLevel.SUMMARY)
+
+    missed = said(stage="backup", error="OSError")
+    assert missed == Message("Yedek alınamadı", "Yedek alınamadı; İplikçi Nedim yeniden deneyecek.")
+    broken = said(stage="rehearsal", problems=1)
+    assert broken.title == "Yedek geri yüklenemiyor" and "Yeni bir yedek alın" in broken.body
+    # Until 1.3.1 a whole backup failed its rehearsal when a document read again came out differently.
+    whole = said(stage="rehearsal", problems=0, differences=7)
+    assert whole.title == "Belge baştan farklı okundu" and whole.body.startswith("Yedek sağlam.")
+
+
 def test_a_month_and_one_event_for_many_are_told_plainly():
     assert content.render(E.MONTH_CLOSED, "2026-10", {}, DetailLevel.SUMMARY).body.startswith("Ekim 2026 kapandı")
     assert content.render(E.TRANSACTION_LARGE, "", {"count": 12}, DetailLevel.FULL).body == (

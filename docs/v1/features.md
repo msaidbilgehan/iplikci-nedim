@@ -869,7 +869,12 @@ Veri kalitesi · Çekirdek
     Sonu, Kapanış, İşlemler, Aylık özet, Gereklilik, Gelir-gider, Belge kontrolü.
   - Tek dosyalık HTML rapor: MVP raporu, CSP `default-src 'none'`.
   - Ay sonu sayfaları.
-- **Yedek:** her gün kendiliğinden alınır ve 14 gün saklanır; elle de alınıp geri yüklenebilir.
+- **Yedek:** her gün kendiliğinden alınır ve 14 gün saklanır; elle de alınıp geri yüklenebilir. Ayda bir en yenisi
+  geçici bir klasöre geri yüklenip denenir.
+  - Ölçüt: deneme yalnızca yedek bütün olarak geri yüklenemiyorsa geçmez; ne bulunduğu Ayarlar'da ve Sistem'de yazar.
+  - Ölçüt: belgeler baştan okununca çıkan fark yedeği geçersiz saymaz. İlk seferki gibi okunamayan belge okuyucusunun
+    uyarısıdır: bir kez söylenir, kullanıcıdan bir şey istemez.
+  - Ölçüt: geçmeyen denemeden sonra alınan ilk yedek, bozulmuş asılları arşivdekiyle değiştirir ve hemen denenir.
 - **V1+:** uygulama düzeyinde şifreli, taşınabilir yedek. **Sonra:** düz metin muhasebe dışa aktarımı (hledger,
   beancount).
 
