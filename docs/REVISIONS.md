@@ -11,6 +11,18 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
 
 ## Değişiklik kaydı
 
+- 2027-01-01 (90) — Sağlam yedeğin yanlış alarmı (v1.3.1):
+  - [Mimari](v1/architecture.md), "Yedek" ve §13: aylık prova yedeğin bütün olarak geri yüklendiğini ölçer; belgeler
+    baştan okununca çıkan fark okuyucunundur (`parser.format_alarm`, `reread`). Geçmeyen provadan sonraki ilk yedek
+    deposundaki bozuk asılları onarır ve hemen denenir. [Özellikler](v1/features.md) F20 bunları ölçüt olarak yazar.
+  - [Banka biçimleri](domain/bank-formats.md), TEB: OCR'ın hücreleri dikey ortalarıyla satır olur (ölçülen değerlerle);
+    macOS güncellemesi okuyuşu değiştirir.
+  - [ADR-0014](adr/0014-event-log-and-jobs.md): temizlik süren dönemin işini unutmaz.
+  - Kullanıcı 1 Ocak'ta gelen "Geri yükleme provası geçmedi; yedekler denetlenmeli" bildirimini sordu. Yedekte eksik ya
+    da bozuk bir şey yoktu: 27 Aralık'ta kurulan macOS 27.3.1, sayfa resmi olarak gelen bir TEB ekstresinin bir hücresini
+    daha yüksek çizmiş, satır ikiye bölünmüştü. Aynı hata, TEB'in ocakta kesilecek ekstresini de doğrulanmaz yapabilirdi.
+    Prova o sabah iki kez de çalışmıştı.
+
 - 2026-12-26 (89) — Arayüz baştan tasarlandı (v1.3.0, [K35](v1/requirements.md#kararlar)):
   - [ADR-0027](adr/0027-two-interfaces.md) eklendi: tek derleme, iki kök; önceki arayüz Ayarlar'dan geri açılır.
     [Arayüzün tasarımı](tasarim.md) kuralları tek sayfada tutar.

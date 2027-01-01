@@ -790,6 +790,20 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
   - A strand is one pixel in a pitch of two or more: it runs through the middle of a pixel (`lib/strands.onPixels`,
     `parts/Strands`' half pixel), or a plain screen shows a flat band. A class name built from a value (`s-${tone}`)
     is not found by a search for unused styles: write the names out.
+- v1.3.1 (2027-01-01): the user asked about a notification that their backups had to be checked ("Geri yükleme provası
+  geçmedi"). The backup was whole: the rehearsal reads every document again, and macOS 27.3.1 drew one cell of a scanned
+  TEB statement 4.7 points above its row, so the row was cut in two and lost.
+  - OCR's runs are one line by the middles of their boxes (`parsers.pdf.ocr_lines`); a box's edges say nothing.
+    `teb.bonus_card` (v8) looks for its labels folded and takes a whole amount whose comma OCR misread. Every macOS
+    version reads in its own way: try a change there on the same pages at other resolutions too.
+  - A rehearsal fails only for what is wrong with the backup (`backup.Rehearsal.ok`). A document that no longer reads as
+    it did is its reader's format alarm (`reread` in the event): told once, never a to-do, as the user's rows come from
+    the first reading.
+  - While the last rehearsal did not pass, a new backup puts the archive's sound originals in the place of the store's
+    damaged ones (`backup._mend`) and is rehearsed at once. Ayarlar's Yedek and Sistem say what was found
+    (`components/settings/RehearsalTrouble`).
+  - `background.purge` keeps the jobs of the periods still running: a month of 31 days outlived the 30 days kept, and
+    its rehearsal ran a second time.
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).

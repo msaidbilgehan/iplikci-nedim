@@ -510,6 +510,9 @@ dener; gerçek bilgisayarda ise ancak zamanı gelince görülürler:
 - **Gerçek bir ay baştan sona kapanır:** ekstreleri gelir, ay kapanır, bildirimi gider. Ekim 2026'nın ekstreleri Kasım
   ortasına kadar beklenir.
 
+**Görülenler (2027-01-01):** aylık prova gerçek bilgisayarda Aralık'ta geçti. Ocak'ta, macOS 27.3.1'den beş gün sonra,
+sağlam bir yedek bir belge farklı okunduğu için geçmedi ve prova aynı sabah iki kez çalıştı; ikisi de 1.3.1'de düzeltildi.
+
 Denetim `iplikci servis durum`, servisin günlüğü ve Sistem ekranıyla yapılır. Bu olaylar en az bir kez yaşanmış ve
 kesinti ya da hata yoksa koşul sağlanmıştır.
 

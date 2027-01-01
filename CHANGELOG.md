@@ -4,6 +4,25 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
 [anlamsal sürümlemeye](https://semver.org/lang/tr/) dayanır. Her aşama bir sürümle biter
 ([yol haritası](docs/v1/roadmap.md)).
 
+## [1.3.1] — 2027-01-01 — Sağlam yedeğin yanlış alarmı
+
+### Düzeltilenler
+
+- **Yedeğiniz sağlamken "yedekler denetlenmeli" denmez.** İplikçi Nedim ayda bir en yeni yedeği geçici bir klasöre geri
+  yükler ve bütün belgelerinizi baştan okur. macOS 27.3.1 bir ekstreyi biraz farklı okuyunca bir satır eksik çıktı;
+  yedek tam olduğu hâlde deneme geçmedi sayıldı ve uyarı her gün yeniden soruldu.
+  - Deneme artık yalnızca yedek geri yüklenemiyorsa geçmez.
+  - Baştan okunan bir belge ilk seferki gibi okunamazsa bunu bir kez, olduğu gibi söyler: yedek sağlam, kayıtlarınız
+    değişmedi. Sizden bir şey beklenmez.
+- **Sayfa resmi olarak gelen TEB Bonus ekstreleri yeni macOS'ta da eksiksiz okunur.** macOS bir satırın hücrelerini
+  farklı yükseklikte çizse ya da bir harfi, bir noktayı başka okusa da satır bulunur. TEB kart ekstreleriniz
+  güncellemeden sonra bir kez yeniden okunur; rakamlarınız değişmez.
+- Yedek gerçekten geri yüklenemiyorsa bildirim bunu ve ne yapacağınızı söyler; ne bulunduğu Ayarlar → Yedek'te yazar.
+  Arşivden bir belge kaybolmuşsa deneme yarıda kalıyor ve size hiçbir şey söylemiyordu; artık belgenin adını yazar.
+  Aldığınız yeni yedek hemen denenir ve yedekler arasında bozulmuş bir belgeyi aslıyla değiştirir. Önceden bozuk belge
+  öyle kalıyor, sonuç da sonraki aya dek değişmiyordu.
+- Aylık deneme, 31 çeken aylardan sonra iki kez çalışıyordu; artık ayda bir kez çalışır.
+
 ## [1.3.0] — 2026-12-26 — Paranın ipi
 
 ### Değişenler
