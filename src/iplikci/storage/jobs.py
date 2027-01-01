@@ -3,6 +3,7 @@ waits longer each time; a job with a key is added once; the same job without a k
 waits. Times are ISO 8601 in UTC (`db.now()`), so they compare as text."""
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -133,10 +134,14 @@ def last_done(db: Database, kind: str) -> Job | None:
     return None if row is None else _job(row)
 
 
-def purge(db: Database, before: str) -> int:
-    """Forget the done and failed jobs that finished before `before`; how many. Their keys go with them, which is
-    safe: the scheduler only ever adds the current period's key, and a period never comes back."""
+def purge(db: Database, before: str, keep: Iterable[str] = ()) -> int:
+    """Forget the done and failed jobs that finished before `before`, except those whose key is in keep; how many. A
+    job's key goes with it: keep holds the keys of the periods still running, whose jobs the scheduler would otherwise
+    queue a second time. A period that is over never comes back."""
+    kept = list(keep)
     with db.transaction():
         return db.execute(
-            "DELETE FROM jobs WHERE status IN (?, ?) AND finished_at != '' AND finished_at < ?", (DONE, FAILED, before)
+            "DELETE FROM jobs WHERE status IN (?, ?) AND finished_at != '' AND finished_at < ?"
+            f" AND key NOT IN ({', '.join('?' * len(kept))})",
+            (DONE, FAILED, before, *kept),
         ).rowcount

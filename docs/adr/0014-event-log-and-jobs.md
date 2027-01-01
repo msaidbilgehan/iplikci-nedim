@@ -55,6 +55,8 @@ Anlık akış, bildirimler, denetim kaydı ve yeniden denenebilir işler gerekiy
   koyar.
 - **Zamanlayıcı:** periyodik işleri dönemleri anahtar olacak biçimde ekler. Dönem türleri: günlük (belli bir saatte),
   her N dakika ve aylık. Uykudan sonra kaçan her iş bir kez çalışır; kaçan dönemler birikmez.
+- **Temizlik:** biten işler 30 gün sonra anahtarlarıyla birlikte silinir; süren dönemin işi kalır. 1.3.1'e dek 31 çeken
+  bir ayın işi ay bitmeden siliniyor, sonraki ayın ilk sabahı yeniden çalışıyordu (aylık geri yükleme provası).
 - **Analiz** servis açılırken, yeni belgelerden sonra ve gece yarısından hemen sonra yeniden yapılır.
 - **Anlık görüntü farkı:** yeni satırlar (bir seferde 50'den fazlası tek olay), ekstrenin kesinleştirdiği dekont
   satırları ve son üç ayın MVP'deki gibi haberleri (bitti, kapandı, kontrol gerekli). İlk anlık görüntü yalnızca not

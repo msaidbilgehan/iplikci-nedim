@@ -148,12 +148,15 @@ def request_inbox(ws: Workspace) -> None:
         jobs.add(db, INBOX_TAKE)
 
 
-def purge(ws: Workspace) -> None:
-    """Forget expired sessions and the jobs that finished more than a month ago; upload batches nobody applied go to
-    the system Trash, with an audit entry (ADR-0003: nothing is deleted for good)."""
+def purge(ws: Workspace, now: datetime | None = None) -> None:
+    """Forget expired sessions and the jobs that finished more than a month ago, but never one whose period still runs:
+    a month of 31 days is longer than JOBS_KEPT, and its rehearsal ran again on the next month's first morning. Upload
+    batches nobody applied go to the system Trash, with an audit entry (ADR-0003: nothing is deleted for good)."""
+    at = now or datetime.now().astimezone()
     with ws.db() as db:
         access.purge_sessions(db)
-        jobs.purge(db, (datetime.now(UTC) - JOBS_KEPT).replace(microsecond=0).isoformat())
+        before = (at - JOBS_KEPT).astimezone(UTC).replace(microsecond=0).isoformat()
+        jobs.purge(db, before, keep=[p.key(at) for p in PERIODIC])
         for batch in uploads.abandoned_batches(ws, UPLOADS_KEPT.total_seconds()):
             where = trash.move_to_system_trash(batch)
             audit.record(db, Actor.SYSTEM, "upload.abandoned", "", batch=batch.name, trash=where.name)

@@ -7,6 +7,8 @@ from datetime import UTC, datetime, time, timedelta, timezone
 
 import pytest
 
+from iplikci.app import background
+from iplikci.app.kinds import BACKUP_REHEARSAL
 from iplikci.jobs import schedule
 from iplikci.jobs.worker import MAX_ATTEMPTS, Worker, backoff
 from iplikci.storage import jobs
@@ -192,6 +194,30 @@ def test_a_daily_period_begins_at_its_hour():
     assert schedule.every(60)(datetime(2026, 11, 1, 23, 59)) == "2026-11-01T23:00"
     with pytest.raises(ValueError):
         schedule.every(0)
+
+
+def test_a_month_of_31_days_has_its_job_once(ws):
+    # The nightly clean-up forgot December's rehearsal on 1 January at 04:00, as it had finished more than 30 days
+    # before. December lasts until 04:30 that day, so its rehearsal was queued a second time, half an hour before
+    # January's.
+    def rehearsals(db) -> list[tuple[str, str]]:
+        rows = db.rows("SELECT key, status FROM jobs WHERE kind = ? ORDER BY id", (BACKUP_REHEARSAL,))
+        return [(r["key"].partition("@")[2], r["status"]) for r in rows]
+
+    first = datetime(2026, 12, 1, 4, 30, tzinfo=ISTANBUL)
+    with ws.db() as db:
+        schedule.tick(db, background.PERIODIC, first)
+        db.execute("UPDATE jobs SET status = ?, finished_at = ?", (jobs.DONE, iso(first)))
+    morning = datetime(2027, 1, 1, 4, 0, tzinfo=ISTANBUL)
+    background.purge(ws, now=morning)
+    with ws.db() as db:
+        schedule.tick(db, background.PERIODIC, morning)
+        assert rehearsals(db) == [("2026-12", jobs.DONE)]
+        assert (
+            db.scalar("SELECT count(*) FROM jobs WHERE key = 'maintenance.purge@2026-12-01'") == 0
+        )  # that day is over
+        schedule.tick(db, background.PERIODIC, morning + timedelta(minutes=30))
+        assert rehearsals(db) == [("2026-12", jobs.DONE), ("2027-01", jobs.QUEUED)]
 
 
 def test_finished_jobs_are_forgotten_after_a_while(ws):
