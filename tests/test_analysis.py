@@ -174,6 +174,16 @@ def test_the_list_that_names_the_other_side_gives_a_day_both_show(categorizer):
         assert rows == [(date(2026, 3, 3), "VELİ ÖRNEKSOY"), (date(2026, 4, 4), "")]
 
 
+def test_of_two_files_of_the_same_days_the_one_that_names_the_other_side_counts(categorizer):
+    # An account's list and its passbook, asked for on the same day: the names stay, whichever comes first.
+    days = (date(2026, 3, 1), date(2026, 5, 31))
+    told = movement_list(*days, fast(date(2026, 3, 3), 500, "VELİ ÖRNEKSOY"))
+    short = movement_list(*days, fast(date(2026, 3, 3), 500))
+    for lists in ((told, short), (short, told)):
+        [t] = ledger(categorizer, *lists).transactions
+        assert t.counterparty == "VELİ ÖRNEKSOY"
+
+
 def test_a_day_with_more_rows_counts_before_one_with_more_names(categorizer):
     told = movement_list(date(2026, 3, 1), date(2026, 3, 3), fast(date(2026, 3, 3), 500, "VELİ ÖRNEKSOY"))
     whole = movement_list(date(2026, 3, 1), date(2026, 3, 31), fast(date(2026, 3, 3), 500), fast(date(2026, 3, 3), 90))

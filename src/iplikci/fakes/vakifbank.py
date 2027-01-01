@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from html import escape
 
+from ..domain.labels import format_amount
 from . import HOLDER, Move, Specimen, with_balances
 from .files import Run, html_mail, text_pdf, xlsx_file
 
@@ -63,9 +64,18 @@ def account_xlsx(
     return xlsx_file("Hesap Hareketleri", head + rows)
 
 
-def passbook(holder: str = HOLDER) -> bytes:
-    """The e-cüzdan of a USD account opened on 2 May 2026: the deposit terms on the first page, the account and
-    its one row, of no money, on the second."""
+# The one row of a passbook sent when an account is opened, of no money.
+_OPENED = Move(date(2026, 5, 2), "Vadesiz Hesap Açma", Decimal(0))
+
+
+def passbook(
+    holder: str = HOLDER,
+    moves: Sequence[Move] = (_OPENED,),
+    opened: date = date(2026, 5, 2),
+    issued: date = date(2026, 5, 2),
+) -> bytes:
+    """The e-cüzdan of a USD account: the deposit terms on the first page, the account and its rows, from a balance of
+    zero, on the second. Unless told otherwise it is the one sent when the account was opened, on 2 May 2026."""
     return text_pdf(
         [
             (40, 72, "Tasarruf Mevduatı Hesabının Tabi Olduğu Koşullar:"),
@@ -90,19 +100,25 @@ def passbook(holder: str = HOLDER) -> bytes:
             (211, 155, "BİREYSEL VADESİZ / USD"),
             (26, 197, "Hesap Açılış Tarihi"),
             (196, 197, ":"),
-            (211, 197, "02.05.2026"),
+            (211, 197, f"{opened:%d.%m.%Y}"),
             (26, 224, "İşlem Tarihi"),
             (196, 224, ":"),
-            (211, 224, "02.05.2026"),
+            (211, 224, f"{issued:%d.%m.%Y}"),
             (26, 238, "Cüzdan Seri No"),
             (196, 238, ":"),
             (211, 238, "2026000000000001"),
             (29, 274, "NO İŞLEM TARİHİ İŞLEM TUTARI BAKİYE AÇIKLAMA"),
-            (27, 288, "1"),
-            (55, 288, "02.05.2026"),
-            (217, 288, "0,00"),
-            (324, 288, "0,00"),
-            (353, 288, "Vadesiz Hesap Açma"),
+            *(
+                run
+                for i, (m, balance) in enumerate(with_balances(moves))
+                for run in (
+                    (27, 288 + 14 * i, str(i + 1)),
+                    (55, 288 + 14 * i, f"{m.day:%d.%m.%Y}"),
+                    (217, 288 + 14 * i, format_amount(m.amount)),
+                    (324, 288 + 14 * i, format_amount(balance)),
+                    (393, 288 + 14 * i, m.text),
+                )
+            ),
             (57, 816, "444 0 724 | vakifbank.com.tr"),
         ],
     )

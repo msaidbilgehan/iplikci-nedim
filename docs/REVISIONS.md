@@ -22,6 +22,9 @@ kendi klasöründe, fikirler ve karar bekleyen sorular [`BRAINSTORM.md`](BRAINST
     da bozuk bir şey yoktu: 27 Aralık'ta kurulan macOS 27.3.1, sayfa resmi olarak gelen bir TEB ekstresinin bir hücresini
     daha yüksek çizmiş, satır ikiye bölünmüştü. Aynı hata, TEB'in ocakta kesilecek ekstresini de doğrulanmaz yapabilirdi.
     Prova o sabah iki kez de çalışmıştı.
+  - Aynı gün tabana bakılırken bulundu: Vakıfbank'ın e-cüzdanı açılıştan beri bütün günleri kapsıyor sayılıyordu, oysa
+    son üç ayı listeler. [Defter kuralları](domain/ledger.md): aynı günlerin iki dosyasından karşı tarafı daha çok yazan
+    tutulur, hangisi önce gelirse gelsin.
 
 - 2026-12-26 (89) — Arayüz baştan tasarlandı (v1.3.0, [K35](v1/requirements.md#kararlar)):
   - [ADR-0027](adr/0027-two-interfaces.md) eklendi: tek derleme, iki kök; önceki arayüz Ayarlar'dan geri açılır.

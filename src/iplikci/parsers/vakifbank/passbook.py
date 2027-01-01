@@ -1,4 +1,4 @@
-"""Vakıfbank e-cüzdan: the electronic passbook sent when an account is opened.
+"""Vakıfbank e-cüzdan: the electronic passbook sent when an account is opened, or made when the user asks for it.
 
 The first page holds the deposit terms only; a later page names the account ("Hesap No",
 "IBAN", "Hesap Türü / Para Birimi : BİREYSEL VADESİZ / USD", "Rumuz") and lists its movements
@@ -9,6 +9,7 @@ import re
 from decimal import Decimal
 
 from ...domain.codes import AccountType, DocumentKind
+from ...domain.dates import add_months
 from ...domain.models import ParseResult
 from ...domain.text import fold
 from ..accounts import bank_account
@@ -19,6 +20,10 @@ from ..pdf import label_values, page_lines, page_text
 from ..text import parse_dmy, parse_tr_amount, squash
 
 ID = "vakifbank.passbook"
+
+# How far back from its own day a passbook lists the movements: one asked for more than a year after the account was
+# opened began exactly three months before.
+_LISTED_MONTHS = 3
 
 
 def read(doc: SourceDocument) -> ParseResult:
@@ -57,12 +62,15 @@ def read(doc: SourceDocument) -> ParseResult:
         raise Skipped("e-cüzdanda hareket yok")
     opened = parse_dmy(info.get("HESAP ACILIS TARIHI", ""))
     issued = parse_dmy(info.get("ISLEM TARIHI", "")) or moves[-1].date
+    # A young account's passbook shows its whole life; an older one's begins with the rows it lists.
+    first = moves[0].date
+    whole = opened is not None and opened >= add_months(issued, -_LISTED_MONTHS)
     # A passbook that starts on the opening day starts from zero, so its first row is checked too.
     stmt = build_statement(
         doc,
         account,
         moves,
-        min(opened or moves[0].date, moves[0].date),
+        min(opened, first) if opened is not None and whole else first,
         max(issued, moves[-1].date),
         oldest_first=True,
         opening=Decimal(0) if opened == moves[0].date else None,
@@ -73,7 +81,7 @@ def read(doc: SourceDocument) -> ParseResult:
 
 class Passbook:
     id = ID
-    version = 4
+    version = 5
     bank = "Vakıfbank"
     name = "Vakıfbank e-cüzdan"
     document_type = DocumentKind.ACCOUNT_STATEMENT

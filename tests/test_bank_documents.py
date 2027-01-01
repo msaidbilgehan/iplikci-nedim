@@ -194,6 +194,20 @@ def test_vakifbank_passbook_reads_the_account_page_after_the_terms():
     )
 
 
+def test_vakifbank_passbook_covers_the_accounts_whole_life_only_while_it_is_young():
+    # It lists the last three months. An older account's was taken to begin with its opening, and the receipts of the
+    # days before its rows looked as if the bank's list did not show them.
+    moves = (
+        Move(date(2026, 9, 15), "Gelen FAST Anlık Ödeme", Decimal(2000)),
+        Move(date(2026, 10, 7), "FAST Anlık Ödeme", Decimal(-500)),
+    )
+    issued = date(2026, 12, 15)
+    [older] = read(vakifbank.passbook(moves=moves, opened=date(2025, 3, 10), issued=issued)).statements
+    assert (older.start, older.cut_date, older.verified) == (date(2026, 9, 15), issued, True)
+    [young] = read(vakifbank.passbook(moves=moves[1:], opened=date(2026, 9, 20), issued=issued)).statements
+    assert (young.start, young.cut_date) == (date(2026, 9, 20), issued)
+
+
 # --- TEB dijital hesap cüzdanı ----------------------------------------------------------------------
 
 

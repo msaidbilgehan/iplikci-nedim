@@ -238,6 +238,11 @@ def statement_periods(statements: list[Statement]) -> list[tuple[Statement, date
     return periods
 
 
+def _tells(s: Statement) -> tuple[int, int]:
+    """How much one of several files of a statement tells: its rows, then how many of them name the other side."""
+    return len(s.transactions), sum(bool(t.counterparty) for t in s.transactions)
+
+
 def one_list_per_day(statements: Sequence[Statement]) -> list[Statement]:
     """statements as the ledger counts them. Where movement lists of one account cover the same day, that day's rows
     come from one of them: the one with more rows that day (a list taken during the day lacks the day's later rows),
@@ -1637,8 +1642,9 @@ def build(
                 t.document = doc.sha256
             key = (s.account, s.cut_date, s.currency, s.start)
             delivered[key].add(doc.sha256)
-            # The same statement can arrive as different files (re-sent e-mail, archive copy).
-            if key not in statements or len(s.transactions) > len(statements[key].transactions):
+            # The same statement can arrive as different files: a re-sent e-mail, an archive copy, another export of
+            # the same days that names the other side of its rows.
+            if key not in statements or _tells(s) > _tells(statements[key]):
                 statements[key] = s
         if result.transactions:
             for t in result.transactions:

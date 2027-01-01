@@ -421,6 +421,11 @@ uygulamasının paylaştığı, iki TEB hesabı arasındaki aktarmanın dekontu.
 **e-cüzdan PDF'i** (`vakifbank.passbook`): mevduat koşulları 1. sayfada, hesap (`Cüzdan Seri No`, satırlar
 `NO tarih tutar bakiye metin`) sonraki sayfalarda.
 
+- Hesap açılınca kendiliğinden gelir; kullanıcı sonradan da isteyebilir. Her ikisi de düzenlendiği günden önceki son üç
+  ayı listeler ("İşlem Tarihi" düzenlendiği gündür). Hesap ondan eskiyse cüzdan açılış gününden değil, ilk satırından
+  başlar: okuyucunun 5. sürümüne dek açılıştan beri bütün günler kapsanmış sayılıyor, o günlerin dekontları "ekstrede
+  görünmüyor" diye soruluyordu.
+
 **Dekont PDF'i** (`vakifbank.receipt`): Vakıfbank'ın uygulamasının paylaştığı transfer dekontu.
 
 - "İŞLEM BİLGİLERİ" başlığının altında her satırda iki etiket-değer çifti vardır: `İŞLEM TÜRÜ` ("FAST Giden Anlık

@@ -124,7 +124,8 @@ Taban sonuçlara bakar; arşivin kendisini iki komut daha denetler:
 
 - Bir ekstrenin içindeki satırlar asla tekilleştirilmez. Aynı gün aynı tutarlı satırlar gerçek alışverişlerdir.
 - Kopya yalnızca aynı ekstrenin birden çok dosya olarak gelmesinden doğar. Böyle kopyalar (hesap, kesim tarihi, para
-  birimi, başlangıç) üzerinden birleştirilir; satırı çok olan kopya kalır.
+  birimi, başlangıç) üzerinden birleştirilir; satırı çok olan kopya kalır. Eşitse karşı tarafı daha çok adıyla yazan
+  kalır (v1.3.1): bir hesabın dökümü ile aynı gün istenen cüzdanı aynı günleri farklı ayrıntıda yazabilir.
 - Aynı hesabın iki hareket listesi aynı günleri kapsayabilir: kullanıcı listeleri istediği tarihlerle indirir (K24).
   Böyle bir günün satırları tek listeden sayılır (`analysis.one_list_per_day`):
   - o gün daha çok satırı olan liste (gün içinde alınmış bir liste günün sonraki hareketlerini göstermez),

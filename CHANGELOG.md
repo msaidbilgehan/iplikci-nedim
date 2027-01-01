@@ -22,6 +22,10 @@ Biçim [Keep a Changelog](https://keepachangelog.com/tr-TR/1.1.0/)'a, sürüm nu
   Aldığınız yeni yedek hemen denenir ve yedekler arasında bozulmuş bir belgeyi aslıyla değiştirir. Önceden bozuk belge
   öyle kalıyor, sonuç da sonraki aya dek değişmiyordu.
 - Aylık deneme, 31 çeken aylardan sonra iki kez çalışıyordu; artık ayda bir kez çalışır.
+- Vakıfbank'ın e-cüzdanı son üç ayı listeler, ama hesabın açılışından beri bütün günleri kapsıyor sayılıyordu. O günlerin
+  dekontları artık "ekstrede görünmüyor" diye boşuna sorulmaz. Aynı günler için hem cüzdan hem döküm gönderdiyseniz,
+  paranın kimden gelip kime gittiğini yazan kullanılır; bazı satırların adı ve türü bu yüzden düzelebilir (örneğin gelir
+  görünen bir iade).
 
 ## [1.3.0] — 2026-12-26 — Paranın ipi
 

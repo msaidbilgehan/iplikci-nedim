@@ -804,6 +804,9 @@ says what the waiting must show); the Windows and Linux checks come later (K25).
     (`components/settings/RehearsalTrouble`).
   - `background.purge` keeps the jobs of the periods still running: a month of 31 days outlived the 30 days kept, and
     its rehearsal ran a second time.
+  - Vakıfbank's e-cüzdan lists the last three months: an older account's begins with its first row, not with the
+    account's opening (`vakifbank.passbook` v5), or the receipts of the days before look as if the list did not show
+    them. Of two files of the same days the ledger keeps the one that names more other sides (`analysis._tells`).
 
 The e-mail path for Gmail accounts without app passwords is decided (ADR-0016: a browser extension that reads Gmail's
 web interface).
